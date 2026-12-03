@@ -106,6 +106,15 @@ public sealed class BrandingTests : IDisposable
         Assert.Equal(_normalizer.Outputs.Last(), await image.Content.ReadAsByteArrayAsync());
         Assert.Equal("default-src 'none'; sandbox", image.Headers.GetValues("Content-Security-Policy").Single());
         Assert.Contains("immutable", image.Headers.CacheControl!.ToString(), StringComparison.Ordinal);
+        Assert.Equal("same-origin", image.Headers.GetValues("Cross-Origin-Resource-Policy").Single());
+
+        // Review M2: only the marked image endpoint gets those headers; every other API answer stays no-store.
+        var json = await admin.Client.Http.GetAsync(new Uri("/api/branding", UriKind.Relative));
+        Assert.Equal("no-store", json.Headers.CacheControl!.ToString());
+        Assert.StartsWith("default-src 'self'", json.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
+        var missing = await admin.Client.Http.GetAsync(new Uri($"/api/branding/images/{Guid.NewGuid()}", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("no-store", missing.Headers.CacheControl!.ToString());
 
         // The original bytes stay in quarantine; only the normalized PNG is in the media bucket.
         Assert.Contains(_store.Keys, k => k.StartsWith(Buckets.Quarantine + "/", StringComparison.Ordinal));
@@ -141,6 +150,27 @@ public sealed class BrandingTests : IDisposable
         });
         Assert.Single(rows, r => r.Active);
         Assert.Equal("Replaced by a newer upload.", Assert.Single(rows, r => r.Status == MediaStatus.Rejected).Error);
+    }
+
+    [Fact]
+    public async Task Simultaneous_uploads_leave_exactly_one_image_and_it_is_the_newest()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var uploads = await Task.WhenAll(Enumerable.Range(1, 6).Select(i => UploadAsync(admin.Client, "logo-light", [(byte)(0x10 + i)], "image/png")));
+        Assert.All(uploads, r => Assert.Equal(HttpStatusCode.Accepted, r.StatusCode));
+        await ProcessAsync();
+        await ProcessAsync();
+
+        var rows = await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return sp.GetRequiredService<AppDbContext>().MediaAssets.AsNoTracking().Where(a => a.Purpose == MediaPurpose.LogoLight).ToListAsync();
+        });
+        Assert.Equal(6, rows.Count);
+        var active = Assert.Single(rows, r => r.Active);
+        Assert.Equal(rows.Max(r => r.CreatedAt), active.CreatedAt);
+        Assert.Equal(5, rows.Count(r => r.Status == MediaStatus.Rejected && r.Error == "Replaced by a newer upload."));
     }
 
     [Fact]

@@ -37,18 +37,28 @@ public static partial class RequestHardening
         ctx.Response.OnStarting(() =>
         {
             var h = ctx.Response.Headers;
-            // An endpoint may set a stricter policy itself (e.g. served images: sandboxed, nothing allowed).
-            if (string.IsNullOrEmpty(h.ContentSecurityPolicy))
-                h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+            // Always overwritten: endpoints cannot weaken these by accident. The one exception is opt-in
+            // metadata for immutable public images, whose headers are stricter still (review M2, ADR 0007).
+            var image = ctx.Response.StatusCode == StatusCodes.Status200OK
+                && ctx.GetEndpoint()?.Metadata.GetMetadata<ImmutableImageAsset>() is not null;
+            h.ContentSecurityPolicy = image
+                ? "default-src 'none'; sandbox"
+                : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
                                       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:";
             h.XContentTypeOptions = "nosniff";
             h.XFrameOptions = "DENY";
             h["Referrer-Policy"] = "no-referrer";
             h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
             h["Cross-Origin-Opener-Policy"] = "same-origin";
-            // API answers are never cached, unless an endpoint deliberately says otherwise (public branding images).
-            if (ctx.Request.Path.StartsWithSegments("/api") && string.IsNullOrEmpty(h.CacheControl))
+            if (image)
+            {
+                h.CacheControl = "private, max-age=31536000, immutable"; // the URL changes with every upload
+                h["Cross-Origin-Resource-Policy"] = "same-origin";
+            }
+            else if (ctx.Request.Path.StartsWithSegments("/api"))
+            {
                 h.CacheControl = "no-store";
+            }
             return Task.CompletedTask;
         });
         await next(ctx);
@@ -82,3 +92,9 @@ public static partial class RequestHardening
         public static partial void Blocked(ILogger logger, string ip);
     }
 }
+
+/// <summary>
+/// Endpoint metadata: the response is an immutable image (a URL that changes with its content). The security
+/// headers middleware then sends a sandboxing CSP and long private caching instead of no-store.
+/// </summary>
+public sealed class ImmutableImageAsset;

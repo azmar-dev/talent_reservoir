@@ -7,12 +7,13 @@ RGBA PNG: no metadata, no extra chunks, no animation, nothing of the original co
 from __future__ import annotations
 
 import io
+import warnings
 from dataclasses import dataclass
 
 from PIL import Image, ImageOps
 
 MAX_INPUT_BYTES = 5 * 1024 * 1024
-MAX_PIXELS = 40_000_000  # checked from the header before any pixel data is decoded
+MAX_PIXELS = 16_000_000  # checked from the header before any pixel data is decoded (logos never need more)
 ALLOWED_FORMATS = {"PNG", "JPEG", "WEBP"}
 
 # Output bounds: logos fit a wide box (header and sign-in page, up to 4x on high-DPI screens);
@@ -51,6 +52,13 @@ def normalize(data: bytes, kind: str) -> Normalized:
             if width < 1 or height < 1 or width * height > MAX_PIXELS:
                 raise ImageRejected("The image dimensions are too large.")
             src.seek(0)  # first frame only (animated PNG/WebP)
+            # Shrink while decoding (JPEG draft mode) and before any full-size copies, to bound memory.
+            work_box = (LOGO_BOX[0] * 2, LOGO_BOX[0] * 2)
+            if src.format == "JPEG":
+                src.draft("RGB", work_box)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                src.thumbnail(work_box, Image.Resampling.BILINEAR)
             img = ImageOps.exif_transpose(src.convert("RGBA"))
     except ImageRejected:
         raise

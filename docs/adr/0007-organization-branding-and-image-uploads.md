@@ -39,8 +39,14 @@ The first deployment has a brand kit (colours, fonts, logos) and wants the app t
 4. **`GET /api/branding` and `GET /api/branding/images/{id}` are anonymous,** so the sign-in page can show the logo.
    - The organization is the signed-in user's. Before sign-in it is the only organization if exactly one exists; with several organizations the answer is the neutral theme. The endpoint sets the tenant itself, so images are still served through the tenant query filter.
    - Branding is not secret, and the app is only reachable from the LAN or VPN.
-   - Images are served only when Ready and active, as `image/png`, with `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff`, and a long immutable cache (the id changes on every upload).
-5. **The security-header middleware keeps a CSP or `Cache-Control` that an endpoint sets explicitly.** Every other API answer stays `no-store` with the app CSP.
+   - Images are served only when Ready and active, as `image/png`, with `Content-Security-Policy: default-src 'none'; sandbox`, `Cross-Origin-Resource-Policy: same-origin`, `nosniff`, and `private, max-age=31536000, immutable` caching (the id changes on every upload).
+   - Both public endpoints share the per-IP limit used by the health endpoints.
+5. **Relaxed headers are opt-in.** The image endpoint carries `ImmutableImageAsset` metadata, and only then does the security-header middleware send the image headers. For every other response it still overwrites CSP and, under `/api`, `Cache-Control: no-store`, so no endpoint can weaken them by accident.
+6. **Concurrency and robustness (security review, 2026-12-03):**
+   - Upload, remove and activation of a slot run in one transaction under a Postgres advisory lock per (org, slot). The last upload accepted always wins, and every replaced or removed asset is audited.
+   - The claim counts attempts, so a Worker crash cannot loop an item forever. Batches are 3 items.
+   - The Worker bounds the extractor's answer (4 MB), checks the PNG signature and dimensions (magic bytes only), and never decodes the image.
+   - The extractor handles one image at a time, off its event loop, with a 16 MP limit, and shrinks the image while decoding.
 
 ## Consequences
 
@@ -48,3 +54,4 @@ The first deployment has a brand kit (colours, fonts, logos) and wants the app t
 - A new logo shows a few seconds after upload (Worker poll, scan, re-encode). The admin page polls and shows the status and any refusal reason.
 - The quarantine → ClamAV → extractor path now exists in a small form. Phase 4 extends it (`pipeline_jobs`, presigned URLs for large files) rather than starting from nothing.
 - With more than one organization, sign-in pages are unbranded until host-based organization resolution is added.
+- Replaced and rejected uploads stay in storage. A clean-up job for unreferenced objects can come with the file lifecycle work (Phase 11); infected samples are kept for audit.

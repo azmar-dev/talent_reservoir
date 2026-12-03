@@ -20,7 +20,11 @@ public static class MediaSetup
     {
         services.TryAddScoped<AuditLog>();
         services.AddSingleton<IVirusScanner, ClamAvScanner>();
-        services.AddHttpClient<IImageNormalizer, ExtractorImageNormalizer>(c => c.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<IImageNormalizer, ExtractorImageNormalizer>(c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(60);
+            c.MaxResponseContentBufferSize = ExtractorImageNormalizer.MaxOutputBytes; // chunked answers are bounded too
+        });
         services.AddScoped<MediaAssetProcessor>();
         services.AddScoped<MediaAssetHandler>();
         return services;

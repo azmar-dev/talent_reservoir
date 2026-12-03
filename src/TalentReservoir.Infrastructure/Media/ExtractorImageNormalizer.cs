@@ -11,6 +11,7 @@ namespace TalentReservoir.Infrastructure.Media;
 public sealed class ExtractorImageNormalizer(HttpClient http, TalentReservoirSettings settings) : IImageNormalizer
 {
     public const long MaxOutputBytes = 4 * 1024 * 1024;
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     public async Task<NormalizedImage> NormalizeAsync(byte[] content, string kind, CancellationToken ct)
     {
@@ -27,8 +28,13 @@ public sealed class ExtractorImageNormalizer(HttpClient http, TalentReservoirSet
         if (resp.Content.Headers.ContentType?.MediaType != "image/png" || resp.Content.Headers.ContentLength > MaxOutputBytes)
             throw new InvalidOperationException("Unexpected response from the extractor.");
 
+        // The extractor parses hostile input, so its answer is not trusted either (review L2): bounded read,
+        // PNG signature and plausible dimensions. (Magic bytes only; the Worker never decodes the image.)
         var png = await resp.Content.ReadAsByteArrayAsync(ct);
-        return new NormalizedImage(png, Header(resp, "X-Image-Width"), Header(resp, "X-Image-Height"));
+        var (w, h) = (Header(resp, "X-Image-Width"), Header(resp, "X-Image-Height"));
+        if (png.Length > MaxOutputBytes || !png.AsSpan().StartsWith(PngSignature) || w is < 1 or > 1200 || h is < 1 or > 1200)
+            throw new InvalidOperationException("Unexpected image from the extractor.");
+        return new NormalizedImage(png, w, h);
     }
 
     private static int Header(HttpResponseMessage resp, string name) =>

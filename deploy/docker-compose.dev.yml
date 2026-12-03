@@ -24,6 +24,8 @@ services:
     build: { context: ../extractor }
     image: talent-reservoir/extractor:dev
   garage:
+    # Locally the data folders belong to you, not root; Garage drops all capabilities, so it runs as you.
+    user: "${TALENT_RESERVOIR_APP_UID}:${TALENT_RESERVOIR_APP_GID}"
     environment:
       # Dev secrets are 0644 inside a 0700 directory (no root to chown them); production uses
       # scripts/secure-secrets.sh, which makes Garage's files 0600 root and needs no override.

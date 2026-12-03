@@ -16,7 +16,8 @@ namespace TalentReservoir.Infrastructure.Media;
 /// </summary>
 public sealed class MediaAssetProcessor(AppDbContext db, IServiceScopeFactory scopes, IClock clock)
 {
-    public const int BatchSize = 10;
+    /// <summary>Small batches so every item finishes well inside its lease (extractor timeout 60 s, review L3).</summary>
+    public const int BatchSize = 3;
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
 
     private sealed record Claimed(Guid Id, Guid OrgId);
@@ -27,7 +28,7 @@ public sealed class MediaAssetProcessor(AppDbContext db, IServiceScopeFactory sc
         var now = clock.UtcNow;
         // Raw SQL (allow-listed in SystemJobs): claims across orgs, returns only id and org_id.
         var claimed = await db.Database.SqlQuery<Claimed>($"""
-            UPDATE media_assets SET next_attempt_at = {now + Lease}
+            UPDATE media_assets SET next_attempt_at = {now + Lease}, attempts = attempts + 1
             WHERE id IN (
                 SELECT id FROM media_assets
                 WHERE status = 'Pending' AND next_attempt_at <= {now}
@@ -56,6 +57,12 @@ public sealed partial class MediaAssetHandler(
     {
         var asset = await db.MediaAssets.SingleOrDefaultAsync(a => a.Id == id && a.Status == MediaStatus.Pending, ct);
         if (asset is null) return; // replaced or removed meanwhile
+        if (asset.Attempts > MediaAsset.MaxAttempts)
+        {
+            // Claimed again and again without finishing (e.g. the Worker crashed while processing it).
+            await RejectAsync(asset, "Processing failed. Try uploading again later.", new { error = "attempts_exhausted" }, ct);
+            return;
+        }
 
         try
         {
@@ -91,6 +98,7 @@ public sealed partial class MediaAssetHandler(
             }
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await MediaSlotLock.AcquireAsync(db, asset.OrgId, asset.Purpose, ct);
             // The old image stops being shown first (unique index: one active image per slot), then this one
             // becomes active only if it is still pending (not replaced while we worked); otherwise roll back.
             await db.MediaAssets.Where(a => a.Purpose == asset.Purpose && a.Active && a.Id != asset.Id)
@@ -126,8 +134,7 @@ public sealed partial class MediaAssetHandler(
             db.ChangeTracker.Clear();
             var row = await db.MediaAssets.SingleAsync(a => a.Id == id, CancellationToken.None);
             if (row.Status != MediaStatus.Pending) return;
-            row.Attempts++;
-            if (row.Attempts >= MediaAsset.MaxAttempts)
+            if (row.Attempts >= MediaAsset.MaxAttempts) // attempts are counted when claimed
             {
                 await RejectAsync(row, "Processing failed. Try uploading again later.", new { error = e.GetType().Name }, CancellationToken.None);
                 Log.GaveUp(logger, id, e.GetType().Name);
@@ -156,7 +163,7 @@ public sealed partial class MediaAssetHandler(
         [LoggerMessage(Level = LogLevel.Information, Message = "Branding image {AssetId} is ready.")]
         public static partial void Ready(ILogger logger, Guid assetId);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Branding image {AssetId} flagged by ClamAV ({Signature}); rejected, kept in quarantine.")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Branding image {AssetId} flagged by ClamAV ({Signature}); rejected. Its bytes stay in quarantine and are never served.")]
         public static partial void Infected(ILogger logger, Guid assetId, string signature);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Branding image {AssetId} attempt {Attempt} failed ({Error}). Will retry.")]
@@ -164,5 +171,18 @@ public sealed partial class MediaAssetHandler(
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Branding image {AssetId} failed for good ({Error}).")]
         public static partial void GaveUp(ILogger logger, Guid assetId, string error);
+    }
+}
+
+/// <summary>
+/// Serializes changes to one org's image slot (upload, remove, activation) with a transaction-scoped Postgres
+/// advisory lock, so the newest upload always wins and the "one active image" index is never contended.
+/// </summary>
+public static class MediaSlotLock
+{
+    public static async Task AcquireAsync(AppDbContext db, Guid orgId, MediaPurpose purpose, CancellationToken ct)
+    {
+        var key = $"media_slot:{orgId:N}:{purpose}";
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
     }
 }

@@ -25,6 +25,16 @@ set -a; source .env; set +a
 scripts/gen-secrets.sh
 mkdir -p "${TALENT_RESERVOIR_DATA_DIR}"/{postgres,meili,garage/meta,garage/data,clamav,dpkeys}
 
+# Garage runs as you locally (docker-compose.dev.yml). Stacks created before that left root-owned files
+# behind; hand them back once, using a throwaway container (no sudo needed).
+if [[ -n "$(find "${TALENT_RESERVOIR_DATA_DIR}/garage" ! -uid "$(id -u)" -print -quit 2>/dev/null)" ]]; then
+  echo "Fixing ownership of ${TALENT_RESERVOIR_DATA_DIR}/garage ..."
+  docker compose -f docker-compose.yml -f docker-compose.dev.yml stop garage >/dev/null 2>&1 || true
+  pg_image=$(grep -m1 -oE 'image: postgres:[^ ]+' docker-compose.yml | cut -d' ' -f2)
+  docker run --rm --user 0:0 --entrypoint chown -v "$(cd "${TALENT_RESERVOIR_DATA_DIR}/garage" && pwd):/garage" "$pg_image" \
+    -R "$(id -u):$(id -g)" /garage
+fi
+
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.dev.yml)
 "${COMPOSE[@]}" up -d --build "$@"
 

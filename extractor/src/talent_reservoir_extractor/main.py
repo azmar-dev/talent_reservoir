@@ -1,8 +1,10 @@
 """FastAPI app: health, branding image normalization (ADR 0007). Phase 4 adds POST /extract (doc 03 §4)."""
 
+import asyncio
 import shutil
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
 from . import __version__, images
@@ -27,6 +29,10 @@ def health() -> JSONResponse:
     )
 
 
+# One image at a time, off the event loop, so a heavy image cannot stall /health or other requests.
+_image_slot = asyncio.Semaphore(1)
+
+
 @app.post("/images/normalize")
 async def normalize_image(request: Request, kind: str) -> Response:
     """Raw image bytes in, a clean PNG out. Called by the Worker after ClamAV passed the file."""
@@ -43,7 +49,8 @@ async def normalize_image(request: Request, kind: str) -> Response:
             return JSONResponse(status_code=413, content={"detail": "The image must be 5 MB or smaller."})
 
     try:
-        result = images.normalize(bytes(body), kind)
+        async with _image_slot:
+            result = await run_in_threadpool(images.normalize, bytes(body), kind)
     except images.ImageRejected as e:
         return JSONResponse(status_code=422, content={"detail": str(e)})
     return Response(

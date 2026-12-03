@@ -25,10 +25,11 @@ public static class BrandingEndpoints
 
     public static IEndpointRouteBuilder MapBrandingEndpoints(this IEndpointRouteBuilder app)
     {
-        var pub = app.MapGroup("/api/branding").WithTags("Branding").AllowAnonymous();
+        var pub = app.MapGroup("/api/branding").WithTags("Branding").AllowAnonymous().RequireRateLimiting(AuthSetup.HealthRateLimit);
         pub.MapGet("", GetBrandingAsync).Produces<BrandingResponse>().WithName("GetBranding")
             .WithSummary("Colours, fonts and logos of the signed-in user's organization (or the only one, before sign-in).");
-        pub.MapGet("/images/{id:guid}", GetImageAsync).Produces(StatusCodes.Status200OK, contentType: "image/png").WithName("GetBrandingImage");
+        pub.MapGet("/images/{id:guid}", GetImageAsync).Produces(StatusCodes.Status200OK, contentType: "image/png")
+            .WithMetadata(new ImmutableImageAsset()).WithName("GetBrandingImage");
 
         var admin = app.MapGroup("/api/admin/organization/images").WithTags("Admin").RequireAuthorization(Policies.Admin);
         admin.MapGet("", ListImagesAsync).Produces<List<BrandingImageSlot>>().WithName("ListBrandingImages");
@@ -64,11 +65,8 @@ public static class BrandingEndpoints
         var image = await images.OpenActiveAsync(id, ct);
         if (image is null) return TypedResults.NotFound();
 
-        // Only clean PNGs made by the extractor are served. The id changes with every upload, so the URL is immutable.
-        var h = http.Response.Headers;
-        h.CacheControl = "public, max-age=31536000, immutable";
-        h.ContentSecurityPolicy = "default-src 'none'; sandbox";
-        h.ContentDisposition = "inline";
+        // Only clean PNGs made by the extractor are served. Caching, CSP and CORP come from ImmutableImageAsset.
+        http.Response.Headers.ContentDisposition = "inline; filename=\"image.png\"";
         http.Response.RegisterForDisposeAsync(image);
         return TypedResults.Stream(image.Content, "image/png");
     }
