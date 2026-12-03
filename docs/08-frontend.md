@@ -9,7 +9,8 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 ## Layout & pages
 
 ```
-/login, /login/2fa, /setup-2fa, /invite/:token, /reset/:token
+/login, /login/2fa, /setup-2fa, /forgot-password
+/accept-invite#token=…, /reset-password#…, /confirm-email#…, /lock-account#…   (tokens in the fragment, ADR 0006)
 /                       Dashboard: new CVs today/week, unassigned count, pipeline health, open jobs with counts
 /candidates             Reservoir search (main screen)
 /candidates/:id         Candidate profile
@@ -22,6 +23,7 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 /admin/ai               Providers, routing, data policy, spend
 /admin/social           Facebook/LinkedIn connections
 /admin/users            Invite, roles, job access, reset 2FA
+/admin/organization     Name, branding, careers email, job code prefix, time zone, phone region
 /admin/settings         File lifecycle, allowed networks, skills & synonyms
 /admin/storage          Bytes per tier, archive stats
 /admin/audit            Audit log

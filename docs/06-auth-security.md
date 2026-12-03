@@ -3,7 +3,8 @@
 ## 1. Accounts
 
 - ASP.NET Core Identity, local accounts only. **The username is the email address** (`UserName = Email`, unique, `citext`).
-- **No self-registration.** Admins invite users. The invite email has a single-use link (24 h) to set a password, then **mandatory TOTP enrolment** before any other page is accessible.
+- **No self-registration.** Admins invite users. The invite email has a single-use link (24 h) to set a password, then **mandatory TOTP enrolment** before any other page is accessible. An account without an authenticator can only be opened through such a setup link, never with its password alone (ADR 0006).
+- The first admin is created on the server: `talent-reservoir init-org --name … --slug … --time-zone …`, then `talent-reservoir create-admin --org <slug> --email <address>`, which prints the setup link to the console.
 - Outgoing system email (invites, resets, security notifications) is written to the `system_emails` outbox by the API and sent by the **Worker** (the API has no internet egress, ADR 0003) through `IEmailSender` with two implementations: Graph `sendMail` from a dedicated no-reply mailbox (`Mail.Send` restricted by RBAC for Applications to that one mailbox), or SMTP with STARTTLS.
 
 ## 2. Passwords
@@ -11,19 +12,20 @@
 - Minimum 12 characters, no composition rules (NIST 800-63B style). Blocked if found in a local top-100k common-password list (shipped as a resource). No online breach check in the request path, since the API has no egress (ADR 0003).
 - Hashing: Identity v3 hasher (PBKDF2-HMAC-SHA512), iteration count raised to 600,000 via `PasswordHasherOptions`.
 - Lockout: 5 failed attempts gives a 15-minute lockout (counts password and TOTP failures). Login and 2FA endpoints are rate-limited per IP (ASP.NET rate limiter, 10/min).
-- Generic error messages ("Invalid email or password").
+- Generic error messages ("Invalid email or password"), also for locked and deactivated accounts (no 423).
 
 ## 3. Two-factor
 
 - TOTP (RFC 6238) via Identity's authenticator support. The QR code is rendered server-side. Provide 10 single-use recovery codes, shown once and stored hashed.
-- Mandatory for every user; no "remember this device" for more than 12 hours.
+- Mandatory for every user; no "remember this device" (every sign-in needs the second factor, ADR 0006).
 - **Passkeys (WebAuthn)** come in a later phase as an additional factor or passwordless option, using .NET 10 Identity passkey support. Design the UI's security page to accommodate it.
 
 ## 4. Sessions
 
 - Cookie auth (BFF): `__Host-talent-reservoir` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`. 8 h sliding expiration, 12 h absolute.
 - Antiforgery on all state-changing requests (header token from a `/api/antiforgery` endpoint, sent by the SPA).
-- `user_sessions` table: list active sessions on the Security page with device, IP and last seen, plus "Sign out this session" and "Sign out all other sessions". Revocation works through the security stamp plus a session id check in `OnValidatePrincipal` (validated every 5 min, or immediately on sensitive actions).
+- `user_sessions` table: list active sessions on the Security page with device, IP and last seen, plus "Sign out this session" and "Sign out all other sessions". The cookie carries a session id that is checked against `user_sessions` on **every** request, so revocation is immediate; the security stamp is also validated every minute (ADR 0006).
+- Single-use links (invite, reset, email confirmation, lock) carry their token in the URL fragment, so it never reaches server logs or `Referer` headers.
 
 ## 5. Self-service profile ("allow updating almost every bit of information")
 
@@ -38,7 +40,7 @@ Each user can edit the following. Items marked 🔒 require **step-up re-authent
 | 🔒 Recovery codes | Regenerate (old ones invalidated). |
 | Sessions | View and revoke. |
 
-Forgotten password: an emailed reset link (1 h, single use), **still requiring TOTP or a recovery code** to complete. Lost TOTP plus lost recovery codes means an admin reset (audited, user notified by email).
+Forgotten password: an emailed reset link (1 h, single use), **still requiring TOTP or a recovery code** to complete. Lost TOTP plus lost recovery codes means an admin reset (step-up, audited): the user gets a setup link by email, sets a new password and enrols a new authenticator.
 
 ## 6. Roles and authorization
 
@@ -54,7 +56,7 @@ Forgotten password: an emailed reset link (1 h, single use), **still requiring T
 | Merge, split or erase candidates | ✅ (step-up) | merge only | ❌ |
 | Backlog attribution | ✅ | ✅ | ❌ |
 
-Implemented as **policies** (`[Authorize(Policy = Policies.CanViewCandidate)]`) with resource-based handlers for job scoping. Every endpoint must declare a policy. An architecture test (NetArchTest) fails the build if any endpoint lacks one.
+Implemented as **policies** (`[Authorize(Policy = Policies.CanViewCandidate)]`) with resource-based handlers for job scoping. Every endpoint must declare a policy. A test enumerates every routed endpoint and fails if one lacks a policy and is not on the explicit anonymous allow-list (ADR 0006; minimal APIs have no controllers for NetArchTest to scan). Inviting an Admin or changing a role to or from Admin needs step-up.
 
 ## 7. Audit log
 

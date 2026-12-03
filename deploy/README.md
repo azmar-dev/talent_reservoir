@@ -6,12 +6,23 @@
 deploy/scripts/dev-up.sh       # build images, create secrets + .env, start everything
 deploy/scripts/dev-status.sh   # container health + dependency report
 deploy/scripts/dev-down.sh     # stop (data in deploy/.data is kept)
+deploy/scripts/dev-cli.sh ...  # run a talent-reservoir CLI command in the API container
 ```
 
-Open **http://127.0.0.1:8480**. The home page shows the live status of every service.
+Open **http://127.0.0.1:8480**. First run, create an organization and its first admin (example values):
+
+```bash
+deploy/scripts/dev-cli.sh init-org --name "Demo Organization" --slug demo --time-zone Asia/Baghdad --phone-region IQ
+deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test
+```
+
+`create-admin` prints a single-use setup link: open it, choose a password and enrol an authenticator app. Admins see the live status of every service on the home page.
+
+- All system email (invites, resets, notices) goes to **Mailpit** at http://127.0.0.1:8025, never to real inboxes.
+- End-to-end tests run against this stack: `cd tests/e2e && pnpm i && pnpm install-browser && pnpm test`.
 
 - First start downloads the ClamAV signatures (a few hundred MB). `clamd` turns healthy only after that.
-- The API is published on 127.0.0.1 only. Nothing else is published.
+- The API (8480) and Mailpit (8025) are published on 127.0.0.1 only. Nothing else is published.
 - Runs as your user ID so `deploy/.data/dpkeys` stays writable. To start from scratch: stop, then delete `deploy/.data/`.
 - Frontend work with hot reload: keep the stack running and run `TALENT_RESERVOIR_API_URL=http://127.0.0.1:8480 pnpm dev` in `web/` (http://127.0.0.1:5173).
 
@@ -22,7 +33,8 @@ Open **http://127.0.0.1:8480**. The home page shows the live status of every ser
 3. Create `$TALENT_RESERVOIR_DATA_DIR/{postgres,meili,garage/meta,garage/data,clamav,dpkeys}` and `chown 10001:10001 .../dpkeys`.
 4. Before the first `up`: set `TALENT_RESERVOIR_CADDY_IP` in `.env`, run `scripts/firewall-docker-user.sh` as root, and install `systemd/talent-reservoir-firewall.service` so the rules return after a reboot.
 5. `docker compose up -d`. The `migrate` service applies database migrations and sets up the Garage buckets, then exits; `api` and `worker` start after it.
-6. Run `scripts/check-exposure.sh`, and the inbound test it prints from a LAN host that is not Caddy.
+6. Create the organization and first admin: `docker compose exec api dotnet TalentReservoir.Api.dll init-org --name … --slug … --time-zone …`, then `… create-admin --org <slug> --email <address>`; it prints a single-use setup link (24 h). Set `TALENT_RESERVOIR_PUBLIC_URL` and the system email transport (`TALENT_RESERVOIR_EMAIL_TRANSPORT`, Graph or SMTP) in `.env` first.
+7. Run `scripts/check-exposure.sh`, and the inbound test it prints from a LAN host that is not Caddy.
 
 ### Secrets
 

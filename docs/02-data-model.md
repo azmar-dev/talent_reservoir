@@ -20,9 +20,10 @@ users  -- ASP.NET Identity (AspNetUsers) extended
   two_factor_enabled (Identity), security_stamp (Identity) ...
 roles: Admin, Recruiter, HiringManager   (Identity roles)
 user_job_access(user_id, job_id)          -- HiringManager sees only assigned jobs
-user_sessions(id, user_id, created_at, last_seen_at, ip, user_agent, revoked_at)
+user_sessions(id, org_id, user_id, created_at, last_seen_at, step_up_at null, ip, user_agent, revoked_at)
+                                          -- checked on every request; step-up lives here (ADR 0006)
 audit_log(id, org_id, user_id null, action text, entity_type, entity_id, ip, at timestamptz,
-          details jsonb)              -- append-only; no UPDATE/DELETE grants for app role
+          details jsonb)              -- append-only: app role INSERT/SELECT only, plus a trigger refusing UPDATE/DELETE/TRUNCATE
   idx (org_id, at desc), (entity_type, entity_id)
 ```
 
@@ -200,16 +201,17 @@ social_accounts                         -- doc 07
   capability: Api | ManualOnly | NotConfigured, last_check_at, last_error
   unique (org_id, channel, external_id)
 
-user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by)
+user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by,
+             user_id null)              -- set for a setup link to an existing user (2FA reset, ADR 0006)
 system_emails                           -- outbox for invites/resets/notifications, sent by the Worker (doc 06 §1)
   id, org_id, kind, to_address citext, payload jsonb, status: Pending|Sent|Failed,
   attempts, last_error, created_at, sent_at
 ```
 
-Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is a timestamp claim in the auth cookie (no table).
+Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is `user_sessions.step_up_at` (ADR 0006). The Identity tables are named `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`; they are filtered by org in `UserDirectory`, not by the global query filter (ADR 0006).
 
 ## Integrity rules
 
 - Deleting is never cascaded automatically, except through the single `EraseCandidate` use case (doc 06 §8).
-- `audit_log`: the app DB role has INSERT and SELECT only.
+- `audit_log`: the app DB role has INSERT and SELECT only, and a trigger refuses UPDATE, DELETE and TRUNCATE for every role.
 - The app connects as `talent_reservoir_app` (DML only). Migrations run as `talent_reservoir_owner`.
