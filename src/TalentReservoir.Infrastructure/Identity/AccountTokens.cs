@@ -78,5 +78,6 @@ public static class LockPurposes
 {
     public const string EmailChange = "email_change";
     public const string PasswordChange = "password_change";
-    public static readonly string[] All = [EmailChange, PasswordChange];
+    public const string AuthenticatorChange = "authenticator_change";
+    public static readonly string[] All = [EmailChange, PasswordChange, AuthenticatorChange];
 }

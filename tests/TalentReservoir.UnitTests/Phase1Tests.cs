@@ -213,3 +213,40 @@ public sealed class RolesTests
         Assert.False(Roles.IsValid(null));
     }
 }
+
+public sealed class ProductionSettingsTests
+{
+    private static TalentReservoir.Infrastructure.Configuration.TalentReservoirSettings Load(Dictionary<string, string?> values)
+    {
+        values["TALENT_RESERVOIR_DB_APP"] = "Host=x;Database=y;Username=z";
+        var config = Microsoft.Extensions.Configuration.MemoryConfigurationBuilderExtensions.AddInMemoryCollection(new Microsoft.Extensions.Configuration.ConfigurationBuilder(), values).Build();
+        return TalentReservoir.Infrastructure.Configuration.TalentReservoirSettings.From(config);
+    }
+
+    [Fact]
+    public void Missing_network_settings_are_reported()
+    {
+        Assert.Equal(3, Load([]).ProductionNetworkProblems().Count);
+        Assert.Single(Load(new() { ["TALENT_RESERVOIR_PUBLIC_URL"] = "http://cv.example.test", ["TALENT_RESERVOIR_ALLOWED_NETWORKS"] = "10.0.0.0/8",
+            ["TALENT_RESERVOIR_KNOWN_PROXIES"] = "10.0.0.2" }).ProductionNetworkProblems());
+        Assert.Empty(Load(new() { ["TALENT_RESERVOIR_PUBLIC_URL"] = "https://cv.example.test", ["TALENT_RESERVOIR_ALLOWED_NETWORKS"] = "10.0.0.0/8, 192.168.50.0/24",
+            ["TALENT_RESERVOIR_KNOWN_PROXIES"] = "10.0.0.2" }).ProductionNetworkProblems());
+    }
+}
+
+public sealed class EmailAddressRulesTests
+{
+    [Theory]
+    [InlineData("a.user@example.test", true)]
+    [InlineData("first+tag@sub.example.test", true)]
+    [InlineData("\"x@example.com", false)]
+    [InlineData("x(@example.com", false)]
+    [InlineData("Name <x@example.com>", false)]
+    [InlineData("x@example.com\r\nBcc: y@example.com", false)]
+    [InlineData(" x@example.com", false)]
+    [InlineData("@example.com", false)]
+    [InlineData("x@", false)]
+    [InlineData("", false)]
+    public void Only_plain_deliverable_addresses_pass(string address, bool valid) =>
+        Assert.Equal(valid, TalentReservoir.Infrastructure.Messaging.EmailAddressRules.IsValid(address));
+}

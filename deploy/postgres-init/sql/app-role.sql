@@ -18,3 +18,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE talent_reservoir_owner IN SCHEMA public
     GRANT USAGE, SELECT ON SEQUENCES TO talent_reservoir_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO talent_reservoir_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO talent_reservoir_app;
+
+-- Re-running this script must not hand back what migrations took away (review L2).
+DO $$
+BEGIN
+    IF to_regclass('public.audit_log') IS NOT NULL THEN
+        REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM talent_reservoir_app;
+    END IF;
+END $$;

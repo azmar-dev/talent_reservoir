@@ -9,6 +9,8 @@ public sealed class EmailOutbox(AppDbContext db, IClock clock, IIdGenerator ids)
 {
     public void Enqueue(Guid? orgId, string toAddress, RenderedEmail email)
     {
+        if (!EmailAddressRules.IsValid(toAddress))
+            throw new ArgumentException("Not a deliverable email address.", nameof(toAddress));
         var now = clock.UtcNow;
         db.SystemEmails.Add(new SystemEmail
         {

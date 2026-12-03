@@ -22,22 +22,22 @@ public static class AdminEndpoints
     {
         var admin = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
 
-        admin.MapGet("/users", ListUsersAsync).WithName("ListUsers");
+        admin.MapGet("/users", ListUsersAsync).Produces<List<UserSummary>>().WithName("ListUsers");
         admin.MapPut("/users/{id:guid}/role", ChangeRoleAsync).Validate<RoleRequest>().WithName("ChangeUserRole");
         admin.MapPost("/users/{id:guid}/deactivate", (Guid id, UserAdmin ua, CancellationToken ct) => ua.SetActiveAsync(id, false, ct)).WithName("DeactivateUser");
         admin.MapPost("/users/{id:guid}/activate", (Guid id, UserAdmin ua, CancellationToken ct) => ua.SetActiveAsync(id, true, ct)).WithName("ActivateUser");
         admin.MapPost("/users/{id:guid}/unlock", UnlockAsync).WithName("UnlockUser");
         admin.MapPost("/users/{id:guid}/reset-2fa", ResetTwoFactorAsync).RequireAuthorization(Policies.StepUp).WithName("ResetUserTwoFactor");
 
-        admin.MapGet("/invites", ListInvitesAsync).WithName("ListInvites");
-        admin.MapPost("/invites", CreateInviteAsync).Validate<InviteRequest>().WithName("CreateInvite");
+        admin.MapGet("/invites", ListInvitesAsync).Produces<List<InviteSummary>>().WithName("ListInvites");
+        admin.MapPost("/invites", CreateInviteAsync).Validate<InviteRequest>().Produces<InviteCreated>().WithName("CreateInvite");
         admin.MapDelete("/invites/{id:guid}", RevokeInviteAsync).WithName("RevokeInvite");
 
-        admin.MapGet("/organization", GetOrganizationAsync).WithName("GetOrganization");
+        admin.MapGet("/organization", GetOrganizationAsync).Produces<OrganizationResponse>().WithName("GetOrganization");
         admin.MapPut("/organization", UpdateOrganizationAsync).Validate<OrganizationRequest>().WithName("UpdateOrganization");
 
-        admin.MapGet("/audit", ListAuditAsync).WithName("ListAudit");
-        admin.MapGet("/audit/export", ExportAuditAsync).WithName("ExportAudit");
+        admin.MapGet("/audit", ListAuditAsync).Produces<AuditPage>().WithName("ListAudit");
+        admin.MapGet("/audit/export", ExportAuditAsync).Produces(StatusCodes.Status200OK, contentType: "text/csv").WithName("ExportAudit");
         return app;
     }
 
@@ -53,8 +53,9 @@ public static class AdminEndpoints
     }
 
     private static async Task<IResult> ChangeRoleAsync(Guid id, RoleRequest req, UserDirectory directory, UserManager<AppUser> users,
-        SessionService sessions, ICurrentRequest current, AuditLog audit, AppDbContext db, CancellationToken ct)
+        SessionService sessions, ICurrentRequest current, AuditLog audit, AppDbContext db, HttpContext http, IClock clock, CancellationToken ct)
     {
+        if (req.Role == Roles.Admin && StepUpMissing(http, clock) is { } stepUp) return stepUp;
         var user = await directory.FindAsync(id, ct);
         if (user is null) return TypedResults.NotFound();
         var oldRole = await directory.RoleOfAsync(user);
@@ -86,7 +87,7 @@ public static class AdminEndpoints
     }
 
     private static async Task<IResult> ResetTwoFactorAsync(Guid id, UserDirectory directory, UserManager<AppUser> users, SessionService sessions,
-        ICurrentRequest current, EmailOutbox outbox, LinkBuilder links, AuditLog audit, AppDbContext db, CancellationToken ct)
+        ICurrentRequest current, EmailOutbox outbox, InviteService invites, AuditLog audit, AppDbContext db, CancellationToken ct)
     {
         if (id == current.UserId)
             return Problem(StatusCodes.Status409Conflict, "self", "Use Security → Authenticator app to change your own.");
@@ -98,8 +99,11 @@ public static class AdminEndpoints
         await users.RemoveAuthenticationTokenAsync(user, "[AspNetUserStore]", "RecoveryCodes");
         await users.UpdateSecurityStampAsync(user);
         await sessions.RevokeAllAsync(user.Id, keep: null, "2fa_reset_by_admin", ct);
-        outbox.Enqueue(user.OrgId, user.Email!, EmailTemplates.TwoFactorResetByAdmin(await OrgDisplayNameAsync(db, user.OrgId, ct), links.Login()));
-        audit.Record(AuditActions.TwoFactorResetByAdmin, "user", user.Id.ToString());
+        // The user gets a single-use setup link (new password + new authenticator): the old password alone
+        // must not be enough to enrol a new authenticator (review M3, ADR 0006).
+        var setup = await invites.CreateAccountSetupAsync(user, ct);
+        outbox.Enqueue(user.OrgId, user.Email!, EmailTemplates.AccountSetup(await OrgDisplayNameAsync(db, user.OrgId, ct), setup.Link!, setup.ExpiresAt!.Value));
+        audit.Record(AuditActions.TwoFactorResetByAdmin, "user", user.Id.ToString(), new { setupLinkId = setup.InviteId });
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
@@ -110,13 +114,14 @@ public static class AdminEndpoints
     {
         var now = clock.UtcNow;
         var invites = await db.UserInvites.AsNoTracking()
-            .Where(i => i.OrgId == tenant.OrgId && i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now)
+            .Where(i => i.OrgId == tenant.OrgId && i.UserId == null && i.UsedAt == null && i.RevokedAt == null && i.ExpiresAt > now)
             .OrderByDescending(i => i.CreatedAt).ToListAsync(ct);
         return TypedResults.Ok(invites.Select(i => new InviteSummary(i.Id, i.Email, i.DisplayName, i.Role, i.CreatedAt, i.ExpiresAt)).ToList());
     }
 
-    private static async Task<IResult> CreateInviteAsync(InviteRequest req, InviteService invites, CancellationToken ct)
+    private static async Task<IResult> CreateInviteAsync(InviteRequest req, InviteService invites, HttpContext http, IClock clock, CancellationToken ct)
     {
+        if (req.Role == Roles.Admin && StepUpMissing(http, clock) is { } stepUp) return stepUp;
         var result = await invites.CreateAsync(req.Email, req.Role, req.DisplayName, ct);
         return result.Error is { } error ? Invalid("email", error) : TypedResults.Ok(new InviteCreated(result.InviteId!.Value, result.ExpiresAt!.Value));
     }
@@ -190,6 +195,11 @@ public static class AdminEndpoints
         await audit.RecordNowAsync("audit.exported", details: new { rows = rows.Count }, ct: ct);
         return TypedResults.File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"audit-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
     }
+
+    /// <summary>Granting Admin creates access that outlives a stolen session: it needs step-up (review L4).</summary>
+    private static IResult? StepUpMissing(HttpContext http, IClock clock) =>
+        SessionBinding.Current(http)?.HasStepUpAt(clock.UtcNow) == true ? null
+            : Problem(StatusCodes.Status403Forbidden, "step_up_required", "Confirm your password and authenticator code to continue.");
 
     private static AuditRow ToRow(AuditEntry a) => new(a.Id, a.At, a.Action, a.UserId, a.EntityType, a.EntityId, a.Ip, a.DetailsJson);
 

@@ -9,6 +9,7 @@ namespace TalentReservoir.Infrastructure.Identity;
 public sealed class SessionService(AppDbContext db, IClock clock, IIdGenerator ids)
 {
     private static readonly TimeSpan TouchInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ManualLockThreshold = TimeSpan.FromDays(1);
 
     public async Task<UserSession> CreateAsync(AppUser user, string? ip, string? userAgent, CancellationToken ct = default)
     {
@@ -37,6 +38,13 @@ public sealed class SessionService(AppDbContext db, IClock clock, IIdGenerator i
         var session = await FindAsync(sessionId, ct);
         var now = clock.UtcNow;
         if (session is null || session.UserId != userId || !session.IsActiveAt(now))
+            return null;
+        // Deactivated or locked "until an administrator unlocks" (lock link): no session survives.
+        // A temporary lockout from failed attempts does not end live sessions (that would let anyone
+        // sign a user out by guessing passwords).
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.IsActive, u.LockoutEnd }).SingleOrDefaultAsync(ct);
+        if (user is null || !user.IsActive || user.LockoutEnd > now + ManualLockThreshold)
             return null;
         if (now - session.LastSeenAt > TouchInterval)
         {

@@ -20,17 +20,17 @@ public static class AccountEndpoints
     {
         var account = app.MapGroup("/api/account").WithTags("Account").RequireAuthorization(Policies.SignedIn);
 
-        account.MapGet("", GetAsync).WithName("GetAccount");
+        account.MapGet("", GetAsync).Produces<AccountResponse>().WithName("GetAccount");
         account.MapPut("/profile", UpdateProfileAsync).Validate<ProfileRequest>().WithName("UpdateProfile");
         account.MapPost("/email", RequestEmailChangeAsync).RequireAuthorization(Policies.StepUp).Validate<EmailChangeRequest>().WithName("RequestEmailChange");
         account.MapPost("/password", ChangePasswordAsync).RequireAuthorization(Policies.StepUp).Validate<ChangePasswordRequest>().WithName("ChangePassword");
-        account.MapPost("/authenticator/start", StartReenrolAsync).RequireAuthorization(Policies.StepUp).WithName("StartAuthenticatorChange");
+        account.MapPost("/authenticator/start", StartReenrolAsync).RequireAuthorization(Policies.StepUp).Produces<AuthenticatorSetup.SetupResponse>().WithName("StartAuthenticatorChange");
         account.MapPost("/authenticator/confirm", ConfirmReenrolAsync).RequireAuthorization(Policies.StepUp)
-            .RequireRateLimiting(AuthSetup.AuthRateLimit).Validate<AuthEndpoints.CodeRequest>().WithName("ConfirmAuthenticatorChange");
-        account.MapPost("/recovery-codes", RegenerateRecoveryCodesAsync).RequireAuthorization(Policies.StepUp).WithName("RegenerateRecoveryCodes");
-        account.MapGet("/sessions", ListSessionsAsync).WithName("ListSessions");
+            .RequireRateLimiting(AuthSetup.AuthRateLimit).Validate<AuthEndpoints.CodeRequest>().Produces<AuthEndpoints.RecoveryCodesResponse>().WithName("ConfirmAuthenticatorChange");
+        account.MapPost("/recovery-codes", RegenerateRecoveryCodesAsync).RequireAuthorization(Policies.StepUp).Produces<AuthEndpoints.RecoveryCodesResponse>().WithName("RegenerateRecoveryCodes");
+        account.MapGet("/sessions", ListSessionsAsync).Produces<List<SessionInfo>>().WithName("ListSessions");
         account.MapDelete("/sessions/{id:guid}", RevokeSessionAsync).WithName("RevokeSession");
-        account.MapPost("/sessions/revoke-others", RevokeOtherSessionsAsync).WithName("RevokeOtherSessions");
+        account.MapPost("/sessions/revoke-others", RevokeOtherSessionsAsync).Produces<RevokedCount>().WithName("RevokeOtherSessions");
         return app;
     }
 
@@ -111,7 +111,8 @@ public static class AccountEndpoints
     }
 
     private static async Task<IResult> ConfirmReenrolAsync(AuthEndpoints.CodeRequest req, ClaimsPrincipal principal, UserManager<AppUser> users,
-        SignInManager<AppUser> signIn, IUserStore<AppUser> store, AccountTokens tokens, IClock clock, AuditLog audit, AppDbContext db)
+        SignInManager<AppUser> signIn, IUserStore<AppUser> store, AccountTokens tokens, IClock clock, AuditLog audit, AppDbContext db,
+        SessionService sessions, ICurrentRequest current, EmailOutbox outbox, LinkBuilder links, CancellationToken ct)
     {
         var user = await users.GetUserAsync(principal);
         if (user is null) return TypedResults.Unauthorized();
@@ -121,8 +122,12 @@ public static class AccountEndpoints
             await users.AccessFailedAsync(user);
             return Problem(StatusCodes.Status400BadRequest, "invalid_code", "That code is not valid. Check the time on your phone and try again.");
         }
+        // Review L7: other sessions end at once (not only at the next stamp check) and the user is told.
+        await sessions.RevokeAllAsync(user.Id, current.SessionId, "authenticator_changed", ct);
+        var lockToken = await tokens.CreateLockTokenAsync(user, LockPurposes.AuthenticatorChange);
+        outbox.Enqueue(user.OrgId, user.Email!, EmailTemplates.AuthenticatorChanged(await OrgDisplayNameAsync(db, user.OrgId, ct), links.LockAccount(user.Id, lockToken)));
         audit.Record(AuditActions.TwoFactorReenrolled, "user", user.Id.ToString());
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
         await signIn.RefreshSignInAsync(user);
         return TypedResults.Ok(new AuthEndpoints.RecoveryCodesResponse(codes));
     }

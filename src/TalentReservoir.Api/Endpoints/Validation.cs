@@ -23,7 +23,7 @@ public static class ValidationExtensions
         builder.AddEndpointFilter<ValidationFilter<T>>().ProducesValidationProblem();
 
     public static IRuleBuilderOptions<T, string> ValidEmail<T>(this IRuleBuilder<T, string> rule) =>
-        rule.NotEmpty().MaximumLength(254).EmailAddress();
+        rule.NotEmpty().MaximumLength(254).Must(Infrastructure.Messaging.EmailAddressRules.IsValid).WithMessage("Enter a valid email address.");
 
     /// <summary>Bounds only. Policy rules (length, common list) live in Identity's validators.</summary>
     public static IRuleBuilderOptions<T, string> PasswordInput<T>(this IRuleBuilder<T, string> rule) =>

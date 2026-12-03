@@ -21,7 +21,7 @@ public sealed partial class EmailOutboxService(IServiceScopeFactory scopes, ILog
                     sent = await scope.ServiceProvider.GetRequiredService<OutboxEmailDispatcher>().DispatchDueAsync(stoppingToken);
                 } while (sent == OutboxEmailDispatcher.BatchSize && !stoppingToken.IsCancellationRequested);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
                 Log.Failed(logger, e.GetType().Name);
             }

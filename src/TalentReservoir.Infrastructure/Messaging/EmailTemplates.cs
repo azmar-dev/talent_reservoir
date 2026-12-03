@@ -44,12 +44,19 @@ public static class EmailTemplates
         "If this wasn't you, lock your account now with this link and contact your administrator:",
         lockLink, "If it was you, no action is needed.");
 
-    public static RenderedEmail TwoFactorResetByAdmin(string orgName, string loginLink) => Build(
+    public static RenderedEmail AccountSetup(string orgName, string link, DateTimeOffset expiresAt) => Build(
         "2fa_reset",
-        $"Your {ProductInfo.Name} two-factor sign-in was reset",
+        $"Set up your {ProductInfo.Name} sign-in again",
         $"An administrator of {orgName} reset two-factor sign-in for your account. All sessions were signed out.",
-        "Sign in with your password and set up your authenticator app again:",
-        loginLink, "If you did not ask for this, contact your administrator.");
+        "Choose a new password and set up your authenticator app with this single-use link:",
+        link, $"The link expires on {expiresAt:yyyy-MM-dd HH:mm} UTC. If you did not ask for this, contact your administrator.");
+
+    public static RenderedEmail AuthenticatorChanged(string orgName, string lockLink) => Build(
+        "authenticator_changed",
+        $"Your {ProductInfo.Name} authenticator app was changed",
+        $"Two-factor sign-in for your {orgName} account was moved to a new authenticator app, and other sessions were signed out.",
+        "If this wasn't you, lock your account now with this link and contact your administrator:",
+        lockLink, "If it was you, no action is needed.");
 
     private static RenderedEmail Build(string kind, string subject, string intro, string action, string link, string footer)
     {

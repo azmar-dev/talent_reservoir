@@ -18,6 +18,34 @@ public sealed class InviteService(AppDbContext db, UserManager<AppUser> users, I
 {
     public sealed record Result(Guid? InviteId, DateTimeOffset? ExpiresAt, string? Link, string? Error);
 
+    /// <summary>
+    /// Setup link for an existing user after an admin reset (ADR 0006): choose a new password, then enrol a
+    /// new authenticator. Replaces any pending link for that user. The caller sends it.
+    /// </summary>
+    public async Task<Result> CreateAccountSetupAsync(AppUser user, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var pending = await db.UserInvites
+            .Where(i => i.UserId == user.Id && i.UsedAt == null && i.RevokedAt == null).ToListAsync(ct);
+        foreach (var old in pending) old.RevokedAt = now;
+        var token = SecureTokens.NewToken();
+        var invite = new UserInvite
+        {
+            Id = ids.NewId(),
+            OrgId = user.OrgId,
+            UserId = user.Id,
+            Email = user.Email!,
+            Role = (await users.GetRolesAsync(user)).FirstOrDefault() ?? Roles.Recruiter,
+            DisplayName = user.DisplayName,
+            TokenHash = SecureTokens.Hash(token),
+            CreatedAt = now,
+            ExpiresAt = now + UserInvite.Lifetime,
+            CreatedBy = current.UserId,
+        };
+        db.UserInvites.Add(invite);
+        return new Result(invite.Id, invite.ExpiresAt, links.Invite(token), null);
+    }
+
     public async Task<Result> CreateAsync(string email, string role, string? displayName, CancellationToken ct, bool sendEmail = true)
     {
         if (!Roles.IsValid(role)) return new Result(null, null, null, "Unknown role.");

@@ -30,6 +30,7 @@ public sealed class TalentReservoirSettings
     public Uri? SeqUrl { get; init; }
     /// <summary>Base URL for links in emails. Never derived from the request's Host header.</summary>
     public Uri PublicUrl { get; init; } = new("http://127.0.0.1:8480");
+    public bool PublicUrlConfigured { get; init; }
     public IReadOnlyList<System.Net.IPNetwork> AllowedNetworks { get; init; } = [];
     public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
     public SmtpSettings? Smtp { get; init; }
@@ -68,6 +69,7 @@ public sealed class TalentReservoirSettings
             SeqUrl = Get("SEQ_URL") is { Length: > 0 } seq ? new Uri(seq) : null,
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
             PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
+            PublicUrlConfigured = !string.IsNullOrWhiteSpace(Get("PUBLIC_URL")),
             AllowedNetworks = SplitList(Get("ALLOWED_NETWORKS")).Select(System.Net.IPNetwork.Parse).ToList(),
             KnownProxies = SplitList(Get("KNOWN_PROXIES")).Select(System.Net.IPAddress.Parse).ToList(),
             EmailTransport = (Get("EMAIL_TRANSPORT") ?? "none").ToLowerInvariant(),
@@ -84,6 +86,22 @@ public sealed class TalentReservoirSettings
                 Secret("GRAPH_MAIL_CLIENT_SECRET") ?? throw Missing("GRAPH_MAIL_CLIENT_SECRET_FILE"),
                 Get("GRAPH_MAIL_SENDER") ?? throw Missing("GRAPH_MAIL_SENDER")) : null,
         };
+    }
+
+    /// <summary>
+    /// Network settings the API must not run without in production (review L3): otherwise the allow-list is
+    /// off, every client looks like the proxy (one shared rate-limit bucket) and links point nowhere.
+    /// </summary>
+    public IReadOnlyList<string> ProductionNetworkProblems()
+    {
+        var problems = new List<string>();
+        if (!PublicUrlConfigured || PublicUrl.Scheme != Uri.UriSchemeHttps)
+            problems.Add("TALENT_RESERVOIR_PUBLIC_URL must be set to the https address users open.");
+        if (AllowedNetworks.Count == 0)
+            problems.Add("TALENT_RESERVOIR_ALLOWED_NETWORKS must list the office LAN and VPN ranges.");
+        if (KnownProxies.Count == 0)
+            problems.Add("TALENT_RESERVOIR_KNOWN_PROXIES must list the reverse proxy's IP address.");
+        return problems;
     }
 
     private static string[] SplitList(string? value) =>

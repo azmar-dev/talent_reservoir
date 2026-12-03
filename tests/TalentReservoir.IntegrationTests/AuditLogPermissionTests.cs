@@ -19,6 +19,21 @@ public sealed class AuditLogPermissionTests(PostgresFixture pg)
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, e.SqlState);
     }
 
+    [Theory]
+    [InlineData("UPDATE audit_log SET action = 'x'")]
+    [InlineData("DELETE FROM audit_log")]
+    [InlineData("TRUNCATE audit_log")]
+    public async Task Even_the_owner_role_is_stopped_by_the_trigger(string sql)
+    {
+        await using var conn = new NpgsqlConnection(pg.OwnerConnectionString);
+        await conn.OpenAsync();
+        await using (var seed = new NpgsqlCommand("INSERT INTO audit_log (id, action, at) VALUES (gen_random_uuid(), 'test.owner', now())", conn))
+            await seed.ExecuteNonQueryAsync();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        var e = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, e.SqlState);
+    }
+
     [Fact]
     public async Task App_role_can_insert_and_read_audit_rows()
     {

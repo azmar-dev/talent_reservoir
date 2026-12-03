@@ -20,6 +20,9 @@ if (Cli.IsCommand(args))
 
 var builder = WebApplication.CreateBuilder(args);
 var settings = TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment());
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing")
+    && settings.ProductionNetworkProblems() is { Count: > 0 } networkProblems)
+    throw new InvalidOperationException(string.Join(" ", networkProblems));
 
 builder.Services.AddSerilog((_, c) => LoggingSetup.Configure(c, builder.Configuration, "api"));
 builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);

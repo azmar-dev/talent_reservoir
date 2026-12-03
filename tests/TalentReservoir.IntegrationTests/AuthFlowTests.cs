@@ -105,10 +105,11 @@ public sealed class AuthFlowTests(PostgresFixture pg) : IDisposable
             Assert.Equal(HttpStatusCode.Unauthorized, bad.StatusCode);
             Assert.Equal("invalid_credentials", await TestClient.ProblemCodeAsync(bad));
         }
-        // The fifth failure locks the account; then even the right password is refused.
-        Assert.Equal(HttpStatusCode.Locked, (await attacker.PostAsync("/api/auth/login", new { email = user.Email, password = "wrong-password-4" })).StatusCode);
+        // The fifth failure locks the account; then even the right password gets the same generic answer.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await attacker.PostAsync("/api/auth/login", new { email = user.Email, password = "wrong-password-4" })).StatusCode);
         var locked = await attacker.PostAsync("/api/auth/login", new { email = user.Email, password = TestApi.Password });
-        Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
+        Assert.Equal("invalid_credentials", await TestClient.ProblemCodeAsync(locked));
         Assert.Contains(AuditActions.LoginLockedOut, await AuditActionsAsync(org));
         Assert.Contains(AuditActions.LoginFailed, await AuditActionsAsync(org));
     }
@@ -123,7 +124,7 @@ public sealed class AuthFlowTests(PostgresFixture pg) : IDisposable
         HttpResponseMessage last = null!;
         for (var i = 0; i < 5; i++)
             last = await client.PostAsync("/api/auth/login/2fa", new { code = TestApi.WrongCode(user.Secret) });
-        Assert.Equal(HttpStatusCode.Locked, last.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, last.StatusCode);
         var right = await client.PostAsync("/api/auth/login/2fa", new { code = TestApi.CurrentCode(user.Secret) });
         Assert.NotEqual(HttpStatusCode.OK, right.StatusCode);
     }
@@ -221,7 +222,7 @@ public sealed class AuthFlowTests(PostgresFixture pg) : IDisposable
         using var anon = _api.Client();
         await TestClient.EnsureAsync(await anon.PostAsync("/api/auth/lock", new { userId = Guid.Parse(lockLink["uid"]), token = lockLink["token"] }), HttpStatusCode.NoContent);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/account")).StatusCode);
-        Assert.Equal(HttpStatusCode.Locked, (await anon.PostAsync("/api/auth/login", new { email = user.Email, password = newPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsync("/api/auth/login", new { email = user.Email, password = newPassword })).StatusCode);
         Assert.Contains(AuditActions.AccountLockedByUser, await AuditActionsAsync(org));
     }
 
@@ -241,6 +242,7 @@ public sealed class AuthFlowTests(PostgresFixture pg) : IDisposable
         Assert.Equal(10, confirm.GetProperty("recoveryCodes").GetArrayLength());
         using var withNew = await _api.SignInAsync(user.Email, newSecret);
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/api/account")).StatusCode); // same session survives
+        Assert.NotNull(await _api.LatestEmailAsync(user.Email, "authenticator_changed"));
     }
 
     [Fact]
@@ -295,6 +297,90 @@ public sealed class AuthFlowTests(PostgresFixture pg) : IDisposable
         var rows = await _api.InScopeAsync(sp => sp.GetRequiredService<AppDbContext>().UserSessions.AsNoTracking()
             .Where(s => s.UserId == user.Id).ToListAsync());
         Assert.All(rows, s => Assert.NotNull(s.RevokedAt));
+    }
+
+    [Fact]
+    public async Task Recovery_code_cannot_finish_a_sign_in_after_the_account_was_locked_or_deactivated()
+    {
+        var org = await _api.CreateOrgAsync();
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        using var attacker = _api.Client();
+        await TestClient.EnsureAsync(await attacker.PostAsync("/api/auth/login", new { email = user.Email, password = TestApi.Password }), HttpStatusCode.OK);
+        // The victim notices and locks the account through a "this wasn't me" link.
+        await _api.InScopeAsync(async sp =>
+        {
+            var users = sp.GetRequiredService<UserManager<TalentReservoir.Infrastructure.Identity.AppUser>>();
+            var u = (await users.FindByIdAsync(user.Id.ToString()))!;
+            await users.SetLockoutEndDateAsync(u, DateTimeOffset.MaxValue);
+            return 0;
+        });
+        var resp = await attacker.PostAsync("/api/auth/login/2fa", new { recoveryCode = user.RecoveryCodes[1] });
+        Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await attacker.GetAsync("/api/account")).StatusCode);
+        // The code was not used up by the refused attempt.
+        var left = await _api.InScopeAsync(async sp =>
+        {
+            var users = sp.GetRequiredService<UserManager<TalentReservoir.Infrastructure.Identity.AppUser>>();
+            return await users.CountRecoveryCodesAsync((await users.FindByIdAsync(user.Id.ToString()))!);
+        });
+        Assert.Equal(10, left);
+    }
+
+    [Fact]
+    public async Task A_rejected_new_password_does_not_use_up_the_recovery_code()
+    {
+        var org = await _api.CreateOrgAsync();
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        using var client = _api.Client();
+        await TestClient.EnsureAsync(await client.PostAsync("/api/auth/password/forgot", new { email = user.Email }), HttpStatusCode.Accepted);
+        var link = TestApi.LinkFragment((await _api.LatestEmailAsync(user.Email, "password_reset"))!);
+        var weak = await client.PostAsync("/api/auth/password/reset",
+            new { userId = Guid.Parse(link["uid"]), token = link["token"], password = "password1234", recoveryCode = user.RecoveryCodes[2] });
+        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        await TestClient.EnsureAsync(await client.PostAsync("/api/auth/password/reset",
+            new { userId = Guid.Parse(link["uid"]), token = link["token"], password = "Copper-Meadow-Rivet-62", recoveryCode = user.RecoveryCodes[2] }), HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task An_unfinished_account_cannot_be_opened_with_the_password_or_a_reset()
+    {
+        var org = await _api.CreateOrgAsync();
+        var email = $"half-{Guid.NewGuid():N}@example.test";
+        var token = await _api.InviteAsync(org, email, Roles.Recruiter);
+        using (var invitee = _api.Client())
+            await TestClient.EnsureAsync(await invitee.PostAsync("/api/auth/invites/accept", new { token, password = TestApi.Password }), HttpStatusCode.OK);
+        // The invitee walked away before enrolling. Someone with the password cannot enrol their own app:
+        using var other = _api.Client();
+        var login = await other.PostAsync("/api/auth/login", new { email, password = TestApi.Password });
+        Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+        Assert.Equal("setup_link_required", await TestClient.ProblemCodeAsync(login));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/auth/me")).StatusCode);
+        // ...and someone with the mailbox cannot use forgot-password either: no reset email is sent.
+        await TestClient.EnsureAsync(await other.PostAsync("/api/auth/password/forgot", new { email }), HttpStatusCode.Accepted);
+        Assert.Null(await _api.LatestEmailAsync(email, "password_reset"));
+    }
+
+    [Fact]
+    public async Task Forgot_password_sends_at_most_one_email_per_five_minutes()
+    {
+        var org = await _api.CreateOrgAsync();
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        using var client = _api.Client();
+        for (var i = 0; i < 3; i++)
+            await TestClient.EnsureAsync(await client.PostAsync("/api/auth/password/forgot", new { email = user.Email }), HttpStatusCode.Accepted);
+        var count = await _api.InScopeAsync(sp => sp.GetRequiredService<AppDbContext>().SystemEmails
+            .CountAsync(e => e.ToAddress == user.Email && e.Kind == "password_reset"));
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    public async Task Undeliverable_addresses_are_refused()
+    {
+        var org = await _api.CreateOrgAsync();
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        await TestClient.EnsureAsync(await user.Client.PostAsync("/api/auth/step-up", new { password = TestApi.Password, code = TestApi.CurrentCode(user.Secret) }), HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.PostAsync("/api/account/email", new { newEmail = "\"x@example.com" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Client.PostAsync("/api/account/email", new { newEmail = "x(@example.com" })).StatusCode);
     }
 
     private Task<List<string>> AuditActionsAsync(Guid org) => _api.InScopeAsync(sp =>

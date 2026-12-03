@@ -78,6 +78,7 @@ public sealed class AdminTests(PostgresFixture pg) : IDisposable
         var org = await _api.CreateOrgAsync();
         var admin = await _api.CreateUserAsync(org, Roles.Admin);
         var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        await StepUpAsync(admin);
         await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/admin/users/{user.Id}/role", new { role = Roles.Admin }), HttpStatusCode.NoContent);
         Assert.Equal(HttpStatusCode.Unauthorized, (await user.Client.GetAsync("/api/account")).StatusCode); // re-login picks up the role
         using var again = await _api.SignInAsync(user.Email, user.Secret);
@@ -87,7 +88,7 @@ public sealed class AdminTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
-    public async Task Admin_2fa_reset_needs_step_up_and_forces_re_enrolment()
+    public async Task Admin_2fa_reset_needs_step_up_and_sends_a_setup_link()
     {
         var org = await _api.CreateOrgAsync();
         var admin = await _api.CreateUserAsync(org, Roles.Admin);
@@ -95,13 +96,41 @@ public sealed class AdminTests(PostgresFixture pg) : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PostAsync($"/api/admin/users/{user.Id}/reset-2fa")).StatusCode);
         await StepUpAsync(admin);
         await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/users/{user.Id}/reset-2fa"), HttpStatusCode.NoContent);
-        Assert.NotNull(await _api.LatestEmailAsync(user.Email, "2fa_reset"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await user.Client.GetAsync("/api/account")).StatusCode);
 
+        // The old password alone no longer opens the account (review M3).
         using var c = _api.Client();
-        var login = await c.PostJsonAsync("/api/auth/login", new { email = user.Email, password = TestApi.Password });
-        Assert.Equal("EnrolmentRequired", login.GetProperty("status").GetString());
-        Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/account")).StatusCode);
+        var login = await c.PostAsync("/api/auth/login", new { email = user.Email, password = TestApi.Password });
+        Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+        Assert.Equal("setup_link_required", await TestClient.ProblemCodeAsync(login));
+
+        // The emailed setup link: new password, then a new authenticator.
+        var token = TestApi.LinkFragment((await _api.LatestEmailAsync(user.Email, "2fa_reset"))!)["token"];
+        Assert.True((await c.PostJsonAsync("/api/auth/invites/inspect", new { token })).GetProperty("accountSetup").GetBoolean());
+        const string newPassword = "Harbor-Willow-Signal-81";
+        var accept = await c.PostJsonAsync("/api/auth/invites/accept", new { token, password = newPassword });
+        Assert.Equal("EnrolmentRequired", accept.GetProperty("status").GetString());
+        var setup = await c.PostJsonAsync("/api/auth/enrol/start");
+        var secret = setup.GetProperty("secret").GetString()!;
+        await TestClient.EnsureAsync(await c.PostAsync("/api/auth/enrol/confirm", new { code = TestApi.CurrentCode(secret) }), HttpStatusCode.OK);
+        Assert.Equal(Roles.Recruiter, (await c.GetJsonAsync("/api/auth/me")).GetProperty("role").GetString());
+        using var again = await _api.SignInAsync(user.Email, secret, newPassword);
+        using var reuse = _api.Client();
+        Assert.Equal(HttpStatusCode.NotFound, (await reuse.PostAsync("/api/auth/invites/accept", new { token, password = "Other-Phrase-Long-123" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Granting_admin_needs_step_up()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var invite = await admin.Client.PostAsync("/api/admin/invites", new { email = $"a-{Guid.NewGuid():N}@example.test", role = Roles.Admin });
+        Assert.Equal(HttpStatusCode.Forbidden, invite.StatusCode);
+        Assert.Equal("step_up_required", await TestClient.ProblemCodeAsync(invite));
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PutAsync($"/api/admin/users/{user.Id}/role", new { role = Roles.Admin })).StatusCode);
+        await StepUpAsync(admin);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/admin/users/{user.Id}/role", new { role = Roles.Admin }), HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -115,7 +144,7 @@ public sealed class AdminTests(PostgresFixture pg) : IDisposable
         var users = await adminA.Client.GetJsonAsync("/api/admin/users");
         Assert.DoesNotContain(users.EnumerateArray(), u => u.GetProperty("id").GetGuid() == userB.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await adminA.Client.PostAsync($"/api/admin/users/{userB.Id}/deactivate")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await adminA.Client.PutAsync($"/api/admin/users/{userB.Id}/role", new { role = Roles.Admin })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await adminA.Client.PutAsync($"/api/admin/users/{userB.Id}/role", new { role = Roles.HiringManager })).StatusCode);
         var audit = await adminA.Client.GetJsonAsync("/api/admin/audit?limit=200");
         Assert.DoesNotContain(audit.GetProperty("items").EnumerateArray(), a => a.GetProperty("userId").ValueKind != JsonValueKind.Null && a.GetProperty("userId").GetGuid() == userB.Id);
         Assert.Equal(orgA, (await adminA.Client.GetJsonAsync("/api/admin/organization")).GetProperty("id").GetGuid());

@@ -11,6 +11,54 @@ namespace TalentReservoir.IntegrationTests;
 [Collection(PostgresGroup.Name)]
 public sealed class EmailOutboxTests(PostgresFixture pg)
 {
+    private sealed class ThrowingSender(string poisonTo) : IEmailSender
+    {
+        public List<string> Sent { get; } = [];
+        public string Transport => "smtp";
+        public Task SendAsync(OutgoingEmail email, CancellationToken cancellationToken)
+        {
+            if (email.To == poisonTo) throw new FormatException("unexpected parser failure");
+            Sent.Add(email.To);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task An_unexpected_failure_counts_as_an_attempt_and_does_not_block_or_resend_the_rest()
+    {
+        var poison = $"poison-{Guid.NewGuid():N}@example.test";
+        var good = $"good-{Guid.NewGuid():N}@example.test";
+        var poisonId = await EnqueueAsync(poison);
+        var goodId = await EnqueueAsync(good);
+        var sender = new ThrowingSender(poison);
+        for (var i = 0; i < 2; i++)
+        {
+            await using var db = PostgresFixture.CreateContext(pg.AppConnectionString);
+            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+        }
+        Assert.Single(sender.Sent, to => to == good); // sent once, not again
+        Assert.Equal(SystemEmailStatus.Sent, (await LoadAsync(goodId)).Status);
+        var bad = await LoadAsync(poisonId);
+        Assert.Equal(1, bad.Attempts);
+        Assert.Equal("FormatException", bad.LastError);
+    }
+
+    [Fact]
+    public async Task Unsent_messages_older_than_a_day_lose_their_bodies()
+    {
+        var to = $"old-{Guid.NewGuid():N}@example.test";
+        var id = await EnqueueAsync(to);
+        await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
+        {
+            await db.SystemEmails.Where(e => e.Id == id).ExecuteUpdateAsync(u => u.SetProperty(e => e.CreatedAt, DateTimeOffset.UtcNow.AddHours(-25)));
+            await new OutboxEmailDispatcher(db, new DisabledEmailSender(), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+        }
+        var row = await LoadAsync(id);
+        Assert.Equal(SystemEmailStatus.Failed, row.Status);
+        Assert.Null(row.TextBody);
+        Assert.Null(row.HtmlBody);
+    }
+
     private sealed class FakeSender(Func<OutgoingEmail, bool> succeed) : IEmailSender
     {
         public List<OutgoingEmail> Sent { get; } = [];
