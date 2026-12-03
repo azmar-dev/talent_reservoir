@@ -1,0 +1,28 @@
+/// <reference types="vitest/config" />
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// In dev, the SPA runs on Vite and proxies API calls to the API host (same-origin in production).
+const apiTarget = process.env.TALENT_RESERVOIR_API_URL ?? "http://localhost:8080";
+
+export default defineConfig({
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": apiTarget,
+      "/health": apiTarget,
+    },
+  },
+  build: { outDir: "dist", sourcemap: false },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test/setup.ts"],
+    css: false,
+  },
+});

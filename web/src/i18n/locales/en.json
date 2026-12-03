@@ -1,0 +1,26 @@
+{
+  "product": { "name": "Talent Reservoir" },
+  "status": {
+    "title": "System status",
+    "subtitle": "Live state of every service. Refreshes every 5 seconds.",
+    "overall": "Overall",
+    "dependency": "Service",
+    "state": "State",
+    "details": "Details",
+    "duration": "Check time",
+    "loading": "Checking services…",
+    "unreachable": "The API is not reachable.",
+    "lastChecked": "Last checked {{time}}",
+    "version": "Version {{version}} · {{environment}}",
+    "states": { "Healthy": "Healthy", "Degraded": "Degraded", "Unhealthy": "Unhealthy" },
+    "names": {
+      "postgres": "PostgreSQL (database)",
+      "meilisearch": "Meilisearch (search)",
+      "object-storage": "Garage (file storage)",
+      "worker": "Worker (background jobs)",
+      "clamd": "ClamAV (virus scanner)",
+      "extractor": "Extractor (document sandbox)",
+      "llm": "AI provider"
+    }
+  }
+}
