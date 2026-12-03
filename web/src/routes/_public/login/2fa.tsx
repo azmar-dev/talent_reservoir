@@ -31,7 +31,7 @@ function SecondFactorPage() {
       call(() => api.POST("/api/auth/login/2fa", { body: useRecovery ? { code: null, recoveryCode: value.trim() } : { code: value.replace(/\s/g, ""), recoveryCode: null } })),
     onSuccess: async () => {
       await onAuthChanged(queryClient);
-      await navigate({ to: safeRedirect(redirect) });
+      await navigate({ href: safeRedirect(redirect) });
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === "two_factor_expired") setExpired(true);

@@ -19,6 +19,7 @@ services:
       TALENT_RESERVOIR_SMTP_PORT: "1025"
       TALENT_RESERVOIR_SMTP_SECURITY: None
       TALENT_RESERVOIR_SMTP_FROM: no-reply@example.invalid
+    networks: [dev-smtp]   # added to the worker's own networks: the only service that can reach Mailpit
   extractor:
     build: { context: ../extractor }
     image: talent-reservoir/extractor:dev
@@ -31,11 +32,18 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
-    networks: [backend, dev-mail]
+    # Not on `backend`: the API (no egress, ADR 0003) must not reach an unauthenticated HTTP API that
+    # fetches URLs (link check). Only the worker reaches it, over the internal dev-smtp network.
+    networks: [dev-smtp, dev-mail]
     ports: ["127.0.0.1:${TALENT_RESERVOIR_MAILPIT_PORT:-8025}:8025"]
     environment:
       MP_MAX_MESSAGES: "2000"
+      MP_DATABASE: /data/mailpit.db
+    read_only: true
+    tmpfs: ["/data:size=64m,mode=1777", "/tmp:size=16m"]
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
 networks:
-  dev-mail: {}   # not internal: Docker publishes ports only from non-internal networks
+  dev-smtp: { internal: true }   # worker -> mailpit SMTP only
+  dev-mail: {}   # not internal: Docker publishes ports only from non-internal networks (dev only)

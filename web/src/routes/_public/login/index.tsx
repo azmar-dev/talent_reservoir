@@ -37,7 +37,8 @@ function LoginPage() {
         return;
       }
       await onAuthChanged(queryClient);
-      await navigate(res.status === "EnrolmentRequired" ? { to: "/setup-2fa" } : { to: safeRedirect(redirect) });
+      if (res.status === "EnrolmentRequired") await navigate({ to: "/setup-2fa" });
+      else await navigate({ href: safeRedirect(redirect) });
     },
     onError: (e) => setFormError(e.message),
   });

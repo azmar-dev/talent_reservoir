@@ -10,14 +10,16 @@ export type Schemas = components["schemas"];
  */
 let antiforgeryToken: string | null = null;
 let antiforgeryRequest: Promise<string> | null = null;
+let antiforgeryGeneration = 0; // bumped on sign-in changes: a token fetched before one is discarded
 
 async function getAntiforgeryToken(): Promise<string> {
   if (antiforgeryToken) return antiforgeryToken;
+  const generation = antiforgeryGeneration;
   antiforgeryRequest ??= fetch("/api/antiforgery", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then(async (res) => {
       if (!res.ok) throw new ApiError(res.status, "antiforgery", "Could not start a secure session.");
       const body = (await res.json()) as Schemas["AntiforgeryToken"];
-      antiforgeryToken = body.token;
+      if (generation === antiforgeryGeneration) antiforgeryToken = body.token;
       return body.token;
     })
     .finally(() => {
@@ -28,7 +30,9 @@ async function getAntiforgeryToken(): Promise<string> {
 
 /** Tokens are bound to the signed-in user: drop the cached one whenever that changes. */
 export function resetAntiforgery() {
+  antiforgeryGeneration++;
   antiforgeryToken = null;
+  antiforgeryRequest = null;
 }
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);

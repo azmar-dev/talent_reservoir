@@ -22,13 +22,18 @@ export function useStepUp(): Runner {
 
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ resolve: () => void; reject: (e: unknown) => void } | null>(null);
+  // One dialog for all actions that hit step-up at the same time: they all wait on the same answer.
+  const waiting = useRef<Promise<void> | null>(null);
 
   const run: Runner = useCallback(async (action) => {
     try {
       return await action();
     } catch (e) {
       if (!(e instanceof ApiError && e.code === "step_up_required")) throw e;
-      await new Promise<void>((resolve, reject) => setPending({ resolve, reject }));
+      waiting.current ??= new Promise<void>((resolve, reject) => setPending({ resolve, reject })).finally(() => {
+        waiting.current = null;
+      });
+      await waiting.current;
       return await action();
     }
   }, []);

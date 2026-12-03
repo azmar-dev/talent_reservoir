@@ -257,6 +257,7 @@
   },
   "errors": {
     "forbidden": "You do not have permission to view this page.",
-    "notFound": "Page not found."
+    "notFound": "Page not found.",
+    "signOutFailed": "Sign-out failed. You are still signed in; try again."
   }
 }

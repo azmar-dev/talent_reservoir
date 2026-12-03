@@ -27,7 +27,8 @@ function AppLayout() {
   const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: () => call(() => api.POST("/api/auth/logout")),
-    onSettled: async () => {
+    // Only leave the page once the server has ended the session (a failed request must not look like a sign-out).
+    onSuccess: async () => {
       await onAuthChanged(queryClient);
       await navigate({ to: "/login" });
     },
@@ -76,6 +77,11 @@ function AppLayout() {
             <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>
               {t("nav.signOut")}
             </Button>
+            {logout.isError && (
+              <p role="alert" className="w-full text-end text-sm text-danger">
+                {t("errors.signOutFailed")}
+              </p>
+            )}
           </div>
         </header>
         <main id="main" className="mx-auto max-w-6xl px-6 py-8">

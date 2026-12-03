@@ -30,12 +30,8 @@ export async function onAuthChanged(queryClient: QueryClient) {
 
 /** Reads key=value pairs from the URL fragment (single-use tokens never travel to the server in URLs). */
 export function readFragment(hash: string = window.location.hash): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const part of hash.replace(/^#/, "").split("&")) {
-    const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i)] = decodeURIComponent(part.slice(i + 1));
-  }
-  return out;
+  // URLSearchParams never throws on malformed escapes, so a broken link cannot stop the fragment being cleared.
+  return Object.fromEntries(new URLSearchParams(hash.replace(/^#/, "")));
 }
 
 /** Removes the fragment from the address bar so the token is not left in history or screenshots. */
