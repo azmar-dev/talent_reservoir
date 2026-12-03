@@ -1,0 +1,99 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useMe } from "@/api/auth";
+import { dateOnly, JOB_STATUSES, jobsQuery, statusVariant, type JobStatus } from "@/api/jobs";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, Td, Th } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/jobs/")({ component: JobsPage });
+
+function JobsPage() {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const [status, setStatus] = useState<JobStatus | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const q = useDeferredValue(search.trim());
+  const jobs = useQuery(jobsQuery(status, q));
+  const staff = me?.role === "Admin" || me?.role === "Recruiter";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t("jobs.title")}</h1>
+        {staff && (
+          <Button asChild>
+            <Link to="/jobs/new">
+              <Plus className="size-4" aria-hidden /> {t("jobs.new")}
+            </Link>
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label={t("jobs.columns.status")} className="flex flex-wrap gap-1 rounded-md bg-muted p-1">
+          {[undefined, ...JOB_STATUSES].map((s) => (
+            <button
+              key={s ?? "all"}
+              role="tab"
+              type="button"
+              aria-selected={status === s}
+              onClick={() => setStatus(s)}
+              className={cn("rounded px-3 py-1 text-sm", status === s ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}
+            >
+              {s ? t(`jobs.filter.${s}`) : t("jobs.filter.all")}
+            </button>
+          ))}
+        </div>
+        <Input className="max-w-xs" type="search" maxLength={100} placeholder={t("jobs.search")} aria-label={t("jobs.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      <Card>
+        <CardContent className="pt-5">
+          {jobs.isError && <Alert>{jobs.error.message}</Alert>}
+          {jobs.isPending ? (
+            <p className="text-sm text-muted-foreground">{t("jobs.loading")}</p>
+          ) : jobs.data && jobs.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("jobs.empty")}</p>
+          ) : (
+            <Table data-testid="jobs-table">
+              <thead>
+                <tr>
+                  <Th>{t("jobs.columns.code")}</Th>
+                  <Th>{t("jobs.columns.title")}</Th>
+                  <Th>{t("jobs.columns.department")}</Th>
+                  <Th>{t("jobs.columns.status")}</Th>
+                  <Th>{t("jobs.columns.opens")}</Th>
+                  <Th>{t("jobs.columns.closes")}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {(jobs.data ?? []).map((j) => (
+                  <tr key={j.id}>
+                    <Td className="font-mono text-xs whitespace-nowrap">{j.code}</Td>
+                    <Td>
+                      <Link to="/jobs/$jobId" params={{ jobId: j.id }} className="font-medium text-primary hover:underline">
+                        {j.title}
+                      </Link>
+                    </Td>
+                    <Td>{j.department ?? t("common.none")}</Td>
+                    <Td>
+                      <Badge variant={statusVariant(j.status as JobStatus)}>{t(`jobs.status.${j.status}`)}</Badge>
+                    </Td>
+                    <Td className="whitespace-nowrap">{dateOnly(j.opensAt) || t("common.none")}</Td>
+                    <Td className="whitespace-nowrap">{dateOnly(j.closesAt) || t("common.none")}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

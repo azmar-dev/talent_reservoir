@@ -62,6 +62,9 @@ function AppLayout() {
               <Link to="/" className={navLink} activeOptions={{ exact: true }}>
                 {t("nav.home")}
               </Link>
+              <Link to="/jobs" className={navLink}>
+                {t("nav.jobs")}
+              </Link>
               {isAdmin && (
                 <>
                   <Link to="/admin/users" className={navLink}>

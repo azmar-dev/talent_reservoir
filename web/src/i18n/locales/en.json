@@ -56,7 +56,9 @@
     "email": "Enter a valid email address.",
     "passwordLength": "At least 12 characters.",
     "passwordMatch": "The passwords do not match.",
-    "code": "Enter the 6-digit code."
+    "code": "Enter the 6-digit code.",
+    "closesAfterOpens": "The closing date must be on or after the opening date.",
+    "legacyDates": "A legacy job needs the date range it covered."
   },
   "nav": {
     "home": "Home",
@@ -66,7 +68,8 @@
     "organization": "Organization",
     "audit": "Audit log",
     "signOut": "Sign out",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "jobs": "Jobs"
   },
   "auth": {
     "login": {
@@ -325,5 +328,175 @@
     "forbidden": "You do not have permission to view this page.",
     "notFound": "Page not found.",
     "signOutFailed": "Sign-out failed. You are still signed in; try again."
+  },
+  "jobs": {
+    "title": "Jobs",
+    "new": "New job",
+    "search": "Search title, code or department",
+    "empty": "No jobs here yet.",
+    "loading": "Loading jobs…",
+    "filter": {
+      "all": "All",
+      "Open": "Open",
+      "Draft": "Draft",
+      "Closed": "Closed",
+      "Legacy": "Legacy",
+      "Archived": "Archived"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Open": "Open",
+      "Closed": "Closed",
+      "Archived": "Archived",
+      "Legacy": "Legacy"
+    },
+    "move": {
+      "Open": "Open job",
+      "Closed": "Close job",
+      "Archived": "Archive",
+      "Legacy": "Restore",
+      "reopen": "Reopen",
+      "restore": "Restore"
+    },
+    "confirmArchive": "Archive this job? It becomes read-only until restored.",
+    "columns": {
+      "code": "Job ID",
+      "title": "Title",
+      "department": "Department",
+      "status": "Status",
+      "opens": "Opens",
+      "closes": "Closes"
+    },
+    "fields": {
+      "title": "Title",
+      "department": "Department",
+      "location": "Location",
+      "employmentType": "Employment type",
+      "seniority": "Seniority",
+      "description": "Description",
+      "descriptionHint": "What the role is about. Markdown is allowed.",
+      "requirements": "Requirements",
+      "requirementsHint": "What candidates need. Markdown is allowed.",
+      "opensAt": "Opens on",
+      "closesAt": "Closes on",
+      "aliases": "Other subject phrases",
+      "aliasesHint": "One per line. Emails whose subject contains one of these (but no Job ID) can be tied to this job, e.g. during backlog import.",
+      "legacy": "Legacy job (for older CVs)",
+      "legacyHint": "For CVs that arrived before Job IDs were used. A legacy job never opens and needs the date range it covered."
+    },
+    "employmentType": {
+      "none": "Not set",
+      "FullTime": "Full time",
+      "PartTime": "Part time",
+      "Contract": "Contract",
+      "Temporary": "Temporary",
+      "Internship": "Internship"
+    },
+    "seniority": {
+      "none": "Not set",
+      "Intern": "Intern",
+      "Junior": "Junior",
+      "Mid": "Mid-level",
+      "Senior": "Senior",
+      "Lead": "Lead",
+      "Manager": "Manager",
+      "Director": "Director",
+      "Executive": "Executive"
+    },
+    "create": "Create job",
+    "created": "Job created as a draft.",
+    "saved": "Job saved.",
+    "details": "Details",
+    "readOnly": "This job is archived and read-only. Restore it to make changes.",
+    "code": {
+      "title": "Job ID",
+      "hint": "Applicants put this in their email subject so their CV is filed under this job.",
+      "apply": "Apply line",
+      "applyText": "Email your CV to {{email}} with the subject:",
+      "applyNoEmail": "Ask applicants to use this email subject:",
+      "setEmail": "Set a careers email under Administration → Organization."
+    },
+    "rubric": {
+      "title": "Rubric",
+      "hint": "What this job asks for. Used to score applications; the score is advice only and never rejects anyone.",
+      "version": "Version {{version}}",
+      "add": "Add criterion",
+      "save": "Save rubric",
+      "saved": "Rubric saved (version {{version}}).",
+      "empty": "No criteria yet. Add what matters most first.",
+      "summary_one": "{{count}} criterion · total weight {{weight}}",
+      "summary_other": "{{count}} criteria · total weight {{weight}}",
+      "stale": "Someone else saved this rubric meanwhile.",
+      "reload": "Load their version",
+      "unsaved": "Unsaved changes",
+      "kind": "Type",
+      "importance": "Importance",
+      "weight": "Weight",
+      "knockout": "Knockout",
+      "knockoutHint": "If a knockout criterion is not met, the score is capped at 40. It still never rejects a candidate.",
+      "remove": "Remove",
+      "up": "Move up",
+      "down": "Move down",
+      "protected": "Never use age, gender, marital status, religion, nationality or ethnicity, photos or health as criteria.",
+      "kinds": {
+        "skill": "Skill",
+        "years_experience": "Years of experience",
+        "education": "Education",
+        "language": "Language",
+        "certification": "Certification",
+        "custom": "Other requirement"
+      },
+      "importances": {
+        "must": "Must have",
+        "nice": "Nice to have"
+      },
+      "value": {
+        "skill": "Skill",
+        "certification": "Certification",
+        "language": "Language"
+      },
+      "min": "At least (years)",
+      "minLevel": {
+        "education": "Minimum level",
+        "language": "Minimum level"
+      },
+      "fields": "Fields of study (optional)",
+      "fieldsHint": "Separate with commas.",
+      "text": "Requirement",
+      "educationLevels": {
+        "HighSchool": "High school",
+        "Diploma": "Diploma",
+        "Bachelor": "Bachelor's",
+        "Master": "Master's",
+        "PhD": "PhD"
+      },
+      "languageLevels": {
+        "Basic": "Basic",
+        "Intermediate": "Intermediate",
+        "Professional": "Professional",
+        "Fluent": "Fluent",
+        "Native": "Native"
+      }
+    },
+    "access": {
+      "title": "Hiring managers",
+      "hint": "Hiring managers see only the jobs listed here.",
+      "none": "There are no active users with the Hiring manager role yet.",
+      "save": "Save access",
+      "saved": "Access saved."
+    },
+    "tester": {
+      "title": "Test an email subject",
+      "hint": "Check how an email subject would be matched to a job.",
+      "subject": "Email subject",
+      "run": "Test",
+      "none": "No job found in this subject.",
+      "match": {
+        "Exact": "Exact match",
+        "Probable": "Probable match (no valid check character; open job)"
+      }
+    },
+    "notFound": "This job doesn't exist or you don't have access to it.",
+    "back": "All jobs"
   }
 }

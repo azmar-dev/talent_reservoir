@@ -21,3 +21,15 @@ export function Select({ className, ...props }: React.ComponentProps<"select">) 
     />
   );
 }
+
+export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+  return (
+    <textarea
+      className={cn(
+        "min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary aria-invalid:border-danger disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

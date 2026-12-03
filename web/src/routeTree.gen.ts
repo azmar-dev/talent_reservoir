@@ -23,6 +23,9 @@ import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
+import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
+import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
+import { Route as AppJobsNewRouteImport } from './routes/_app/jobs/new'
 import { Route as PublicLoginIndexRouteImport } from './routes/_public/login/index'
 import { Route as PublicLogin2faRouteImport } from './routes/_public/login/2fa'
 
@@ -94,6 +97,21 @@ const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppJobsIndexRoute = AppJobsIndexRouteImport.update({
+  id: '/jobs/',
+  path: '/jobs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJobsJobIdRoute = AppJobsJobIdRouteImport.update({
+  id: '/jobs/$jobId',
+  path: '/jobs/$jobId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJobsNewRoute = AppJobsNewRouteImport.update({
+  id: '/jobs/new',
+  path: '/jobs/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const PublicLoginIndexRoute = PublicLoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
@@ -118,7 +136,10 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/jobs/new': typeof AppJobsNewRoute
   '/login/2fa': typeof PublicLogin2faRoute
+  '/jobs/': typeof AppJobsIndexRoute
   '/login/': typeof PublicLoginIndexRoute
 }
 export interface FileRoutesByTo {
@@ -134,7 +155,10 @@ export interface FileRoutesByTo {
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/jobs/new': typeof AppJobsNewRoute
   '/login/2fa': typeof PublicLogin2faRoute
+  '/jobs': typeof AppJobsIndexRoute
   '/login': typeof PublicLoginIndexRoute
 }
 export interface FileRoutesById {
@@ -153,7 +177,10 @@ export interface FileRoutesById {
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
+  '/_app/jobs/new': typeof AppJobsNewRoute
   '/_public/login/2fa': typeof PublicLogin2faRoute
+  '/_app/jobs/': typeof AppJobsIndexRoute
   '/_public/login/': typeof PublicLoginIndexRoute
 }
 export interface FileRouteTypes {
@@ -171,7 +198,10 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/users'
+    | '/jobs/$jobId'
+    | '/jobs/new'
     | '/login/2fa'
+    | '/jobs/'
     | '/login/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -187,7 +217,10 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/users'
+    | '/jobs/$jobId'
+    | '/jobs/new'
     | '/login/2fa'
+    | '/jobs'
     | '/login'
   id:
     | '__root__'
@@ -205,7 +238,10 @@ export interface FileRouteTypes {
     | '/_app/admin/audit'
     | '/_app/admin/organization'
     | '/_app/admin/users'
+    | '/_app/jobs/$jobId'
+    | '/_app/jobs/new'
     | '/_public/login/2fa'
+    | '/_app/jobs/'
     | '/_public/login/'
   fileRoutesById: FileRoutesById
 }
@@ -314,6 +350,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminUsersRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/jobs/': {
+      id: '/_app/jobs/'
+      path: '/jobs'
+      fullPath: '/jobs/'
+      preLoaderRoute: typeof AppJobsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/jobs/$jobId': {
+      id: '/_app/jobs/$jobId'
+      path: '/jobs/$jobId'
+      fullPath: '/jobs/$jobId'
+      preLoaderRoute: typeof AppJobsJobIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/jobs/new': {
+      id: '/_app/jobs/new'
+      path: '/jobs/new'
+      fullPath: '/jobs/new'
+      preLoaderRoute: typeof AppJobsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_public/login/': {
       id: '/_public/login/'
       path: '/login'
@@ -351,12 +408,18 @@ interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
   AppMeRoute: typeof AppMeRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppJobsJobIdRoute: typeof AppJobsJobIdRoute
+  AppJobsNewRoute: typeof AppJobsNewRoute
+  AppJobsIndexRoute: typeof AppJobsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
   AppMeRoute: AppMeRoute,
   AppIndexRoute: AppIndexRoute,
+  AppJobsJobIdRoute: AppJobsJobIdRoute,
+  AppJobsNewRoute: AppJobsNewRoute,
+  AppJobsIndexRoute: AppJobsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
