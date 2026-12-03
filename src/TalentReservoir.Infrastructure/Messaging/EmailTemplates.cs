@@ -27,7 +27,7 @@ public static class EmailTemplates
         "email_change_confirm",
         $"Confirm your new {ProductInfo.Name} email address",
         $"You asked to use this address for your {orgName} account.",
-        "Confirm the change with this link (valid for 24 hours):",
+        "Confirm the change with this link (valid for one hour):",
         link, "If this wasn't you, ignore this email.");
 
     public static RenderedEmail EmailChangeNotice(string orgName, string newEmail, string lockLink) => Build(

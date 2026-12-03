@@ -1,4 +1,6 @@
 using TalentReservoir.Infrastructure;
+using TalentReservoir.Infrastructure.Configuration;
+using TalentReservoir.Infrastructure.Messaging;
 using TalentReservoir.Infrastructure.Logging;
 using TalentReservoir.Worker;
 
@@ -12,7 +14,10 @@ if (args is ["healthcheck"])
 var builder = Host.CreateApplicationBuilder(args);
 Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "worker"));
 builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddEmailSending(
+    TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment()), builder.Environment);
 builder.Services.AddHostedService<DependencyReporter>();
+builder.Services.AddHostedService<EmailOutboxService>();
 
 await builder.Build().RunAsync();
 return 0;

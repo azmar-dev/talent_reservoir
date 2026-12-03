@@ -1,0 +1,81 @@
+using System.Net;
+using Microsoft.AspNetCore.Antiforgery;
+using TalentReservoir.Infrastructure.Configuration;
+
+namespace TalentReservoir.Api.Security;
+
+public static partial class RequestHardening
+{
+    public const string AntiforgeryHeader = "X-XSRF-TOKEN";
+
+    /// <summary>
+    /// Defense in depth on top of the firewall (doc 06 §9): only clients inside TALENT_RESERVOIR_ALLOWED_NETWORKS
+    /// (office LAN + VPN) are served. Loopback is always allowed (container health probe).
+    /// </summary>
+    public static IApplicationBuilder UseAllowedNetworks(this IApplicationBuilder app, TalentReservoirSettings settings)
+    {
+        var networks = settings.AllowedNetworks;
+        if (networks.Count == 0) return app;
+        var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("AllowedNetworks");
+        return app.Use(async (ctx, next) =>
+        {
+            var ip = ctx.Connection.RemoteIpAddress;
+            if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
+            if (ip is not null && (IPAddress.IsLoopback(ip) || networks.Any(n => n.Contains(ip))))
+            {
+                await next(ctx);
+                return;
+            }
+            Log.Blocked(logger, ip?.ToString() ?? "unknown");
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        });
+    }
+
+    /// <summary>Security headers on every response (doc 06 §9).</summary>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+    {
+        ctx.Response.OnStarting(() =>
+        {
+            var h = ctx.Response.Headers;
+            h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+                                      "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:";
+            h.XContentTypeOptions = "nosniff";
+            h.XFrameOptions = "DENY";
+            h["Referrer-Policy"] = "no-referrer";
+            h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+            h["Cross-Origin-Opener-Policy"] = "same-origin";
+            if (ctx.Request.Path.StartsWithSegments("/api"))
+                h.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+        await next(ctx);
+    });
+
+    /// <summary>
+    /// Every state-changing /api request must carry the antiforgery header token (doc 06 §4), anonymous ones
+    /// included (prevents login CSRF). Runs after authentication because tokens are bound to the user.
+    /// </summary>
+    public static IApplicationBuilder UseApiAntiforgery(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(ctx.Request.Method)
+            && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method))
+        {
+            var antiforgery = ctx.RequestServices.GetRequiredService<IAntiforgery>();
+            if (!await antiforgery.IsRequestValidAsync(ctx))
+            {
+                await Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "antiforgery",
+                        detail: "Missing or invalid antiforgery token. Reload the page.",
+                        extensions: new Dictionary<string, object?> { ["code"] = "antiforgery" })
+                    .ExecuteAsync(ctx);
+                return;
+            }
+        }
+        await next(ctx);
+    });
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Request from {Ip} rejected: outside the allowed networks.")]
+        public static partial void Blocked(ILogger logger, string ip);
+    }
+}

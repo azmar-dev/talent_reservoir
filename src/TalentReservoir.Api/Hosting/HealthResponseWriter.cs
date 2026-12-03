@@ -11,7 +11,8 @@ public static class HealthResponseWriter
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = false };
 
-    public static Task WriteAsync(HttpContext context, HealthReport report)
+    /// <param name="details">Per-dependency details go to signed-in Admins only (review L4); others get the overall status.</param>
+    public static Task WriteAsync(HttpContext context, HealthReport report, bool details)
     {
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
@@ -19,7 +20,7 @@ public static class HealthResponseWriter
             report.Status.ToString(),
             (long)report.TotalDuration.TotalMilliseconds,
             DateTimeOffset.UtcNow,
-            report.Entries.Select(e => new DependencyDto(
+            !details ? null : report.Entries.Select(e => new DependencyDto(
                 e.Key,
                 e.Value.Status.ToString(),
                 e.Value.Description,
@@ -28,7 +29,7 @@ public static class HealthResponseWriter
         return context.Response.WriteAsync(JsonSerializer.Serialize(body, Json));
     }
 
-    public sealed record HealthReportDto(string Status, long TotalDurationMs, DateTimeOffset CheckedAt, IReadOnlyList<DependencyDto> Dependencies);
+    public sealed record HealthReportDto(string Status, long TotalDurationMs, DateTimeOffset CheckedAt, IReadOnlyList<DependencyDto>? Dependencies);
 
     public sealed record DependencyDto(string Name, string Status, string? Description, long DurationMs, IReadOnlyDictionary<string, object>? Data);
 }

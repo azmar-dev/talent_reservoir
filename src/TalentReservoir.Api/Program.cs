@@ -1,21 +1,34 @@
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using System.Security.Claims;
+using FluentValidation;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 using TalentReservoir.Api.Endpoints;
 using TalentReservoir.Api.Hosting;
+using TalentReservoir.Api.Security;
+using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Application.Health;
+using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure;
-using TalentReservoir.Infrastructure.Logging;
+using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Health;
+using TalentReservoir.Infrastructure.Identity;
+using TalentReservoir.Infrastructure.Logging;
 
 if (Cli.IsCommand(args))
     return await Cli.RunAsync(args);
 
 var builder = WebApplication.CreateBuilder(args);
+var settings = TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment());
 
 builder.Services.AddSerilog((_, c) => LoggingSetup.Configure(c, builder.Configuration, "api"));
 builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddTalentReservoirAuth(builder.Environment, settings);
+builder.Services.AddValidatorsFromAssemblyContaining<Program>(ServiceLifetime.Singleton);
+builder.Services.AddScoped<UserAdmin>();
+builder.Services.AddMemoryCache();
 builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 const string Ready = "ready";
@@ -28,37 +41,63 @@ foreach (var name in DependencyNames.WorkerReported)
 
 var app = builder.Build();
 
+// Order matters: client IP and scheme first (from the trusted proxy only), then the network allow-list,
+// headers, static files (public), authentication, tenant, authorization, antiforgery, endpoints.
+app.UseForwardedHeaders();
 app.UseSerilogRequestLogging(o => o.GetLevel = (ctx, _, ex) =>
     ex is not null || ctx.Response.StatusCode >= 500 ? Serilog.Events.LogEventLevel.Error
     : ctx.Request.Path.StartsWithSegments("/health") ? Serilog.Events.LogEventLevel.Verbose
     : Serilog.Events.LogEventLevel.Information);
 app.UseExceptionHandler();
-app.UseStatusCodePages();
+app.UseAllowedNetworks(settings);
+app.UseSecurityHeaders();
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
+// The React build (web/dist) is copied to wwwroot in the image. Public: it holds no data.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.Use(async (ctx, next) =>
 {
-    Predicate = c => c.Tags.Contains(Ready),
-    ResponseWriter = HealthResponseWriter.WriteAsync,
-    ResultStatusCodes =
-    {
-        [HealthStatus.Healthy] = StatusCodes.Status200OK,
-        [HealthStatus.Degraded] = StatusCodes.Status200OK,
-        [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
-    },
-}).AllowAnonymous();
+    // ADR 0002: the tenant of a request is the signed-in user's org.
+    if (ctx.User.Identity?.IsAuthenticated == true && Guid.TryParse(ctx.User.FindFirstValue(AppClaims.OrgId), out var orgId))
+        ctx.RequestServices.GetRequiredService<ITenantContext>().SetTenant(orgId);
+    await next(ctx);
+});
+app.UseAuthorization();
+app.UseApiAntiforgery();
 
-if (app.Environment.IsDevelopment())
+app.MapGet("/health/live", () => TypedResults.Ok(new { status = "Healthy" }))
+    .AllowAnonymous().ExcludeFromDescription();
+app.MapGet("/health/ready", async (HttpContext ctx, HealthCheckService checks, IMemoryCache cache) =>
+    {
+        // Cached for 5 s so the endpoint cannot be used to hammer the dependencies (review L4).
+        var report = await cache.GetOrCreateAsync("health:ready", e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(5);
+            return checks.CheckHealthAsync(c => c.Tags.Contains(Ready), ctx.RequestAborted);
+        });
+        ctx.Response.StatusCode = report!.Status == HealthStatus.Unhealthy ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status200OK;
+        var isAdmin = ctx.User.IsInRole(Roles.Admin) && ctx.User.FindFirstValue(AppClaims.MfaEnrolled) == "1";
+        await HealthResponseWriter.WriteAsync(ctx, report, details: isAdmin);
+    })
+    .AllowAnonymous().RequireRateLimiting(AuthSetup.HealthRateLimit).ExcludeFromDescription();
+
+// The OpenAPI document is for development and for the test that regenerates web/src/api/openapi.json.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
     app.MapOpenApi().AllowAnonymous();
 
 app.MapSystemEndpoints();
+app.MapAuthEndpoints();
+app.MapAccountEndpoints();
+app.MapAdminEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
-
-// The React build (web/dist) is copied to wwwroot in the image.
-app.UseDefaultFiles();
-app.UseStaticFiles();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();

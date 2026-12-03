@@ -22,5 +22,6 @@ public static class SystemJobs
     public static readonly IReadOnlySet<string> RawSqlAllowList = new HashSet<string>(StringComparer.Ordinal)
     {
         "src/TalentReservoir.Worker/DependencyReporter.cs", // service_health: system table, no org
+        "src/TalentReservoir.Infrastructure/Messaging/OutboxEmailDispatcher.cs", // system_emails: system table, claims due rows
     };
 }

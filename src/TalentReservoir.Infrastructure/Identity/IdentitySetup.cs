@@ -47,6 +47,9 @@ public static class IdentitySetup
         services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 
         services.AddScoped<SessionService>();
+        services.AddScoped<AccountTokens>();
+        services.AddScoped<InviteService>();
+        services.AddSingleton<LinkBuilder>();
         services.AddScoped<UserDirectory>();
         services.AddScoped<AuditLog>();
         services.AddScoped<EmailOutbox>();

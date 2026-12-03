@@ -9,7 +9,7 @@ public static class SystemEndpoints
     {
         var group = app.MapGroup("/api/system").WithTags("System");
 
-        // Phase 0 has no authentication yet. Phase 1 adds policies to every endpoint (architecture test).
+        // Public on purpose: the sign-in page shows the product name and version.
         group.MapGet("/info", (IHostEnvironment env) => TypedResults.Ok(new SystemInfo(
                 ProductInfo.Name,
                 typeof(SystemEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",

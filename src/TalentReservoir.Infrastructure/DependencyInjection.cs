@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IIdGenerator, UuidV7Generator>();
         services.AddScoped<ITenantContext, TenantContext>();
+        services.AddScoped<ICurrentRequest, Security.SystemCurrentRequest>(); // the API registers the HTTP one after this
 
         services.AddDbContext<AppDbContext>(o => DatabaseSetup.Configure(o, settings.DbApp));
 

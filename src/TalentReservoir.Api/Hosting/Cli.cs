@@ -1,42 +1,156 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure;
-using TalentReservoir.Infrastructure.Logging;
 using TalentReservoir.Infrastructure.Configuration;
+using TalentReservoir.Infrastructure.Identity;
+using TalentReservoir.Infrastructure.Logging;
+using TalentReservoir.Infrastructure.Persistence;
+using TalentReservoir.Infrastructure.Security;
 using TalentReservoir.Infrastructure.Storage;
 
 namespace TalentReservoir.Api.Hosting;
 
 /// <summary>
 /// `talent-reservoir` commands run through the API image:
-///   migrate      apply EF migrations as the owner role, then bootstrap object storage (idempotent)
-///   healthcheck  container health probe: GET /health/live on localhost
+///   migrate                                   apply EF migrations as the owner role, then bootstrap object storage (idempotent)
+///   init-org --name N --slug S --time-zone TZ [--phone-region CC]
+///                                             create the first organization (doc 10 Phase 1)
+///   create-admin --org SLUG --email E         print a one-time invite link for an administrator
+///   healthcheck                               container health probe: GET /health/live on localhost
+/// Output meant for the operator (the invite link) goes to stdout, never to the logs.
 /// </summary>
-public static class Cli
+public static partial class Cli
 {
-    public static bool IsCommand(string[] args) => args.Length > 0 && args[0] is "migrate" or "healthcheck";
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin"];
+
+    public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
     public static async Task<int> RunAsync(string[] args)
     {
         if (args[0] == "healthcheck")
             return await HealthcheckAsync();
 
-        var builder = Host.CreateApplicationBuilder(args);
-        Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "migrate"));
-        builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: false);
+        Dictionary<string, string> options;
+        try { options = ParseOptions(args.Skip(1).ToArray()); }
+        catch (ArgumentException e) { await Console.Error.WriteLineAsync(e.Message); return 2; }
+
+        var builder = Host.CreateApplicationBuilder([]);
+        Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "cli"));
+        // migrate runs before the key ring exists; the other commands use it (Identity services).
+        var needsIdentity = args[0] != "migrate";
+        builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: needsIdentity);
+        if (needsIdentity)
+            builder.Services.AddTalentReservoirIdentity();
         using var host = builder.Build();
+
+        try
+        {
+            return args[0] switch
+            {
+                "migrate" => await MigrateAsync(host),
+                "init-org" => await InitOrgAsync(host, options),
+                "create-admin" => await CreateAdminAsync(host, options),
+                _ => 2,
+            };
+        }
+        catch (CliException e)
+        {
+            await Console.Error.WriteLineAsync(e.Message);
+            return 1;
+        }
+    }
+
+    private static async Task<int> MigrateAsync(IHost host)
+    {
         var logger = host.Services.GetRequiredService<ILogger<Program>>();
         var settings = host.Services.GetRequiredService<TalentReservoirSettings>();
-
         await using (var db = DependencyInjection.CreateOwnerContext(settings))
         {
             var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
             await db.Database.MigrateAsync();
             CliLog.Migrated(logger, pending.Count);
         }
-
         await host.Services.GetRequiredService<GarageBootstrapper>().RunAsync(CancellationToken.None);
         return 0;
     }
+
+    private static async Task<int> InitOrgAsync(IHost host, Dictionary<string, string> o)
+    {
+        var name = Required(o, "name").Trim();
+        var slug = Required(o, "slug").Trim().ToLowerInvariant();
+        if (!SlugPattern().IsMatch(slug))
+            throw new CliException("--slug: 2–40 characters, lowercase letters, digits and hyphens.");
+        var settings = new OrgSettings
+        {
+            Branding = new BrandingSettings { DisplayName = name },
+            DefaultTimeZone = Required(o, "time-zone"),
+            DefaultPhoneRegion = o.GetValueOrDefault("phone-region")?.ToUpperInvariant(),
+        };
+        if (settings.Validate() is { Count: > 0 } errors)
+            throw new CliException(string.Join(Environment.NewLine, errors.Select(e => $"{e.Key}: {e.Value}")));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.Organizations.AnyAsync(x => x.Slug == slug))
+            throw new CliException($"An organization with slug '{slug}' already exists.");
+        var org = new Organization
+        {
+            Id = scope.ServiceProvider.GetRequiredService<IIdGenerator>().NewId(),
+            Name = name,
+            Slug = slug,
+            SettingsJson = settings.ToJson(),
+        };
+        db.Organizations.Add(org);
+        scope.ServiceProvider.GetRequiredService<AuditLog>().Record(AuditActions.OrganizationCreated, "organization", org.Id.ToString(),
+            new { slug, source = "cli" }, orgId: org.Id);
+        await db.SaveChangesAsync();
+        await Console.Out.WriteLineAsync($"Organization '{slug}' created ({org.Id}). Next: create-admin --org {slug} --email <address>");
+        return 0;
+    }
+
+    private static async Task<int> CreateAdminAsync(IHost host, Dictionary<string, string> o)
+    {
+        var slug = Required(o, "org").Trim().ToLowerInvariant();
+        var email = Required(o, "email").Trim();
+        if (!email.Contains('@', StringComparison.Ordinal) || email.Length > 254)
+            throw new CliException("--email: not a valid email address.");
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var org = await db.Organizations.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug)
+                  ?? throw new CliException($"No organization with slug '{slug}'. Run init-org first.");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org.Id);
+        var result = await scope.ServiceProvider.GetRequiredService<InviteService>()
+            .CreateAsync(email, Roles.Admin, null, CancellationToken.None, sendEmail: false);
+        if (result.Error is { } error) throw new CliException(error);
+
+        await Console.Out.WriteLineAsync($"""
+            Administrator invite created. Open this single-use link within 24 hours (until {result.ExpiresAt:yyyy-MM-dd HH:mm} UTC):
+
+              {result.Link}
+
+            Treat it like a password: anyone with the link can claim the account.
+            """);
+        return 0;
+    }
+
+    private static Dictionary<string, string> ParseOptions(string[] args)
+    {
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length)
+                throw new ArgumentException($"Unexpected argument '{args[i]}'. Use --option value.");
+            options[args[i][2..]] = args[++i];
+        }
+        return options;
+    }
+
+    private static string Required(Dictionary<string, string> o, string key) =>
+        o.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v : throw new CliException($"--{key} is required.");
 
     private static async Task<int> HealthcheckAsync()
     {
@@ -55,6 +169,11 @@ public static class Cli
             return 1;
         }
     }
+
+    [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,39}$")]
+    private static partial Regex SlugPattern();
+
+    private sealed class CliException(string message) : Exception(message);
 }
 
 internal static partial class CliLog
