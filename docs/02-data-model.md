@@ -33,7 +33,8 @@ audit_log(id, org_id, user_id null, action text, entity_type, entity_id, ip, at 
 
 ```
 jobs
-  id, org_id, code text                 -- 'JOB-2026-0042-K' (see §Job code); unique (org_id, code)
+  id, org_id, code text                 -- 'JOB-2026-0042-K' (see §Job code); unique (org_id, code); issued at creation (ADR 0008)
+  code_prefix, code_year, code_seq      -- parts of the code; unique (org_id, code_year, code_seq)
   title, department, location, employment_type, seniority,
   description_md, requirements_md,
   status: Draft | Open | Closed | Archived | Legacy
@@ -41,8 +42,11 @@ jobs
   is_legacy bool default false          -- created for backlog attribution
   legacy_aliases text[]                 -- subject phrases mapped to this job (backlog)
   rubric jsonb                          -- see doc 04 §Rubric; versioned
-  rubric_version int default 1
-  idx trgm on title
+  rubric_version int default 1         -- concurrency token: a rubric save names the version it edited
+  created_by, created_at, updated_at
+  idx trgm on title, (org_id, status)
+
+job_code_sequences(org_id, year, last_seq)   -- pk (org_id, year); incremented in the creating transaction
 
 job_posts                               -- social publishing (doc 07)
   id, org_id, job_id, channel: Facebook | LinkedIn,
@@ -59,6 +63,7 @@ job_posts                               -- social publishing (doc 07)
 - Digits run together (`JOB202600421`) are ambiguous between `seq=00421` and `seq=0042, check=1`. Try every split; prefer the one whose check character validates.
 - Validate the check character when present. If it's absent or wrong but `YYYY+seq` matches exactly one open job, accept it with `match_confidence = 'probable'`.
 - Use the .NET regex with `RegexOptions.CultureInvariant` and a match timeout; `\d` must be `[0-9]` (`RegexOptions.ECMAScript` semantics or explicit class) so Arabic-Indic digits don't match by accident. Normalize Arabic-Indic digits to ASCII before matching instead.
+- As built (ADR 0008): the input is also NFKC-normalized (full-width characters), Persian digits and Unicode dashes are mapped, and bidi/zero-width marks are removed. A digit run is split only when it has 5+ digits. `Exact` needs a valid check character and the job's own prefix; `Probable` applies to open jobs only.
 
 ## Mail ingestion
 

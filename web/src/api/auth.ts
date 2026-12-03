@@ -21,11 +21,15 @@ export function useMe() {
   return useQuery(meQuery);
 }
 
-/** After any sign-in state change: new antiforgery token, fresh user, no cached data from the old user. */
+/**
+ * After any sign-in state change: new antiforgery token, fresh user, no cached data from the old user.
+ * Branding is refetched rather than dropped: the theme is mounted for the whole app, and the signed-in
+ * user's organization can differ from the one the sign-in page showed (TALENT_RESERVOIR_PUBLIC_ORG).
+ */
 export async function onAuthChanged(queryClient: QueryClient) {
   resetAntiforgery();
-  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-  await queryClient.invalidateQueries({ queryKey: ["me"] });
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "branding" });
+  await Promise.all([queryClient.invalidateQueries({ queryKey: ["me"] }), queryClient.invalidateQueries({ queryKey: ["branding"] })]);
 }
 
 /** Reads key=value pairs from the URL fragment (single-use tokens never travel to the server in URLs). */

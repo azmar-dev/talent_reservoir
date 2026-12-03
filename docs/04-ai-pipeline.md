@@ -71,12 +71,14 @@ Unit tests must prove that no email or phone string ever reaches `ILlmProvider` 
     { "id": "c2", "kind": "years_experience", "min": 5, "importance": "must", "weight": 3 },
     { "id": "c3", "kind": "education", "min_level": "Bachelor", "fields": ["Accounting","Finance"], "importance": "must", "weight": 2 },
     { "id": "c4", "kind": "skill", "value": "ERPNext", "importance": "nice", "weight": 2 },
-    { "id": "c5", "kind": "language", "value": "English", "min": "Professional", "importance": "nice", "weight": 1 },
+    { "id": "c5", "kind": "language", "value": "English", "min_level": "Professional", "importance": "nice", "weight": 1 },
     { "id": "c6", "kind": "custom", "text": "Experience in oil & gas or refinery environment", "importance": "nice", "weight": 2 }
   ],
   "knockout": ["c1","c2"]
 }
 ```
+
+Kinds: `skill` and `certification` (`value`), `years_experience` (`min`, 0–50), `education` (`min_level` HighSchool | Diploma | Bachelor | Master | PhD, optional `fields`), `language` (`value`, `min_level` Basic | Intermediate | Professional | Fluent | Native) and `custom` (`text`). Importance is `must` or `nice`, weight 1–5, at most 40 criteria, and knockouts must be `must` criteria. Criterion text naming a protected attribute is rejected (rule 4, ADR 0008). Each save names the version it edited and stores version + 1.
 
 The admin can click "Suggest rubric from job description" (LLM, `post_writing` route), then edit.
 

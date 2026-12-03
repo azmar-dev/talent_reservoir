@@ -14,8 +14,9 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 /                       Dashboard: new CVs today/week, unassigned count, pipeline health, open jobs with counts
 /candidates             Reservoir search (main screen)
 /candidates/:id         Candidate profile
-/jobs                   List (Open / Draft / Closed / Legacy)
-/jobs/new, /jobs/:id    Job editor (details, rubric builder, publish tab, applicants tab with kanban by stage)
+/jobs                   List (All / Open / Draft / Closed / Legacy / Archived), search by title, code or department
+/jobs/new, /jobs/:id    Job editor: details, Job ID with the apply subject, status actions, rubric builder, hiring-manager access,
+                        subject tester (Phase 2); publish tab and applicants tab with kanban by stage come later
 /inbox/unassigned       Applications needing attribution
 /admin/backlog          Backlog attribution (clusters → map to jobs)
 /admin/pipeline         Stage counters, failures, retry
