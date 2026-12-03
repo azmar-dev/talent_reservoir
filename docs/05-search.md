@@ -1,0 +1,113 @@
+# 05 — Search (fast is a hard requirement)
+
+## 1. Targets (tested in Phase 11)
+
+| Metric | Target |
+|---|---|
+| Search-as-you-type, server time (Meili) | p95 < 30 ms at 100k candidates |
+| End-to-end API (proxy + auth + Meili) | p95 < 80 ms on LAN |
+| Facet counts refresh on filter change | < 100 ms end-to-end |
+| Index freshness after a CV is processed | < 5 s |
+| Full reindex of 100k candidates | < 10 min |
+
+## 2. Engine
+
+**Meilisearch** (Community Edition), single instance, data on SSD. Postgres stays the source of truth. The Meili index is derived and fully rebuildable.
+
+The API proxies all search calls. The Meili master key never leaves the server, and the browser never talks to Meili. Every query gets a server-enforced filter `org_id = X` (plus job access for HiringManagers). Search requests are logged at aggregate level only (no query text, since it may contain names).
+
+## 3. Index `candidates` (one document per candidate)
+
+```json
+{
+  "id": "uuid",
+  "org_id": "uuid",
+  "code": "C-000123",
+  "full_name": "…",
+  "headline": "Senior Accountant · 8 yrs · IFRS, ERPNext",
+  "current_title": "Senior Accountant",
+  "titles": ["Senior Accountant", "Accountant", "Accounts Payable Clerk"],
+  "titles_normalized": ["accountant"],
+  "target_roles": ["Finance Manager"],
+  "skills": ["IFRS", "ERPNext", "Microsoft Excel"],
+  "companies": ["…"],
+  "education_level": "Bachelor",
+  "education_level_rank": 3,
+  "degree_fields": ["Accounting"],
+  "institutions": ["Example University"],
+  "languages": ["English", "Kurdish", "Arabic"],
+  "certifications": ["ACCA"],
+  "years_experience": 8.5,
+  "location_city": "Sulaymaniyah",
+  "applied_job_ids": ["…"],
+  "applied_job_titles": ["Accountant (2024)", "Finance Officer"],
+  "best_fit_score": 82,
+  "general_quality_score": 74,
+  "times_received": 3,
+  "first_seen_at": 1704067200,
+  "last_seen_at": 1733200000,
+  "status": "Active",
+  "tags": ["refinery-experience"],
+  "has_file": true,
+  "summary_text": "first ~1500 chars of CV text, contact details stripped"
+}
+```
+
+Settings:
+- `searchableAttributes` (ranked): `full_name`, `code`, `current_title`, `titles`, `skills`, `target_roles`, `certifications`, `degree_fields`, `companies`, `institutions`, `headline`, `summary_text`.
+- `filterableAttributes`: `org_id`, `skills`, `titles_normalized`, `education_level`, `education_level_rank`, `degree_fields`, `languages`, `certifications`, `years_experience`, `location_city`, `applied_job_ids`, `best_fit_score`, `general_quality_score`, `times_received`, `first_seen_at`, `last_seen_at`, `status`, `tags`, `has_file`.
+- `sortableAttributes`: `last_seen_at`, `first_seen_at`, `years_experience`, `best_fit_score`, `general_quality_score`, `times_received`.
+- `rankingRules`: default plus `general_quality_score:desc` as the last tie-breaker.
+- `synonyms`: generated from the `skills` canonical table plus a curated title synonym list (`accountant ⇄ accounting officer`, `js ⇄ javascript`, `hr ⇄ human resources` …), synced on change.
+- `typoTolerance`: on, with `disableOnAttributes: ["code"]` and `minWordSizeForTypos {oneTypo: 4, twoTypos: 8}`.
+- `faceting.maxValuesPerFacet`: 200. `pagination.maxTotalHits`: 5000.
+- `proximityPrecision: byAttribute` (faster indexing; good enough here).
+
+Do **not** index raw full CV text (bloat and PII). `summary_text` is enough for relevance. Full-text "find this exact phrase in any CV" is a separate, slower Postgres search (§5).
+
+## 4. Sync
+
+- Any change to a candidate or its children inserts into `search_outbox` in the **same transaction**.
+- `SearchIndexerService` (Worker) polls the outbox every 500 ms, coalesces by `entity_id`, builds documents from Postgres in batches of up to 500, calls `addOrUpdateDocuments`, waits for the task, then deletes the outbox rows.
+- `talent-reservoir reindex` CLI and Admin button: build into `candidates_tmp`, then `swapIndexes`, for zero downtime.
+- On startup, the indexer verifies the index settings hash and reapplies settings if they changed.
+
+## 5. Deep text search (secondary)
+
+Postgres `tsvector` on `cv_documents.text_content` (GIN index, `english` config) plus `pg_trgm` for substrings. Exposed in the UI as an "Exact phrase in CV text" toggle. It's acceptable for this to be slower (target < 500 ms). Results are joined back to candidates.
+
+## 6. Semantic search (Phase 7b, optional)
+
+- Local CPU embedding model through ONNX Runtime in the Worker, e.g., `bge-small-en-v1.5` or `all-MiniLM-L6-v2` class (384 dims). Tens of milliseconds per document on CPU, free and private.
+- Embed `headline + titles + skills + summary`. Store in Meili as user-provided vectors (`embedders: { default: { source: "userProvided", dimensions: 384 } }`) and use **hybrid search** (`semanticRatio` 0.3 by default, with a "Smart match" slider in the UI).
+- Query embedding is done in the API (the model is loaded once, as a singleton).
+- The same embeddings power subject clustering for backlog attribution (doc 03 §7) and "similar candidates".
+
+## 7. Query API
+
+`POST /api/search/candidates`
+
+```json
+{
+  "q": "ifrs accountant",
+  "filters": {
+    "skills": ["ERPNext"], "skillsMode": "all",
+    "educationMinRank": 3, "degreeFields": ["Accounting"],
+    "yearsMin": 3, "yearsMax": 10,
+    "languages": ["English"], "jobIds": [], "status": ["Active"],
+    "receivedFrom": "2024-01-01", "receivedTo": null,
+    "minFitScore": null, "tags": []
+  },
+  "sort": "relevance" | "last_seen_at:desc" | "years_experience:desc" | "best_fit_score:desc",
+  "facets": ["skills", "education_level", "languages", "location_city", "titles_normalized"],
+  "page": 1, "pageSize": 25,
+  "semanticRatio": 0
+}
+```
+
+Response: hits (with `_formatted` highlights), facet distribution, total estimate, and `processingTimeMs`. Saved searches per user (`saved_searches` table: name and JSON). An optional "alert me when new candidates match" feature can come later.
+
+## 8. Tests
+
+- Integration tests (Testcontainers Meili) for filter correctness, org isolation (a candidate from org B is never returned to org A), and HiringManager job scoping.
+- Benchmark tool `tools/SearchBench`: generates 100k synthetic candidates, runs 1,000 random queries and reports p50/p95/p99. Must meet §1.

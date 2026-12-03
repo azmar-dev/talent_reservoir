@@ -1,0 +1,52 @@
+# --- Agent / project guidance (kept locally, not versioned) ---
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+AGENTS.md
+
+# --- Secrets and local config ---
+deploy/.env
+deploy/secrets/
+*.env.local
+*.pfx
+*.p12
+*.key
+*.pem
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage*/
+
+# --- Node / web ---
+node_modules/
+web/dist/
+.pnpm-store/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# --- Python / extractor ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Runtime data and logs ---
+*.log
+logs/
+/srv/

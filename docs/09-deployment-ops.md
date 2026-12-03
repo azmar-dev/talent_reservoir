@@ -1,0 +1,68 @@
+# 09 — Deployment & Operations
+
+## 1. Host
+
+- Proxmox VM on the on-premise server: Debian 13, 8 vCPU (more speeds up backlog extraction and OCR), 16 GB RAM, 100 GB system disk plus a separate ZFS-backed data disk (`compression=zstd`, native encryption on), mounted at `/srv/talent-reservoir`.
+- Docker Engine plus the Compose plugin. Unattended security upgrades on. SSH key-only, from the admin VLAN or VPN.
+- Firewall (nftables on the VM plus the network firewall): inbound 8080 only from the Caddy host.
+- **Docker bypasses the VM's INPUT chain for published ports.** Enforce the rules in the `DOCKER-USER` chain (Docker evaluates it first), and bind the API port to the VM's LAN IP (`TALENT_RESERVOIR_BIND_IP`), never `0.0.0.0`:
+  - allow `tcp dport 8080` to the API only from the Caddy host IP; drop the rest;
+  - drop all traffic from the `edge` subnet (`TALENT_RESERVOIR_EDGE_SUBNET`) to anything except the Caddy host (replies) — the API has **no internet egress**. Outbound email, LLM, mail and social calls all run in the Worker.
+  - `deploy/scripts/firewall.nft` holds these rules (Phase 0), and `deploy/scripts/check-exposure.sh` verifies from another LAN host that only 8080 from Caddy is reachable.
+- Egress allow-list: `graph.microsoft.com`, `login.microsoftonline.com`, Gmail and Google OAuth endpoints (if used), the LLM provider host(s), `graph.facebook.com`, `api.linkedin.com`, `www.linkedin.com`, ClamAV mirror (`database.clamav.net`), OS and package mirrors.
+
+## 2. Compose services
+
+See `deploy/docker-compose.yml` (reference skeleton; Claude Code completes it in Phase 0). Networks:
+- `edge`: Caddy ↔ api
+- `backend`: api, worker, postgres, meilisearch, garage
+- `sandbox` (`internal: true`): worker, extractor, clamd, garage
+- `egress`: worker and `freshclam` only. `clamd` (which parses untrusted bytes) has no egress; a separate `freshclam` container from the same image updates the shared signature volume, which clamd mounts read-only and reloads (`SelfCheck`).
+- `edge`: fixed subnet; not `internal` because Docker cannot publish ports from internal networks, so egress is blocked by DOCKER-USER rules instead (§1).
+- The Postgres container gets only its own variables and secrets, not the app `.env`. Secrets live in `deploy/secrets/` (git-ignored, mode 0600): `meili_master_key`, `postgres_owner_password`, `postgres_app_password`, `dp-cert.pfx`, `dp_cert_password`.
+
+Volumes under `/srv/talent-reservoir/{postgres,meili,garage,dpkeys,clamav,logs}`.
+
+## 3. Caddy (existing reverse proxy)
+
+```
+cv.company.internal {
+    tls internal            # or company cert
+    @allowed remote_ip 192.168.50.0/24 10.20.30.0/24 <wireguard-cidr>
+    handle @allowed {
+        reverse_proxy <vm-ip>:8080
+    }
+    respond 403
+}
+```
+
+Request body limit: 30 MB (uploads only come via manual "Add CV" in the UI).
+
+## 4. Backups
+
+| What | How | Frequency | Retention |
+|---|---|---|---|
+| PostgreSQL | `pg_dump -Fc`, encrypted with `age`, to the backup target (Nextcloud/NAS) | nightly + before each migration | 30 daily, 12 monthly |
+| Garage data | ZFS snapshots of `/srv/talent-reservoir/garage`, plus `zfs send` to the backup pool | nightly | 14 daily, 6 monthly |
+| Data Protection keys and secrets | included in an encrypted config backup | on change | forever |
+| Meilisearch | not backed up (rebuild with `talent-reservoir reindex`) | — | — |
+
+After any restore, re-apply `erasure_log` (doc 06 §8) before the app goes live, so erased candidates stay erased.
+
+`deploy/scripts/restore-test.sh` restores into a scratch VM. Run it monthly (checklist in `docs/runbook.md`).
+
+## 5. Monitoring
+
+- `/health/ready` is polled by the existing monitoring (or Uptime Kuma).
+- Serilog to Seq (optional container), with alerts on: a mail source failing for over 15 min, pipeline failures over 5 per hour, ClamAV signatures older than 24 h, the LLM budget at 80 %, disk at 80 %, and social token expiry within 7 days.
+- Admin dashboard shows the same signals.
+
+## 6. Releases
+
+- GitHub Actions: build, test, image build (multi-stage, non-root), Trivy scan, push to a private registry (or `docker save` artifact).
+- On the server: `deploy/scripts/deploy.sh` does pull, backup DB, `docker compose run --rm api migrate`, `docker compose up -d`, then a health check, with rollback to the previous tag on failure.
+- Migrations are forward-only and must be backward compatible with the previous app version for one release.
+
+## 7. Runbook topics (`docs/runbook.md`)
+
+Add a mail source, rotate the Graph certificate, rotate the LLM key, reconnect Facebook or LinkedIn, retry a failed pipeline, reindex search, restore from backup (including re-applying `erasure_log`), handle an infected-file alert, erase a candidate on request (and how long the data stays in backups), and rebuild after host loss.

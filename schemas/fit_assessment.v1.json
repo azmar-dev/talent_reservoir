@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/fit_assessment.v1.json",
+  "title": "Fit assessment v1 (LLM part only: custom + unknown criteria)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["criteria", "summary", "strengths", "gaps"],
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": { "type": "string", "description": "Rubric criterion id" },
+          "status": { "type": "string", "enum": ["met", "partial", "unmet", "unknown"] },
+          "evidence": { "type": ["string", "null"], "maxLength": 200, "description": "Short quote or paraphrase from the profile; null if unknown" }
+        }
+      }
+    },
+    "summary": { "type": "string", "maxLength": 600, "description": "Neutral, evidence-based. No mention of age, gender, nationality, religion, marital status, photo." },
+    "strengths": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "maxItems": 5 },
+    "gaps": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "maxItems": 5 },
+    "interview_questions": { "type": "array", "items": { "type": "string", "maxLength": 200 }, "maxItems": 5 }
+  }
+}

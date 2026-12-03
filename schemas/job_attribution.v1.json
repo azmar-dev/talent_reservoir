@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/job_attribution.v1.json",
+  "title": "Backlog job attribution v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["job_id", "confidence", "reason"],
+  "properties": {
+    "job_id": { "type": ["string", "null"], "description": "One of the provided job ids, or null if none fits" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "reason": { "type": "string", "maxLength": 200 }
+  }
+}

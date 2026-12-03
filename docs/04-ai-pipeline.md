@@ -1,0 +1,112 @@
+# 04 — AI Pipeline (hosted LLM, no GPU)
+
+## 1. Provider abstraction
+
+```csharp
+public interface ILlmProvider {
+    string Id { get; }                        // e.g., "gemini-paid", "openrouter-free"
+    LlmDataPolicy DataPolicy { get; }         // NoTraining | TrainingAllowed
+    Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest req, CancellationToken ct); // JSON-schema constrained
+    Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> reqs, CancellationToken ct); // optional
+    Task<BatchStatus> PollBatchAsync(BatchHandle h, CancellationToken ct);
+}
+```
+
+Each provider translates the canonical `schemas/*.json` into the JSON Schema subset it accepts, and every response is validated against the canonical schema (ADR 0001).
+
+Implementations:
+- `GeminiProvider`: native Gemini API with `responseMimeType = application/json` and `responseSchema` (structured output). Batch mode supported.
+- `OpenAiCompatibleProvider`: any `/v1/chat/completions` endpoint with `response_format: {type: "json_schema", ...}` (OpenAI, OpenRouter, Groq, DeepSeek, Mistral, or a future local llama.cpp/Ollama server if a GPU is added).
+
+Configured in Admin → AI Providers: base URL, model, API key (encrypted), **data policy** (set by the admin after reading the provider's terms), RPM/TPM limits, cost per 1M tokens (in/out), and enabled. **Routing** assigns a provider per purpose: `extraction`, `scoring`, `attribution`, `post_writing`. Each purpose has a fallback provider.
+
+### Recommended configuration
+
+- **Primary: Gemini paid tier** (pay-as-you-go, with a current Flash-class model). On paid services Google states it does not use prompts or responses to improve its products. It's cheap. The whole backlog of a few thousand CVs should cost roughly tens of USD at most, and less with Batch mode. Verify current pricing when configuring.
+- **Free tiers** (Gemini free, OpenRouter `:free` models, and so on) may only be configured with `DataPolicy = TrainingAllowed`, which **forces redaction** (§3). Free-tier rate limits make them suitable for light live traffic, not the backlog.
+- Rate limiting: a per-provider token bucket in the Worker. On 429, honour `Retry-After` and back off. The queue simply waits; nothing is lost.
+
+## 2. Purposes and budgets
+
+| Purpose | Input | Output schema | Model tier | Notes |
+|---|---|---|---|---|
+| `extraction` | CV text (≤ 24k chars, truncated by section priority) | `schemas/cv_extraction.v1.json` | Flash-class | Once per new document. |
+| `scoring` | Redacted profile JSON plus job rubric | `schemas/fit_assessment.v1.json` | Flash-class | Per Application; re-run on rubric change. |
+| `attribution` | Subject, snippet, headline, job list | `schemas/job_attribution.v1.json` | Flash-lite class | Backlog only. |
+| `post_writing` | Job fields | plain text per channel | Flash-class | Doc 07. |
+
+Every call writes `llm_usage` (tokens and computed cost). Admin → AI shows spend per day and month and per purpose, with a **monthly budget cap** setting. When the cap is reached, live items continue and backlog items pause.
+
+## 3. Data minimization and redaction
+
+Applied in `LlmInputBuilder` before **every** call, regardless of provider:
+
+1. **Always removed** (contact details aren't needed by the LLM; they're extracted deterministically by regex and libphonenumber): emails, phone numbers, URLs except a LinkedIn/GitHub host marker, street addresses (heuristic), national ID-like numbers, dates of birth.
+2. **Removed for `scoring`** (fairness, rule 4 in CLAUDE.md): name, gender, age or DOB, marital status, nationality, religion, photo references, health. Scoring receives only the structured profile (skills, experience, education, languages, certifications, years).
+3. **Extra for `TrainingAllowed` providers:** replace the person's name with `[CANDIDATE]` (names are detected from the first lines and the email local part), and replace company names in current employment with `[EMPLOYER_n]` only if the admin enables "strict redaction".
+4. The name for the candidate record comes from deterministic heuristics (top-of-document large-font line from extractor metadata, cross-checked with the email display name) when the provider is `TrainingAllowed`. With `NoTraining` providers the LLM may extract the name.
+
+Unit tests must prove that no email or phone string ever reaches `ILlmProvider` (a fake provider that asserts on its inputs).
+
+## 4. Extraction
+
+- System prompt: `prompts/extraction.v1.md` (stored in the repo, versioned, loaded at startup, hash recorded).
+- Rules in the prompt: extract only what is present, never invent; dates as `YYYY-MM` or null; normalize job titles to a short canonical form plus keep the original; skills as atomic items (e.g., "Microsoft Excel", not "Excel and Word"); compute `total_years_experience` from non-overlapping ranges; `target_roles` from objective or summary; `language_of_cv`.
+- Validate the output against the JSON Schema (NJsonSchema). If invalid: one repair attempt (send the validation errors back), then mark `Failed`.
+- **Skills canonicalization:** after extraction, map each skill to `skills` via exact match, then the synonym table, then trigram similarity ≥ 0.85. Unknown skills are created as new rows. Admin → Skills lets admins merge synonyms (e.g., "MS Excel" → "Microsoft Excel"). Changes trigger a reindex of affected candidates.
+
+## 5. General profile quality (job-independent)
+
+`general_quality_score` 0–100 is computed **deterministically** (no LLM) from completeness and signal: has contact (10), has experience entries with dates (25), has education (15), skills ≥ 5 (15), certifications (5), languages (5), text quality/length sane (10), recency of last role (15). It is used for reservoir sorting. The formula lives in `Domain/Scoring/ProfileQuality.cs` with unit tests.
+
+## 6. Job fit assessment
+
+### Rubric (stored on `jobs.rubric`, edited in the job form)
+
+```json
+{
+  "version": 3,
+  "criteria": [
+    { "id": "c1", "kind": "skill", "value": "IFRS", "importance": "must", "weight": 3 },
+    { "id": "c2", "kind": "years_experience", "min": 5, "importance": "must", "weight": 3 },
+    { "id": "c3", "kind": "education", "min_level": "Bachelor", "fields": ["Accounting","Finance"], "importance": "must", "weight": 2 },
+    { "id": "c4", "kind": "skill", "value": "ERPNext", "importance": "nice", "weight": 2 },
+    { "id": "c5", "kind": "language", "value": "English", "min": "Professional", "importance": "nice", "weight": 1 },
+    { "id": "c6", "kind": "custom", "text": "Experience in oil & gas or refinery environment", "importance": "nice", "weight": 2 }
+  ],
+  "knockout": ["c1","c2"]
+}
+```
+
+The admin can click "Suggest rubric from job description" (LLM, `post_writing` route), then edit.
+
+### Scoring = deterministic + LLM
+
+1. **Deterministic pass** (`Domain/Scoring/RubricMatcher.cs`): evaluate `skill`, `years_experience`, `education`, `language` and `certification` criteria against normalized candidate data, using the skill synonym graph and title normalization. Each criterion gets `met | partial | unmet | unknown`.
+2. **LLM pass** only for `custom` criteria and for `unknown` ones, plus a short evidence-based summary. Output follows `fit_assessment.v1.json`, and each criterion must quote short evidence from the CV or answer `unknown`.
+3. **Final score:** `fit_score = 100 × Σ(weight × credit) / Σ(weight)` with credit met = 1, partial = 0.5, unmet or unknown = 0. If any knockout criterion is `unmet`, cap at 40 and set the `knockout_failed` flag. `fit_rating` = 1–5 stars from score bands (0–39, 40–54, 55–69, 70–84, 85–100).
+4. Store `fit_breakdown` (per-criterion status, evidence and source), the rubric version, model and prompt version.
+5. The UI always shows the breakdown, and recruiters can override any criterion (audited). An override recomputes the score with `source = Manual`.
+
+### Re-scoring
+
+- A rubric version change enqueues background re-scoring of that job's applications. The deterministic pass is instant. LLM calls happen only for custom criteria.
+- **"Find matches in reservoir":** on any job, run the deterministic pass across the **whole candidate pool** (fast, no LLM). Show the top N. Optionally LLM-score the top 50 on demand.
+
+## 7. Prompts and versions
+
+```
+/prompts
+  extraction.v1.md
+  scoring.v1.md
+  attribution.v1.md
+  post_writing.v1.md
+```
+
+Never edit a released prompt in place. Create `v2` and bump `*_prompt_version`. Keep an eval set: `tests/fixtures/cvs/` (synthetic CVs) with expected JSON, plus a test that runs against the real provider only when `TALENT_RESERVOIR_LLM_EVAL=1`, reporting field-level accuracy.
+
+## 8. Future languages
+
+- `language_of_cv` is detected in the extractor.
+- The extraction prompt is told to return English-normalized values (titles, skills) and to keep originals in `*_original` fields.
+- Tesseract language packs, Meili localized attributes and skills synonyms per language are configuration only. No schema change is needed to add Arabic or Kurdish later.

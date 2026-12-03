@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/cv_extraction.v1.json",
+  "title": "CV extraction v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["language_of_cv", "headline", "summary", "target_roles", "total_years_experience", "experience", "education", "skills", "languages", "certifications", "location"],
+  "properties": {
+    "full_name": { "type": ["string", "null"], "description": "Only when provider DataPolicy=NoTraining; otherwise omitted/null" },
+    "language_of_cv": { "type": "string", "description": "ISO 639-1, e.g. en" },
+    "headline": { "type": "string", "maxLength": 140, "description": "Short professional headline, e.g. 'Senior Accountant, 8 yrs, IFRS & ERPNext'" },
+    "summary": { "type": "string", "maxLength": 800 },
+    "target_roles": { "type": "array", "items": { "type": "string" }, "maxItems": 5 },
+    "total_years_experience": { "type": ["number", "null"], "minimum": 0, "maximum": 60 },
+    "location": {
+      "type": "object", "additionalProperties": false,
+      "required": ["city", "country"],
+      "properties": { "city": { "type": ["string", "null"] }, "country": { "type": ["string", "null"] } }
+    },
+    "experience": {
+      "type": "array", "maxItems": 30,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["title", "title_normalized", "company", "start", "end", "is_current", "summary"],
+        "properties": {
+          "title": { "type": "string" },
+          "title_normalized": { "type": "string", "description": "Lowercase generic role, no seniority, e.g. 'accountant'" },
+          "seniority": { "type": ["string", "null"], "enum": ["intern", "junior", "mid", "senior", "lead", "manager", "director", "executive", null] },
+          "company": { "type": ["string", "null"] },
+          "industry": { "type": ["string", "null"] },
+          "start": { "type": ["string", "null"], "pattern": "^\\d{4}(-\\d{2})?$" },
+          "end": { "type": ["string", "null"], "pattern": "^\\d{4}(-\\d{2})?$" },
+          "is_current": { "type": "boolean" },
+          "summary": { "type": "string", "maxLength": 600 }
+        }
+      }
+    },
+    "education": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["level", "degree", "field", "institution", "graduation_year"],
+        "properties": {
+          "level": { "type": "string", "enum": ["None", "HighSchool", "Diploma", "Bachelor", "Master", "PhD", "Other"] },
+          "degree": { "type": ["string", "null"] },
+          "field": { "type": ["string", "null"] },
+          "institution": { "type": ["string", "null"] },
+          "graduation_year": { "type": ["integer", "null"], "minimum": 1950, "maximum": 2100 }
+        }
+      }
+    },
+    "skills": {
+      "type": "array", "maxItems": 80,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "category"],
+        "properties": {
+          "name": { "type": "string", "description": "Atomic skill, canonical spelling" },
+          "category": { "type": "string", "enum": ["technical", "software", "domain", "soft", "other"] },
+          "years": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "languages": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["language", "proficiency"],
+        "properties": {
+          "language": { "type": "string" },
+          "proficiency": { "type": "string", "enum": ["Native", "Fluent", "Professional", "Intermediate", "Basic", "Unknown"] }
+        }
+      }
+    },
+    "certifications": {
+      "type": "array", "maxItems": 30,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name"],
+        "properties": { "name": { "type": "string" }, "issuer": { "type": ["string", "null"] }, "year": { "type": ["integer", "null"] } }
+      }
+    },
+    "links_present": {
+      "type": "array", "items": { "type": "string", "enum": ["linkedin", "github", "portfolio", "other"] }
+    },
+    "extraction_warnings": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
+  }
+}

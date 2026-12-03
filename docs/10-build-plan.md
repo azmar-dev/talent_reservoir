@@ -1,0 +1,123 @@
+# 10 — Phased Build Plan
+
+Work strictly in order. Each phase ends with its acceptance criteria passing, a short summary of what changed, and a commit. Ask before starting the next phase if anything in the specs had to change.
+
+---
+
+## Phase 0 — Scaffolding & infrastructure
+**Read:** CLAUDE.md, 01, 09
+- Create the solution and projects per the repo layout. Central package management (`Directory.Packages.props`), nullable on, warnings as errors in Domain and Application.
+- `deploy/docker-compose.yml` with all services, networks, volumes and health checks. A dev override that exposes ports locally.
+- Extractor skeleton (FastAPI `/health`, Dockerfile with LibreOffice and Tesseract, non-root).
+- Web skeleton (Vite + React + TanStack Router + Tailwind + shadcn), served by the API in production builds.
+- Serilog, health endpoints, OpenAPI, GitHub Actions CI (build + test all three stacks).
+- UUIDv7 generator, `org_id` global filter infrastructure, `IClock`.
+
+**Accept:** `docker compose up` brings everything to healthy. CI is green. `/health/ready` reports all dependencies.
+
+## Phase 1 — Auth & users
+**Read:** 06, 02 (identity tables)
+- Identity with email usernames, invite flow, password policy, mandatory TOTP enrolment, recovery codes, lockout, rate limits.
+- Cookie BFF, antiforgery, session table plus revoke, step-up re-auth.
+- Profile and security page: email change (two-sided notifications), password change, 2FA re-enrol, sessions.
+- Roles plus policies, the architecture test that every endpoint has a policy, audit log.
+- Setup: `talent-reservoir init-org --name --slug --time-zone --phone-region` creates the first organization with its settings; `talent-reservoir create-admin --org --email` prints a one-time invite link. Admin → Organization page edits branding, careers email and job code prefix.
+- `IEmailSender` (Graph sendMail and SMTP).
+
+**Accept:** e2e: invite → set password → enrol TOTP → login → change email (confirm) → logout others. Lockout works. Unauthorized endpoints return 401/403. Audit rows exist.
+
+## Phase 2 — Jobs
+**Read:** 02 (jobs), 04 §6 (rubric)
+- Job CRUD, status lifecycle, Job code generator with check character, regex matcher (exhaustive unit tests with real-world subject variants: `RE: FW: job-2026-42 accountant`, `[JOB 2026 0042 K]`, `JOB-2026-0042 Accountant` (the "A" must not be read as a check character), Arabic text around the code, and so on).
+- Rubric builder UI and validation. Legacy job type.
+
+**Accept:** codes are unique and validate. The matcher passes ≥ 40 test subjects. The rubric round-trips.
+
+## Phase 3 — Mail sources (Graph first)
+**Read:** 03 §1, 02 (mail)
+- `IMailSource` plus `GraphMailSource` (delta sync, attachments incl. large and itemAttachment, throttling).
+- Admin UI to add, test and enable sources, with encrypted config.
+- `MailPollingService`, `mail_messages` persistence, cross-source dedup by `internet_message_id`, live job matching.
+- `deploy/README-graph.md` with the app registration and RBAC for Applications PowerShell.
+- Stubs: `GmailMailSource`, `ImapMailSource` (implemented in Phase 12).
+
+**Accept:** against a test M365 mailbox: new emails appear within 2 min, re-runs create no duplicates, and the delta state persists across restarts. Integration tests use a fake Graph server (WireMock.Net).
+
+## Phase 4 — Threat pipeline & extraction
+**Read:** 03 §2–4, 06 §9–10
+- `pipeline_jobs` queue with SKIP LOCKED, retries, stage workers and concurrency settings.
+- Streaming download to quarantine with SHA-256, magic-byte detection, allow-list, size limits.
+- ClamAV scan (clamd INSTREAM) with infected handling and alerts.
+- Extractor: DOC/DOCX/RTF/ODT/PDF/images/TXT → text, sanitized re-rendered PDF, OCR fallback, timeouts, normalized text, simhash input.
+- Store the sanitized PDF in `cv-clean` and create `cv_documents`.
+
+**Accept:** EICAR is detected and never reaches the extractor. A DOCM is rejected. A scanned-image PDF gets OCR text. The sanitized PDF contains no JS or attachments (test with a crafted PDF). The extractor container has no internet (test).
+
+## Phase 5 — Dedup & candidates
+**Read:** 03 §5, 02 (candidates, applications)
+- Exact-file and same-text shortcuts, simhash near-dup, identity matching (email/phone/LinkedIn normalization), conflict flagging.
+- Candidate, Document and Application model, `application_messages`, times_received, jobs-aimed tags.
+- Merge and split use cases (audited).
+- Define the `ILlmProvider` interface (Application layer) and a `FakeLlmProvider` test double that records calls, so the "zero LLM calls" criterion can be asserted. Real providers come in Phase 6.
+
+**Accept:** the same file sent 3× to 2 jobs from 2 mailboxes gives 1 candidate, 1 document, 2 applications, times_received = 3, and **zero** extra LLM calls (assert on a fake provider). A near-identical CV gives a new version on the same candidate.
+
+## Phase 6 — AI extraction & scoring
+**Read:** 04 (all), schemas/*
+- Gemini and OpenAI-compatible implementations of `ILlmProvider` (interface from Phase 5) with per-provider schema translation (ADR 0001), routing, rate limiting, usage and cost tracking, budget cap.
+- `LlmInputBuilder` redaction plus tests proving no contact data reaches providers.
+- Extraction with schema validation and one repair attempt; skills canonicalization.
+- Profile quality score (deterministic). Rubric matcher (deterministic) plus LLM custom criteria plus final scoring and knockouts. Background re-scoring.
+- Prompt files v1, and an eval harness behind `TALENT_RESERVOIR_LLM_EVAL=1`.
+- Prompt-injection fixtures.
+
+**Accept:** a synthetic corpus of 30 CVs extracts with ≥ 90 % field accuracy (eval). Injection CVs don't change scores. Scores are reproducible from stored breakdowns.
+
+## Phase 7 — Search
+**Read:** 05
+- Outbox, indexer, settings and synonyms sync, reindex with index swap.
+- Search API with filters, facets, sort, highlights and org/job scoping. Saved searches.
+- Postgres deep-text search.
+- **7b (optional):** ONNX embeddings, hybrid search, similar candidates.
+
+**Accept:** a freshness of < 5 s. Org isolation tests pass. Facet correctness tests pass.
+
+## Phase 8 — Core UI
+**Read:** 08
+- Dashboard, reservoir search screen (full spec), candidate profile with tabs, CV viewer, applications with score breakdown and overrides, jobs list and applicants kanban, unassigned inbox, admin pipeline, sources, AI, users and settings pages.
+
+**Accept:** Playwright suite green. Search feels instant (typing shows results with no visible lag on LAN).
+
+## Phase 9 — Backlog import & attribution
+**Read:** 03 §7
+- Backfill mode in sources, a low-priority lane, Batch API usage for LLM steps.
+- Subject normalization and clustering, cluster → job mapping UI, legacy aliases.
+- LLM attribution with a confidence threshold, plus bulk actions in the unassigned inbox.
+- Progress view (processed/total, ETA, spend so far).
+
+**Accept:** on a synthetic backlog of 2,000 emails with 8 hidden "jobs", ≥ 85 % end up attributed correctly after mapping the top clusters, with an ETA and cost shown before starting.
+
+## Phase 10 — Social publishing
+**Read:** 07
+- Publisher abstraction, post composer, LLM text, SkiaSharp job card, scheduling.
+- Facebook connect and publish. LinkedIn connect and publish behind a feature flag. ManualOnly fallback.
+- `deploy/README-social.md`.
+
+**Accept:** a Facebook post publishes to a test Page. The LinkedIn ManualOnly flow works end to end. A post without the Job ID is blocked.
+
+## Phase 11 — Hardening, lifecycle, performance
+**Read:** 03 §8, 05 §1, 06 §9, 09
+- File lifecycle: archive (zstd 19 + verify), transparent restore, optional purge, storage report.
+- Security headers, network allow-list, Data Protection cert, container hardening, Trivy in CI.
+- SearchBench: 100k synthetic candidates must meet the targets.
+- Backup and restore scripts plus a restore test. Runbook and threat model docs.
+- Run the `security-reviewer` subagent across the codebase and fix its findings.
+
+**Accept:** all targets met. The restore test passes. No high or critical findings open.
+
+## Phase 12 — Extra mail sources & polish
+- Gmail API source and generic IMAP source (MailKit, XOAUTH2 and app password, IDLE).
+- Passkeys (WebAuthn) as an additional sign-in method.
+- CSV export, saved-search alerts.
+
+**Accept:** a Gmail test mailbox and an IMAP test mailbox (GreenMail container) ingest correctly with no duplicates.

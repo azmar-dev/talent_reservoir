@@ -1,0 +1,116 @@
+# Reference skeleton. Claude Code completes it in Phase 0 (pin image digests, add health checks for every service,
+# add deploy/postgres-init/ that creates the talent_reservoir_app role with DML-only grants).
+name: talent-reservoir
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+services:
+  api:
+    <<: *hardening
+    image: talent-reservoir/api:${TALENT_RESERVOIR_TAG:-latest}
+    env_file: .env
+    # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
+    # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
+    ports: ["${TALENT_RESERVOIR_BIND_IP:?set TALENT_RESERVOIR_BIND_IP to the VM's LAN IP}:8080:8080"]
+    volumes: ["/srv/talent-reservoir/dpkeys:/dpkeys"]
+    secrets: [dp_cert, dp_cert_password]
+    networks: [edge, backend]
+    depends_on: [postgres, meilisearch, garage]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    user: "10001:10001"
+
+  worker:
+    <<: *hardening
+    image: talent-reservoir/worker:${TALENT_RESERVOIR_TAG:-latest}
+    env_file: .env
+    volumes: ["/srv/talent-reservoir/dpkeys:/dpkeys"]
+    secrets: [dp_cert, dp_cert_password]
+    networks: [backend, sandbox, egress]   # the only app service with internet egress (mail, LLM, social, system email)
+    depends_on: [postgres, meilisearch, garage, clamd, extractor]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    user: "10001:10001"
+
+  extractor:
+    <<: *hardening
+    image: talent-reservoir/extractor:${TALENT_RESERVOIR_TAG:-latest}
+    networks: [sandbox]               # internal only, no egress
+    read_only: true
+    tmpfs: ["/tmp:size=1g"]
+    cap_drop: [ALL]
+    user: "10002:10002"
+    mem_limit: 1536m
+    pids_limit: 256
+
+  clamd:
+    <<: *hardening
+    image: clamav/clamav:stable       # pin a digest in Phase 0
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"    # signatures come from the freshclam service; clamd itself has no egress
+    volumes: ["/srv/talent-reservoir/clamav:/var/lib/clamav:ro"]
+    networks: [sandbox]
+
+  freshclam:
+    <<: *hardening
+    image: clamav/clamav:stable       # same digest as clamd
+    environment:
+      CLAMAV_NO_CLAMD: "true"
+      CLAMAV_NO_MILTERD: "true"
+      FRESHCLAM_CHECKS: "24"          # hourly
+    volumes: ["/srv/talent-reservoir/clamav:/var/lib/clamav"]
+    networks: [egress]                # never parses attachments, so it may reach the ClamAV mirror
+
+  postgres:
+    <<: *hardening
+    image: postgres:17                # pin a digest in Phase 0
+    environment:                      # no env_file: postgres must not receive the app's other secrets
+      POSTGRES_DB: talent_reservoir
+      POSTGRES_USER: talent_reservoir_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
+    secrets: [postgres_owner_password, postgres_app_password]
+    volumes:
+      - "/srv/talent-reservoir/postgres:/var/lib/postgresql/data"
+      - "./postgres-init:/docker-entrypoint-initdb.d:ro"
+    networks: [backend]
+
+  meilisearch:
+    <<: *hardening
+    image: getmeili/meilisearch:latest   # pin a version in Phase 0
+    environment:
+      MEILI_ENV: production
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MASTER_KEY_FILE: /run/secrets/meili_master_key
+    secrets: [meili_master_key]
+    volumes: ["/srv/talent-reservoir/meili:/meili_data"]
+    networks: [backend]
+
+  garage:
+    <<: *hardening
+    image: dxflrs/garage:latest           # pin a version in Phase 0
+    volumes:
+      - "/srv/talent-reservoir/garage/meta:/var/lib/garage/meta"
+      - "/srv/talent-reservoir/garage/data:/var/lib/garage/data"
+      - "./garage.toml:/etc/garage.toml:ro"
+    networks: [backend, sandbox]
+
+networks:
+  # edge cannot be `internal` (Docker does not publish ports from internal networks). Its fixed subnet lets
+  # DOCKER-USER rules drop all outbound traffic from the API to the internet (docs/09 §1).
+  edge:
+    ipam: { config: [{ subnet: "${TALENT_RESERVOIR_EDGE_SUBNET:-172.30.10.0/24}" }] }
+  backend: { internal: true }
+  sandbox: { internal: true }
+  egress: {}
+
+secrets:
+  meili_master_key:        { file: ./secrets/meili_master_key }
+  postgres_owner_password: { file: ./secrets/postgres_owner_password }
+  postgres_app_password:   { file: ./secrets/postgres_app_password }
+  dp_cert:                 { file: ./secrets/dp-cert.pfx }
+  dp_cert_password:        { file: ./secrets/dp_cert_password }

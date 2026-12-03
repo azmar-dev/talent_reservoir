@@ -1,0 +1,214 @@
+# 02 — Data Model (PostgreSQL)
+
+EF Core code-first. Table names are snake_case (`UseSnakeCaseNamingConvention`). All PKs are `uuid` (v7). All business tables have `org_id uuid not null references organizations(id)`, `created_at timestamptz not null default now()`, `updated_at timestamptz`. Indexes are listed where they matter.
+
+Extensions: `citext`, `pg_trgm`, `pgcrypto`.
+
+## Tenancy and identity
+
+```
+organizations(id, name, slug unique, settings jsonb)
+  -- settings (typed as OrgSettings, validated):
+  --   branding: { display_name, logo_media_key, primary_color, secondary_color, font_family }
+  --   careers_email (shown in job posts), job_code_prefix (default "JOB", 2-6 A-Z),
+  --   default_time_zone (default "UTC"; first deployment sets Asia/Baghdad), default_phone_region (e.g. "IQ"),
+  --   ui_languages ["en"], cv_languages ["en"]
+
+users  -- ASP.NET Identity (AspNetUsers) extended
+  id, org_id, email citext unique (also UserName), display_name, phone,
+  time_zone null (falls back to org default_time_zone), is_active, last_login_at,
+  two_factor_enabled (Identity), security_stamp (Identity) ...
+roles: Admin, Recruiter, HiringManager   (Identity roles)
+user_job_access(user_id, job_id)          -- HiringManager sees only assigned jobs
+user_sessions(id, user_id, created_at, last_seen_at, ip, user_agent, revoked_at)
+audit_log(id, org_id, user_id null, action text, entity_type, entity_id, ip, at timestamptz,
+          details jsonb)              -- append-only; no UPDATE/DELETE grants for app role
+  idx (org_id, at desc), (entity_type, entity_id)
+```
+
+## Jobs
+
+```
+jobs
+  id, org_id, code text                 -- 'JOB-2026-0042-K' (see §Job code); unique (org_id, code)
+  title, department, location, employment_type, seniority,
+  description_md, requirements_md,
+  status: Draft | Open | Closed | Archived | Legacy
+  opens_at, closes_at,
+  is_legacy bool default false          -- created for backlog attribution
+  legacy_aliases text[]                 -- subject phrases mapped to this job (backlog)
+  rubric jsonb                          -- see doc 04 §Rubric; versioned
+  rubric_version int default 1
+  idx trgm on title
+
+job_posts                               -- social publishing (doc 07)
+  id, org_id, job_id, channel: Facebook | LinkedIn,
+  status: Draft | Scheduled | Published | Failed | ManualPending,
+  content text, image_key, scheduled_at, published_at, external_id, external_url, error
+```
+
+### Job code
+
+`{PREFIX}-{YYYY}-{seq:4}-{check}` (PREFIX = org `job_code_prefix`, default `JOB`), where `seq` is a per-org, per-year sequence and `check` is a Luhn mod-36 character over `YYYY` + `seq` **zero-padded to at least 4 digits** (so `JOB-2026-42` and `JOB-2026-0042` mean the same job). The ingest regex is case-insensitive and tolerant of brackets, spaces and missing dashes:
+`(?i)(?<![A-Z0-9]){PREFIX}[\s\-_]*(\d{4})[\s\-_]*(\d{1,6})(?:[\s\-_]*([0-9A-Z]))?(?![A-Z0-9])`
+
+- The look-behind stops matches inside longer words (`XJOB-…`). The trailing look-ahead means a check character is only taken when it stands alone, so in `JOB-2026-0042 Accountant` the "A" is **not** a check character (the optional group backtracks to empty).
+- Digits run together (`JOB202600421`) are ambiguous between `seq=00421` and `seq=0042, check=1`. Try every split; prefer the one whose check character validates.
+- Validate the check character when present. If it's absent or wrong but `YYYY+seq` matches exactly one open job, accept it with `match_confidence = 'probable'`.
+- Use the .NET regex with `RegexOptions.CultureInvariant` and a match timeout; `\d` must be `[0-9]` (`RegexOptions.ECMAScript` semantics or explicit class) so Arabic-Indic digits don't match by accident. Normalize Arabic-Indic digits to ASCII before matching instead.
+
+## Mail ingestion
+
+```
+mail_sources
+  id, org_id, name, kind: Graph | Gmail | Imap,
+  address citext, enabled bool,
+  config_encrypted bytea                -- tenant id/client id/secret OR oauth refresh token OR imap creds (Data Protection)
+  folder text default 'Inbox',
+  sync_state jsonb                      -- Graph deltaLink / Gmail historyId / IMAP UIDVALIDITY+lastUID
+  mode: Live | Backfill | Both,
+  backfill_before timestamptz null,     -- messages before this go through backlog attribution
+  last_success_at, last_error
+
+mail_messages
+  id, org_id, source_id, provider_message_id text, internet_message_id text,
+  received_at timestamptz, from_address citext, from_name, subject, body_text_snippet (<=2k),
+  job_id null, job_match: Exact | Probable | Inferred | Manual | None,
+  is_backlog bool, attachment_count int, processed_at
+  unique (source_id, provider_message_id)
+  idx (org_id, internet_message_id)     -- same email delivered to 2 mailboxes → one logical submission
+```
+
+## Files and documents
+
+```
+stored_files                            -- content-addressed blobs, per org
+  org_id, sha256 bytea, primary key (org_id, sha256),
+  -- object key: org/<org_id>/sha256/<aa>/<sha256>  (dedup is per org; orgs never share bytes,
+  --  so erasing in one org can never delete another org's file)
+  size_bytes, mime_detected, original_ext,
+  tier: Quarantine | Clean | Archive | Purged,   -- Purged = bytes deleted by policy, metadata kept
+  object_key text null, archived_at, compressed_size_bytes, purged_at,
+  av_status: Pending | Clean | Infected | Error, av_signature, av_scanned_at
+
+attachments                             -- an attachment occurrence inside a message
+  id, org_id, message_id, file_sha256, filename, declared_mime,
+  status (pipeline state, doc 01 §3), error
+
+cv_document_files                       -- extra files whose normalized text equals an existing document (doc 03 §5.2)
+  org_id, document_id, file_sha256, linked_at
+  unique (org_id, file_sha256)
+
+cv_documents                            -- one per distinct CV file that passed scanning
+  id, org_id, candidate_id null, file_sha256 unique per org,
+  sanitized_pdf_sha256, text_sha256, text_normalized_sha256,
+  page_count, language, ocr_used bool,
+  simhash bigint,                       -- near-dup detection
+  text_content text,                    -- extracted plain text (hot, never archived)
+  extraction_json jsonb,                -- validated LLM output (schemas/cv_extraction.v1.json)
+  extraction_model, extraction_prompt_version, extraction_schema_version, extracted_at,
+  general_quality_score smallint null   -- job-independent profile score 0-100
+  idx (org_id, simhash), (org_id, text_normalized_sha256)
+```
+
+## Candidates (the reservoir)
+
+```
+candidates
+  id, org_id, code 'C-000123',         -- unique (org_id, code)
+  full_name, primary_email citext, primary_phone_e164, location_city, location_country,
+  headline text,                        -- e.g., "Senior Accountant, 8 yrs, ERP"
+  years_experience numeric(4,1), highest_education_level,  -- enum: None|HighSchool|Diploma|Bachelor|Master|PhD
+  primary_document_id,                  -- latest/best CV version
+  first_seen_at, last_seen_at, times_received int,
+  status: Active | DoNotContact | Hired | Blacklisted,
+  notes_md, tags text[],
+  merged_into_id null                   -- soft merge of duplicates
+  idx (org_id, primary_email), (org_id, primary_phone_e164), trgm(full_name)
+
+candidate_identifiers(candidate_id, kind: Email|Phone|LinkedIn|Github, value_normalized, unique(org_id, kind, value_normalized))
+
+candidate_conflicts                     -- identity conflicts flagged for manual merge (doc 03 §5.4), never auto-merged
+  id, org_id, document_id, candidate_a_id, candidate_b_id, reason (EmailVsPhone|...),
+  status: Open | Merged | Dismissed, resolved_by, resolved_at
+
+candidate_skills(candidate_id, skill_id, years null, level null, source: Llm|Manual)
+skills(id, org_id, name citext, canonical_id null)      -- synonyms point to canonical
+candidate_experience(id, candidate_id, title, title_normalized, company, start_date, end_date, is_current, summary)
+candidate_education(id, candidate_id, level, degree, field, institution, graduation_year)
+candidate_languages(candidate_id, language, proficiency)
+candidate_certifications(candidate_id, name, issuer, year)
+```
+
+The normalized child tables are rebuilt from the primary document's `extraction_json`, plus any manual edits (`source = Manual` rows win).
+
+## Applications (submissions)
+
+```
+applications
+  id, org_id, candidate_id, job_id null, document_id, message_id,
+  received_at, source_id,
+  attribution: Exact | Probable | Inferred | Manual | Unassigned,
+  attribution_confidence real null,
+  stage: New | Shortlisted | Interview | Offer | Hired | Rejected | Withdrawn,
+  fit_score smallint null, fit_rating smallint null (1-5), fit_breakdown jsonb,
+  scored_with_rubric_version int, scored_model, scored_prompt_version, scored_at
+  unique nulls not distinct (org_id, candidate_id, job_id, document_id)
+      -- same CV to same job twice = 1 application; bump times_received + keep message link.
+      -- NULLS NOT DISTINCT (PG15+) so an unassigned (job_id null) application is not duplicated either.
+      -- On later attribution, if the target row already exists, merge application_messages into it.
+  idx (org_id, job_id, fit_score desc), (org_id, candidate_id, received_at desc)
+
+application_messages(application_id, message_id)       -- every email that delivered it
+```
+
+"Times received" for a candidate is `count(application_messages)` across all applications, cached in `candidates.times_received`. "Jobs aimed" is the distinct `job_id` values across the candidate's applications, shown as tags.
+
+## Pipeline and outbox
+
+```
+pipeline_jobs
+  id, org_id, kind text, entity_id uuid, payload jsonb,
+  status: Pending | Running | Done | Failed, attempts int, run_after timestamptz,
+  locked_by text, locked_at, last_error, created_at
+  idx partial (run_after) where status='Pending'
+  unique (kind, entity_id) where status in ('Pending','Running')   -- idempotency
+
+erasure_log(id, org_id, candidate_id, file_sha256s bytea[], erased_at, erased_by)   -- IDs/hashes only, no PII; re-applied after restores (doc 06 §8)
+search_outbox(id bigserial, org_id, entity: Candidate, entity_id, op: Upsert|Delete, created_at)
+llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cost_usd numeric(10,5), at)
+settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, budget cap, etc.
+saved_searches(id, org_id, user_id, name, query jsonb, created_at)   -- doc 05 §7
+```
+
+## Integrations and configuration
+
+```
+llm_providers
+  id, org_id, key text ('gemini-paid'), kind: Gemini | OpenAiCompatible,
+  base_url, model, api_key_encrypted bytea (Data Protection),
+  data_policy: NoTraining | TrainingAllowed, rpm, tpm,
+  cost_in_per_1m numeric, cost_out_per_1m numeric, enabled, supports jsonb  -- schema keyword support (ADR 0001)
+  unique (org_id, key)
+llm_routes(org_id, purpose: extraction|scoring|attribution|post_writing, provider_id, fallback_provider_id)
+  primary key (org_id, purpose)
+
+social_accounts                         -- doc 07
+  id, org_id, channel: Facebook | LinkedIn, external_id (page/org id), display_name,
+  token_encrypted bytea, refresh_token_encrypted bytea null, token_expires_at,
+  capability: Api | ManualOnly | NotConfigured, last_check_at, last_error
+  unique (org_id, channel, external_id)
+
+user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by)
+system_emails                           -- outbox for invites/resets/notifications, sent by the Worker (doc 06 §1)
+  id, org_id, kind, to_address citext, payload jsonb, status: Pending|Sent|Failed,
+  attempts, last_error, created_at, sent_at
+```
+
+Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is a timestamp claim in the auth cookie (no table).
+
+## Integrity rules
+
+- Deleting is never cascaded automatically, except through the single `EraseCandidate` use case (doc 06 §8).
+- `audit_log`: the app DB role has INSERT and SELECT only.
+- The app connects as `talent_reservoir_app` (DML only). Migrations run as `talent_reservoir_owner`.
