@@ -77,7 +77,7 @@ public sealed partial class Rubric
     public Rubric Normalized() => new()
     {
         Version = Version,
-        Criteria = Criteria.Select(c => new RubricCriterion
+        Criteria = (Criteria ?? []).Select(c => new RubricCriterion
         {
             Id = c.Id,
             Kind = c.Kind,
@@ -89,7 +89,7 @@ public sealed partial class Rubric
             Fields = c.Kind == RubricKind.Education && c.Fields is { Count: > 0 } f ? f.Select(x => x.Trim()).ToList() : null,
             Text = c.Kind == RubricKind.Custom ? c.Text?.Trim() : null,
         }).ToList(),
-        Knockout = [.. Knockout],
+        Knockout = [.. Knockout ?? []],
     };
 
     [GeneratedRegex("^[A-Za-z0-9_-]{1,16}$", RegexOptions.CultureInvariant)]

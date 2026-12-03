@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Media;
 using System.Security.Claims;
 using FluentValidation;
@@ -31,6 +32,7 @@ builder.Services.AddTalentReservoirAuth(builder.Environment, settings);
 builder.Services.AddValidatorsFromAssemblyContaining<Program>(ServiceLifetime.Singleton);
 builder.Services.AddScoped<UserAdmin>();
 builder.Services.AddBrandingImages();
+builder.Services.AddJobs();
 builder.Services.AddMemoryCache();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -101,6 +103,7 @@ app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapAdminEndpoints();
 app.MapBrandingEndpoints();
+app.MapJobEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

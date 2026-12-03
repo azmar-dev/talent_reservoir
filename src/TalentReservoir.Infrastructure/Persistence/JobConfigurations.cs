@@ -1,0 +1,63 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Infrastructure.Identity;
+
+namespace TalentReservoir.Infrastructure.Persistence;
+
+internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
+{
+    public void Configure(EntityTypeBuilder<Job> b)
+    {
+        b.ToTable("jobs", t =>
+        {
+            t.HasCheckConstraint("ck_jobs_dates", "closes_at IS NULL OR opens_at IS NULL OR closes_at >= opens_at");
+            t.HasCheckConstraint("ck_jobs_legacy_status", "is_legacy = (status = 'Legacy' OR (status = 'Archived' AND is_legacy))");
+            t.HasCheckConstraint("ck_jobs_code_seq", "code_seq BETWEEN 1 AND 999999 AND code_year BETWEEN 2000 AND 2099");
+        });
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Code).IsRequired().HasMaxLength(24);
+        b.Property(x => x.CodePrefix).IsRequired().HasMaxLength(6);
+        b.HasIndex(x => new { x.OrgId, x.Code }).IsUnique();
+        // Year + sequence identify a job inside an org even after the org changes its code prefix.
+        b.HasIndex(x => new { x.OrgId, x.CodeYear, x.CodeSeq }).IsUnique();
+        b.Property(x => x.Title).IsRequired().HasMaxLength(200);
+        b.HasIndex(x => x.Title).HasMethod("gin").HasOperators("gin_trgm_ops");
+        b.Property(x => x.Department).HasMaxLength(100);
+        b.Property(x => x.Location).HasMaxLength(100);
+        b.Property(x => x.EmploymentType).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Seniority).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.DescriptionMd).HasMaxLength(20_000);
+        b.Property(x => x.RequirementsMd).HasMaxLength(20_000);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        b.HasIndex(x => new { x.OrgId, x.Status });
+        b.Property(x => x.LegacyAliases).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
+        b.Property(x => x.RubricJson).HasColumnName("rubric").HasColumnType("jsonb").HasDefaultValueSql("'{\"version\":1,\"criteria\":[],\"knockout\":[]}'::jsonb");
+        b.Property(x => x.RubricVersion).HasDefaultValue(1).IsConcurrencyToken(); // a rubric save names the version it edited
+    }
+}
+
+internal sealed class JobCodeSequenceConfiguration : IEntityTypeConfiguration<JobCodeSequence>
+{
+    public void Configure(EntityTypeBuilder<JobCodeSequence> b)
+    {
+        b.ToTable("job_code_sequences");
+        b.HasKey(x => new { x.OrgId, x.Year });
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class UserJobAccessConfiguration : IEntityTypeConfiguration<UserJobAccess>
+{
+    public void Configure(EntityTypeBuilder<UserJobAccess> b)
+    {
+        b.ToTable("user_job_access");
+        b.HasKey(x => new { x.UserId, x.JobId });
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.JobId);
+    }
+}

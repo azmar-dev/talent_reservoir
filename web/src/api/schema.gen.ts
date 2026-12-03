@@ -648,6 +648,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListJobs"];
+        put?: never;
+        post: operations["CreateJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJob"];
+        put: operations["UpdateJob"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveJobRubric"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChangeJobStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJobAccess"];
+        put: operations["SetJobAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/match-subject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MatchJobSubject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -656,6 +752,9 @@ export interface components {
             token: string;
             password: string;
             displayName: null | string;
+        };
+        AccessRequest: {
+            userIds: string[];
         };
         AccountResponse: {
             email: string;
@@ -745,10 +844,33 @@ export interface components {
             newEmail: string;
             token: string;
         };
+        CreateJobRequest: {
+            legacy: boolean;
+            title: string;
+            department: null | string;
+            location: null | string;
+            employmentType: null | components["schemas"]["EmploymentType"];
+            seniority: null | components["schemas"]["Seniority"];
+            descriptionMd: null | string;
+            requirementsMd: null | string;
+            /** Format: date-time */
+            opensAt: null | string;
+            /** Format: date-time */
+            closesAt: null | string;
+            legacyAliases: null | string[];
+        };
         EmailChangeRequest: {
             newEmail: string;
         };
+        /** @enum {unknown} */
+        EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
         ForgotPasswordRequest: {
+            email: string;
+        };
+        HiringManagerOption: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
             email: string;
         };
         HttpValidationProblemDetails: {
@@ -789,6 +911,76 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        JobAccess: {
+            assigned: string[];
+            available: components["schemas"]["HiringManagerOption"][];
+        };
+        JobDetail: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+            department: null | string;
+            location: null | string;
+            employmentType: null | components["schemas"]["EmploymentType"];
+            seniority: null | components["schemas"]["Seniority"];
+            descriptionMd: null | string;
+            requirementsMd: null | string;
+            status: components["schemas"]["JobStatus"];
+            isLegacy: boolean;
+            /** Format: date-time */
+            opensAt: null | string;
+            /** Format: date-time */
+            closesAt: null | string;
+            legacyAliases: string[];
+            rubric: components["schemas"]["Rubric"];
+            /** Format: int32 */
+            rubricVersion: number | string;
+            editable: boolean;
+            nextStatuses: components["schemas"]["JobStatus"][];
+            applySubject: string;
+            careersEmail: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
+        /** @enum {unknown} */
+        JobMatch: "Exact" | "Probable" | "Inferred" | "Manual" | "None";
+        JobRequest: {
+            title: string;
+            department: null | string;
+            location: null | string;
+            employmentType: null | components["schemas"]["EmploymentType"];
+            seniority: null | components["schemas"]["Seniority"];
+            descriptionMd: null | string;
+            requirementsMd: null | string;
+            /** Format: date-time */
+            opensAt: null | string;
+            /** Format: date-time */
+            closesAt: null | string;
+            legacyAliases: null | string[];
+        };
+        /** @enum {unknown} */
+        JobStatus: "Draft" | "Open" | "Closed" | "Archived" | "Legacy";
+        JobSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+            department: null | string;
+            location: null | string;
+            status: components["schemas"]["JobStatus"];
+            isLegacy: boolean;
+            /** Format: date-time */
+            opensAt: null | string;
+            /** Format: date-time */
+            closesAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
         };
         LockAccountRequest: {
             /** Format: uuid */
@@ -864,10 +1056,36 @@ export interface components {
         RoleRequest: {
             role: string;
         };
+        Rubric: {
+            /** Format: int32 */
+            version?: number | string;
+            criteria?: components["schemas"]["RubricCriterion"][];
+            knockout?: string[];
+        };
+        RubricCriterion: {
+            id: string;
+            kind: string;
+            value?: null | string;
+            /** Format: double */
+            min?: null | number | string;
+            minLevel?: null | string;
+            fields?: null | string[];
+            text?: null | string;
+            importance: string;
+            /** Format: int32 */
+            weight?: number | string;
+        };
+        RubricRequest: {
+            /** Format: int32 */
+            baseVersion: number | string;
+            rubric: components["schemas"]["Rubric"];
+        };
         SecondFactorRequest: {
             code: null | string;
             recoveryCode: null | string;
         };
+        /** @enum {unknown} */
+        Seniority: "Intern" | "Junior" | "Mid" | "Senior" | "Lead" | "Manager" | "Director" | "Executive" | null;
         SessionInfo: {
             /** Format: uuid */
             id: string;
@@ -886,6 +1104,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        StatusRequest: {
+            status: components["schemas"]["JobStatus"];
+        };
         StepUpRequest: {
             password: string;
             code: string;
@@ -893,6 +1114,18 @@ export interface components {
         StepUpResponse: {
             /** Format: date-time */
             validUntil: string;
+        };
+        SubjectMatch: {
+            found: string;
+            /** Format: uuid */
+            jobId: string;
+            jobCode: string;
+            title: string;
+            status: components["schemas"]["JobStatus"];
+            match: components["schemas"]["JobMatch"];
+        };
+        SubjectRequest: {
+            subject: string;
         };
         SystemInfo: {
             product: string;
@@ -1934,6 +2167,270 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListJobs: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["JobStatus"];
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSummary"][];
+                };
+            };
+        };
+    };
+    CreateJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+        };
+    };
+    UpdateJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveJobRubric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeJobStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJobAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccess"];
+                };
+            };
+        };
+    };
+    SetJobAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    MatchJobSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectMatch"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

@@ -56,4 +56,9 @@ public static class AuditActions
     public const string BrandingImageReady = "org.branding_image.ready";
     public const string BrandingImageRejected = "org.branding_image.rejected";
     public const string BrandingImageRemoved = "org.branding_image.removed";
+    public const string JobCreated = "job.created";
+    public const string JobUpdated = "job.updated";
+    public const string JobStatusChanged = "job.status_changed";
+    public const string JobRubricChanged = "job.rubric_changed";
+    public const string JobAccessChanged = "job.access_changed";
 }
