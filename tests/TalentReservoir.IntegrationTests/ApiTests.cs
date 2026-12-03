@@ -1,64 +1,49 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using TalentReservoir.Application.Health;
+using TalentReservoir.Domain.Security;
 
 namespace TalentReservoir.IntegrationTests;
 
 [Collection(PostgresGroup.Name)]
-public sealed class ApiTests : IDisposable
+public sealed class ApiTests(PostgresFixture pg) : IDisposable
 {
-    private readonly WebApplicationFactory<Program> _factory;
-    private readonly HttpClient _client;
-    private readonly string _dpDir = Directory.CreateTempSubdirectory("tr-dp-").FullName;
-
-    public ApiTests(PostgresFixture pg)
-    {
-        // Settings are read while the host is built, so they are passed as environment variables.
-        // Meili/S3 point at closed ports: those checks must report Unhealthy, not crash.
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DB_APP", pg.AppConnectionString);
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_MEILI_URL", "http://127.0.0.1:9");
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_S3_ENDPOINT", "http://127.0.0.1:9");
-        // Outside Development a persisted, certificate-protected key ring is mandatory (M6): give it one.
-        var certPath = Path.Combine(_dpDir, "dp-cert.pfx");
-        using (var rsa = RSA.Create(2048))
-        {
-            var req = new CertificateRequest("CN=test-data-protection", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-            using var cert = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-            File.WriteAllBytes(certPath, cert.Export(X509ContentType.Pfx, "test"));
-        }
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_KEYS_PATH", Path.Combine(_dpDir, "keys"));
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PATH", certPath);
-        // Outside Development secrets are accepted only as files (review L5).
-        var pwFile = Path.Combine(_dpDir, "dp-cert-password");
-        File.WriteAllText(pwFile, "test");
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD", null);
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE", pwFile);
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
-        _client = _factory.CreateClient();
-    }
+    private readonly TestApi _api = new(pg);
 
     [Fact]
     public async Task Live_is_up_without_dependencies()
     {
-        var resp = await _client.GetAsync(new Uri("/health/live", UriKind.Relative));
+        using var client = _api.Client();
+        var resp = await client.GetAsync("/health/live");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
     }
 
     [Fact]
-    public async Task Ready_reports_every_dependency_and_503_when_any_is_down()
+    public async Task Ready_is_503_when_a_dependency_is_down_and_hides_details_from_anonymous_callers()
     {
-        var resp = await _client.GetAsync(new Uri("/health/ready", UriKind.Relative));
+        using var client = _api.Client();
+        var resp = await client.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
+        var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Unhealthy", body.GetProperty("status").GetString());
+        Assert.True(!body.TryGetProperty("dependencies", out var deps) || deps.ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Ready_reports_every_dependency_to_an_admin_without_leaking_exceptions()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var resp = await admin.Client.GetAsync("/health/ready");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, resp.StatusCode);
 
-        var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
-        var deps = body.GetProperty("dependencies").EnumerateArray()
-            .ToDictionary(d => d.GetProperty("name").GetString()!, d => d.GetProperty("status").GetString()!);
+        var text = await resp.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Exception", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
 
+        var deps = JsonDocument.Parse(text).RootElement.GetProperty("dependencies").EnumerateArray()
+            .ToDictionary(d => d.GetProperty("name").GetString()!, d => d.GetProperty("status").GetString()!);
         string[] expected = [DependencyNames.Postgres, DependencyNames.Meilisearch, DependencyNames.ObjectStorage, .. DependencyNames.WorkerReported];
         Assert.Equal(expected.Order(), deps.Keys.Order());
         Assert.Equal("Healthy", deps[DependencyNames.Postgres]);
@@ -67,41 +52,65 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
-    public async Task Ready_never_leaks_exception_details()
-    {
-        var resp = await _client.GetAsync(new Uri("/health/ready", UriKind.Relative));
-        var text = await resp.Content.ReadAsStringAsync();
-        Assert.Contains("dependencies", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("Exception", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public async Task System_info_returns_product_name()
     {
-        var info = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/system/info", UriKind.Relative));
+        using var client = _api.Client();
+        var info = await client.GetJsonAsync("/api/system/info");
         Assert.Equal(TalentReservoir.Domain.ProductInfo.Name, info.GetProperty("product").GetString());
     }
 
     [Fact]
     public async Task Unknown_api_route_is_404_not_the_spa()
     {
-        var resp = await _client.GetAsync(new Uri("/api/does-not-exist", UriKind.Relative));
+        using var client = _api.Client();
+        var org = await _api.CreateOrgAsync();
+        var user = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var resp = await user.Client.GetAsync("/api/does-not-exist");
         Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
     }
 
     [Fact]
     public async Task Client_routes_fall_back_to_the_spa()
     {
-        var resp = await _client.GetAsync(new Uri("/candidates/123", UriKind.Relative));
+        using var client = _api.Client();
+        var resp = await client.GetAsync("/candidates/123");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Equal("text/html", resp.Content.Headers.ContentType?.MediaType);
     }
 
-    public void Dispose()
+    [Fact]
+    public async Task Security_headers_are_set()
     {
-        _client.Dispose();
-        _factory.Dispose();
-        Directory.Delete(_dpDir, recursive: true);
+        using var client = _api.Client();
+        using var req = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/system/info", UriKind.Relative));
+        req.Headers.Host = "talent.test"; // HSTS is never sent for localhost
+        var resp = await client.Http.SendAsync(req);
+        var csp = resp.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("default-src 'self'", csp, StringComparison.Ordinal);
+        Assert.Contains("frame-ancestors 'none'", csp, StringComparison.Ordinal);
+        Assert.Contains("object-src 'none'", csp, StringComparison.Ordinal);
+        Assert.Equal("nosniff", resp.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("no-referrer", resp.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Contains("max-age=", resp.Headers.GetValues("Strict-Transport-Security").Single(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Clients_outside_the_allowed_networks_are_refused()
+    {
+        using var outside = _api.Client("192.0.2.10");
+        Assert.Equal(HttpStatusCode.Forbidden, (await outside.Http.GetAsync(new Uri("/api/system/info", UriKind.Relative))).StatusCode);
+        using var loopback = _api.Client("127.0.0.1");
+        Assert.Equal(HttpStatusCode.OK, (await loopback.Http.GetAsync(new Uri("/health/live", UriKind.Relative))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Unknown_host_headers_are_refused()
+    {
+        using var client = _api.Client();
+        using var req = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/system/info", UriKind.Relative));
+        req.Headers.Host = "evil.example";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.Http.SendAsync(req)).StatusCode);
+    }
+
+    public void Dispose() => _api.Dispose();
 }

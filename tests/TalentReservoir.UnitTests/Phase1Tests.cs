@@ -1,0 +1,215 @@
+using System.Text;
+using TalentReservoir.Api.Endpoints;
+using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Identity;
+using TalentReservoir.Infrastructure.Messaging;
+
+namespace TalentReservoir.UnitTests;
+
+public sealed class TotpTests
+{
+    // RFC 6238 Appendix B, SHA-1 seed; the 6-digit code is the last 6 digits of the 8-digit vector.
+    [Theory]
+    [InlineData(59L, "287082")]
+    [InlineData(1111111109L, "081804")]
+    [InlineData(1111111111L, "050471")]
+    [InlineData(1234567890L, "005924")]
+    [InlineData(2000000000L, "279037")]
+    public void Matches_rfc6238_vectors(long unixSeconds, string expected)
+    {
+        var key = Encoding.ASCII.GetBytes("12345678901234567890");
+        Assert.Equal(expected, Totp.Compute(key, Totp.CounterAt(DateTimeOffset.FromUnixTimeSeconds(unixSeconds))));
+    }
+
+    [Fact]
+    public void Verify_accepts_one_step_of_drift_and_nothing_more()
+    {
+        var secret = Totp.NewSecret();
+        var key = Base32.Decode(secret);
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var counter = Totp.CounterAt(now);
+        Assert.True(Totp.Verify(secret, Totp.Compute(key, counter), now));
+        Assert.True(Totp.Verify(secret, Totp.Compute(key, counter - 1), now));
+        Assert.True(Totp.Verify(secret, Totp.Compute(key, counter + 1), now));
+        Assert.False(Totp.Verify(secret, Totp.Compute(key, counter + 2), now));
+        Assert.False(Totp.Verify(secret, "", now));
+        Assert.False(Totp.Verify(secret, "12345a", now));
+        Assert.False(Totp.Verify(secret, null, now));
+    }
+
+    [Fact]
+    public void Provisioning_uri_is_an_otpauth_uri()
+    {
+        var uri = Totp.ProvisioningUri("Product Name", "a.user@example.test", "ABCDEFGH");
+        Assert.StartsWith("otpauth://totp/Product%20Name:a.user%40example.test?secret=ABCDEFGH&issuer=Product%20Name", uri, StringComparison.Ordinal);
+    }
+}
+
+public sealed class Base32Tests
+{
+    [Theory] // RFC 4648 §10 (without padding)
+    [InlineData("", "")]
+    [InlineData("f", "MY")]
+    [InlineData("fo", "MZXQ")]
+    [InlineData("foo", "MZXW6")]
+    [InlineData("foob", "MZXW6YQ")]
+    [InlineData("fooba", "MZXW6YTB")]
+    [InlineData("foobar", "MZXW6YTBOI")]
+    public void Round_trips_rfc4648_vectors(string plain, string encoded)
+    {
+        Assert.Equal(encoded, Base32.Encode(Encoding.ASCII.GetBytes(plain)));
+        Assert.Equal(plain, Encoding.ASCII.GetString(Base32.Decode(encoded)));
+        Assert.Equal(plain, Encoding.ASCII.GetString(Base32.Decode(encoded.ToLowerInvariant() + "==")));
+    }
+
+    [Fact]
+    public void Rejects_invalid_characters() => Assert.Throws<FormatException>(() => Base32.Decode("MZ1W"));
+}
+
+public sealed class SecureTokenTests
+{
+    [Fact]
+    public void Recovery_code_hash_ignores_case_and_separators()
+    {
+        Assert.Equal(SecureTokens.HashRecoveryCode("abcde-12345"), SecureTokens.HashRecoveryCode("ABCDE12345"));
+        Assert.Equal(SecureTokens.HashRecoveryCode("abcde-12345"), SecureTokens.HashRecoveryCode(" abc de 123 45 "));
+        Assert.NotEqual(SecureTokens.HashRecoveryCode("abcde-12345"), SecureTokens.HashRecoveryCode("abcde-12346"));
+        Assert.DoesNotContain("ABCDE", SecureTokens.HashRecoveryCode("abcde-12345"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Tokens_are_url_safe_and_unique()
+    {
+        var a = SecureTokens.NewToken();
+        Assert.Matches("^[A-Za-z0-9_-]{43}$", a);
+        Assert.NotEqual(a, SecureTokens.NewToken());
+        Assert.Equal(32, SecureTokens.Hash(a).Length);
+    }
+}
+
+public sealed class PasswordPolicyTests
+{
+    [Theory]
+    [InlineData("password1234")]
+    [InlineData("PASSWORD1234")]
+    [InlineData("qwertyuiop123")]
+    public void Common_passwords_are_listed(string password) => Assert.True(CommonPasswordValidator.IsCommon(password));
+
+    [Fact]
+    public void A_long_unusual_passphrase_is_not_common() => Assert.False(CommonPasswordValidator.IsCommon("Sunlit-Harbor-Quietly-47"));
+}
+
+public sealed class UserSessionTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Sliding_and_absolute_lifetimes_apply()
+    {
+        var s = new UserSession { CreatedAt = T0, LastSeenAt = T0 };
+        Assert.True(s.IsActiveAt(T0.AddHours(7.9)));
+        Assert.False(s.IsActiveAt(T0.AddHours(8)));            // idle 8 h
+        s.LastSeenAt = T0.AddHours(11.5);
+        Assert.True(s.IsActiveAt(T0.AddHours(11.9)));
+        Assert.False(s.IsActiveAt(T0.AddHours(12)));           // 12 h absolute even when active
+    }
+
+    [Fact]
+    public void Revoked_sessions_are_inactive_and_revoke_is_idempotent()
+    {
+        var s = new UserSession { CreatedAt = T0, LastSeenAt = T0 };
+        s.Revoke(T0.AddMinutes(1), "logout");
+        s.Revoke(T0.AddMinutes(2), "other");
+        Assert.Equal("logout", s.RevokedReason);
+        Assert.False(s.IsActiveAt(T0.AddMinutes(3)));
+    }
+
+    [Fact]
+    public void Step_up_lasts_ten_minutes()
+    {
+        var s = new UserSession { CreatedAt = T0, LastSeenAt = T0, StepUpAt = T0 };
+        Assert.True(s.HasStepUpAt(T0.AddMinutes(9)));
+        Assert.False(s.HasStepUpAt(T0.AddMinutes(10)));
+        Assert.False(new UserSession { CreatedAt = T0, LastSeenAt = T0 }.HasStepUpAt(T0));
+    }
+}
+
+public sealed class OrgSettingsTests
+{
+    private static OrgSettings Valid => new() { Branding = new BrandingSettings { DisplayName = "Acme" } };
+
+    [Fact]
+    public void Defaults_with_a_display_name_are_valid() => Assert.Empty(Valid.Validate());
+
+    [Theory]
+    [InlineData("jobCodePrefix")]
+    [InlineData("branding.primaryColor")]
+    [InlineData("defaultTimeZone")]
+    [InlineData("defaultPhoneRegion")]
+    [InlineData("careersEmail")]
+    public void Invalid_values_are_reported(string field)
+    {
+        var s = field switch
+        {
+            "jobCodePrefix" => Valid with { JobCodePrefix = "job-1" },
+            "branding.primaryColor" => Valid with { Branding = Valid.Branding with { PrimaryColor = "red" } },
+            "defaultTimeZone" => Valid with { DefaultTimeZone = "Mars/Olympus" },
+            "defaultPhoneRegion" => Valid with { DefaultPhoneRegion = "IRQ" },
+            _ => Valid with { CareersEmail = "not-an-email" },
+        };
+        Assert.Contains(field, s.Validate().Keys);
+    }
+
+    [Fact]
+    public void Json_round_trips_in_snake_case()
+    {
+        var s = Valid with { JobCodePrefix = "HR", CareersEmail = "careers@example.test" };
+        var json = s.ToJson();
+        Assert.Contains("\"job_code_prefix\":\"HR\"", json, StringComparison.Ordinal);
+        Assert.Equal(s.JobCodePrefix, OrgSettings.FromJson(json).JobCodePrefix);
+        Assert.Equal(s.CareersEmail, OrgSettings.FromJson(json).CareersEmail);
+        Assert.Equal("JOB", OrgSettings.FromJson("{}").JobCodePrefix);
+    }
+}
+
+public sealed class CsvTests
+{
+    [Theory] // doc 06 §9
+    [InlineData("=1+1", "'=1+1")]
+    [InlineData("+1", "'+1")]
+    [InlineData("-1", "'-1")]
+    [InlineData("@SUM(A1)", "'@SUM(A1)")]
+    [InlineData("\tx", "'\tx")]
+    [InlineData("plain", "plain")]
+    [InlineData("a,b", "\"a,b\"")]
+    [InlineData("say \"hi\"", "\"say \"\"hi\"\"\"")]
+    [InlineData("=a,\"b\"", "\"'=a,\"\"b\"\"\"")]
+    [InlineData(null, "")]
+    public void Cells_are_neutralised_and_quoted(string? input, string expected) => Assert.Equal(expected, Csv.Cell(input));
+}
+
+public sealed class EmailTemplateTests
+{
+    [Fact]
+    public void Variables_are_html_encoded_and_the_link_is_in_both_parts()
+    {
+        var mail = EmailTemplates.Invite("<script>Org</script>", "https://talent.test/accept-invite#token=a&b", DateTimeOffset.UnixEpoch);
+        Assert.DoesNotContain("<script>", mail.Html, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;", mail.Html, StringComparison.Ordinal);
+        Assert.Contains("https://talent.test/accept-invite#token=a&b", mail.Text, StringComparison.Ordinal);
+        Assert.Contains("accept-invite#token=a&amp;b", mail.Html, StringComparison.Ordinal);
+    }
+}
+
+public sealed class RolesTests
+{
+    [Fact]
+    public void Only_the_three_roles_are_valid()
+    {
+        Assert.True(Roles.IsValid("Admin"));
+        Assert.False(Roles.IsValid("admin"));
+        Assert.False(Roles.IsValid("Owner"));
+        Assert.False(Roles.IsValid(null));
+    }
+}
