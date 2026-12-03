@@ -21,7 +21,7 @@ namespace TalentReservoir.Infrastructure;
 public static class DependencyInjection
 {
     public static IServiceCollection AddTalentReservoirInfrastructure(
-        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
+        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment, bool useDataProtection = true)
     {
         var settings = TalentReservoirSettings.From(configuration);
         services.AddSingleton(settings);
@@ -49,25 +49,32 @@ public static class DependencyInjection
         services.AddHttpClient<GarageBootstrapper>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<SandboxProbes>();
 
-        AddDataProtection(services, settings, environment);
+        if (useDataProtection)
+            AddDataProtection(services, settings, environment);
         return services;
     }
 
     private static void AddDataProtection(IServiceCollection services, TalentReservoirSettings settings, IHostEnvironment environment)
     {
-        var dp = services.AddDataProtection().SetApplicationName(ProductInfo.Slug);
-        if (settings.DataProtectionKeysPath is { } path)
-            dp.PersistKeysToFileSystem(new DirectoryInfo(path));
+        // API and Worker must share one persisted, certificate-encrypted key ring: the Worker decrypts
+        // credentials the API encrypted. Only Development may run without it (ephemeral, in-memory keys).
+        var strict = !environment.IsDevelopment();
+        var path = settings.DataProtectionKeysPath;
+        var certPath = settings.DataProtectionCertPath;
+        if (strict && (path is null || certPath is null))
+            throw new InvalidOperationException(
+                "Outside Development, TALENT_RESERVOIR_DP_KEYS_PATH and TALENT_RESERVOIR_DP_CERT_PATH are both required.");
+        if (certPath is not null && !File.Exists(certPath))
+            throw new InvalidOperationException("The configured Data Protection certificate file does not exist.");
 
-        if (settings.DataProtectionCertPath is { } certPath && File.Exists(certPath))
+        var dp = services.AddDataProtection().SetApplicationName(ProductInfo.Slug);
+        if (path is not null)
+            dp.PersistKeysToFileSystem(new DirectoryInfo(path));
+        if (certPath is not null)
         {
+            // Rotation: add the new cert here and keep the old one via UnprotectKeysWithAnyCertificate (runbook).
             var cert = X509CertificateLoader.LoadPkcs12FromFile(certPath, settings.DataProtectionCertPassword);
             dp.ProtectKeysWithCertificate(cert);
-        }
-        else if (environment.IsProduction())
-        {
-            throw new InvalidOperationException(
-                "Production requires TALENT_RESERVOIR_DP_KEYS_PATH and a Data Protection certificate (TALENT_RESERVOIR_DP_CERT_PATH).");
         }
     }
 

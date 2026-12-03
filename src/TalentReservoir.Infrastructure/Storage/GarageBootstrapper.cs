@@ -94,12 +94,15 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
         return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
     }
 
+#pragma warning disable IDE0060 // ct kept for symmetry with the async call sites
     private static async Task EnsureSuccessAsync(HttpResponseMessage resp, string what, CancellationToken ct)
     {
         if (resp.IsSuccessStatusCode) return;
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        throw new InvalidOperationException($"Garage admin call {what} failed: {(int)resp.StatusCode} {body[..Math.Min(body.Length, 300)]}");
+        // Status and endpoint only: upstream response text is not copied into exceptions or logs.
+        await Task.CompletedTask;
+        throw new InvalidOperationException($"Garage admin call {what} failed with HTTP {(int)resp.StatusCode}.");
     }
+#pragma warning restore IDE0060
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Garage layout applied (version {Version}).")]
     private static partial void LogLayout(ILogger logger, long version);

@@ -22,7 +22,7 @@ public static class Cli
 
         var builder = Host.CreateApplicationBuilder(args);
         Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "migrate"));
-        builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);
+        builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: false);
         using var host = builder.Build();
         var logger = host.Services.GetRequiredService<ILogger<Program>>();
         var settings = host.Services.GetRequiredService<TalentReservoirSettings>();

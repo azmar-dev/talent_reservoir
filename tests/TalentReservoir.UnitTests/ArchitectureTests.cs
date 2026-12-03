@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NetArchTest.Rules;
 using TalentReservoir.Infrastructure.Tenancy;
 
@@ -51,17 +52,38 @@ public class ArchitectureTests
         }
     }
 
-    /// <summary>ADR 0002: IgnoreQueryFilters only in allow-listed system jobs.</summary>
+    /// <summary>ADR 0002: IgnoreQueryFilters only in allow-listed system jobs (matched by repo-relative path).</summary>
     [Fact]
     public void IgnoreQueryFilters_only_in_allow_listed_files()
     {
-        var offenders = SourceFiles()
-            .Where(f => File.ReadAllText(f).Contains(".IgnoreQueryFilters(", StringComparison.Ordinal))
-            .Where(f => !SystemJobs.AllowList.Contains(Path.GetFileName(f)))
-            .Select(f => Path.GetRelativePath(RepoRoot(), f))
-            .ToList();
+        var offenders = Offenders(IgnoreFiltersCall, SystemJobs.AllowList);
         Assert.True(offenders.Count == 0, "IgnoreQueryFilters outside SystemJobs.AllowList: " + string.Join(", ", offenders));
     }
+
+    /// <summary>Raw SQL bypasses the tenant filter: only allow-listed files may use it (always parameterised).</summary>
+    [Fact]
+    public void Raw_sql_only_in_allow_listed_files()
+    {
+        var offenders = Offenders(RawSqlCall, SystemJobs.RawSqlAllowList);
+        Assert.True(offenders.Count == 0, "Raw SQL outside SystemJobs.RawSqlAllowList: " + string.Join(", ", offenders));
+    }
+
+    [Theory]
+    [InlineData("db.Things.IgnoreQueryFilters()")]
+    [InlineData("db.Things\n    .IgnoreQueryFilters ( )")]
+    public void IgnoreQueryFilters_detection_survives_formatting(string code) =>
+        Assert.Matches(IgnoreFiltersCall, code.Replace("\\n", "\n", StringComparison.Ordinal));
+
+    private static readonly Regex IgnoreFiltersCall = new(@"\bIgnoreQueryFilters\s*[<(]", RegexOptions.Compiled);
+    private static readonly Regex RawSqlCall = new(@"\b(FromSql\w*|SqlQuery\w*|ExecuteSql\w*)\s*[<(]", RegexOptions.Compiled);
+
+    private static List<string> Offenders(Regex pattern, IReadOnlySet<string> allowList) =>
+        SourceFiles()
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(RepoRoot(), f).Replace('\\', '/'))
+            .Where(rel => pattern.IsMatch(File.ReadAllText(Path.Combine(RepoRoot(), rel))))
+            .Where(rel => !allowList.Contains(rel))
+            .ToList();
 
     /// <summary>CLAUDE.md rule 15: the product name appears only in ProductInfo (server side).</summary>
     [Fact]

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -12,6 +14,7 @@ public sealed class ApiTests : IDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
+    private readonly string _dpDir = Directory.CreateTempSubdirectory("tr-dp-").FullName;
 
     public ApiTests(PostgresFixture pg)
     {
@@ -20,6 +23,17 @@ public sealed class ApiTests : IDisposable
         Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DB_APP", pg.AppConnectionString);
         Environment.SetEnvironmentVariable("TALENT_RESERVOIR_MEILI_URL", "http://127.0.0.1:9");
         Environment.SetEnvironmentVariable("TALENT_RESERVOIR_S3_ENDPOINT", "http://127.0.0.1:9");
+        // Outside Development a persisted, certificate-protected key ring is mandatory (M6): give it one.
+        var certPath = Path.Combine(_dpDir, "dp-cert.pfx");
+        using (var rsa = RSA.Create(2048))
+        {
+            var req = new CertificateRequest("CN=test-data-protection", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var cert = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            File.WriteAllBytes(certPath, cert.Export(X509ContentType.Pfx, "test"));
+        }
+        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_KEYS_PATH", Path.Combine(_dpDir, "keys"));
+        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PATH", certPath);
+        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD", "test");
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         _client = _factory.CreateClient();
     }
@@ -84,5 +98,6 @@ public sealed class ApiTests : IDisposable
     {
         _client.Dispose();
         _factory.Dispose();
+        Directory.Delete(_dpDir, recursive: true);
     }
 }

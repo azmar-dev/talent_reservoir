@@ -8,9 +8,19 @@ namespace TalentReservoir.Infrastructure.Tenancy;
 /// </summary>
 public static class SystemJobs
 {
-    /// <summary>Source file names (without path) allowed to call IgnoreQueryFilters.</summary>
+    /// <summary>Repo-relative paths allowed to call IgnoreQueryFilters.</summary>
     public static readonly IReadOnlySet<string> AllowList = new HashSet<string>(StringComparer.Ordinal)
     {
-        // Filled from Phase 3 on: e.g. "PipelineJobClaimer.cs", "SearchOutboxPoller.cs".
+        // Filled from Phase 3 on, e.g. "src/TalentReservoir.Worker/Pipeline/PipelineJobClaimer.cs".
+    };
+
+    /// <summary>
+    /// Repo-relative paths allowed to use raw SQL (FromSql*, SqlQuery*, ExecuteSql*), which bypasses the
+    /// tenant filter. Interpolated/parameterised forms only; each entry must filter by org itself or touch
+    /// only system tables.
+    /// </summary>
+    public static readonly IReadOnlySet<string> RawSqlAllowList = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "src/TalentReservoir.Worker/DependencyReporter.cs", // service_health: system table, no org
     };
 }

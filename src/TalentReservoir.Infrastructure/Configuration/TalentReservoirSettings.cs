@@ -1,30 +1,37 @@
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 
 namespace TalentReservoir.Infrastructure.Configuration;
 
-/// <summary>All settings come from TALENT_RESERVOIR_* environment variables; secrets from *_FILE.</summary>
+/// <summary>
+/// All settings come from TALENT_RESERVOIR_* environment variables; secrets from *_FILE.
+/// Secret-bearing members are excluded from JSON and ToString so they can never be logged by accident.
+/// </summary>
 public sealed class TalentReservoirSettings
 {
     public const string Prefix = "TALENT_RESERVOIR_";
 
-    public required string DbApp { get; init; }
-    public string? DbOwner { get; init; }
+    [JsonIgnore] public string DbApp { get; init; } = "";
+    [JsonIgnore] public string? DbOwner { get; init; }
     public required Uri MeiliUrl { get; init; }
-    public string? MeiliKey { get; init; }
+    [JsonIgnore] public string? MeiliKey { get; init; }
     public required Uri S3Endpoint { get; init; }
     public required string S3Region { get; init; }
-    public string? S3AccessKey { get; init; }
-    public string? S3SecretKey { get; init; }
+    [JsonIgnore] public string? S3AccessKey { get; init; }
+    [JsonIgnore] public string? S3SecretKey { get; init; }
     public Uri? GarageAdminUrl { get; init; }
-    public string? GarageAdminToken { get; init; }
+    [JsonIgnore] public string? GarageAdminToken { get; init; }
     public required Uri Clamd { get; init; }
     public required Uri ExtractorUrl { get; init; }
     public string? DataProtectionKeysPath { get; init; }
     public string? DataProtectionCertPath { get; init; }
-    public string? DataProtectionCertPassword { get; init; }
+    [JsonIgnore] public string? DataProtectionCertPassword { get; init; }
     public Uri? SeqUrl { get; init; }
     public TimeSpan HealthStaleAfter { get; init; } = TimeSpan.FromSeconds(90);
+
+    public override string ToString() =>
+        $"{nameof(TalentReservoirSettings)} {{ Meili = {MeiliUrl}, S3 = {S3Endpoint}, Clamd = {Clamd}, Extractor = {ExtractorUrl} }}";
 
     public static readonly string[] Buckets = ["cv-quarantine", "cv-clean", "cv-archive", "media"];
 
