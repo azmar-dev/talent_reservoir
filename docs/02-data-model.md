@@ -179,6 +179,7 @@ search_outbox(id bigserial, org_id, entity: Candidate, entity_id, op: Upsert|Del
 llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cost_usd numeric(10,5), at)
 settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, budget cap, etc.
 saved_searches(id, org_id, user_id, name, query jsonb, created_at)   -- doc 05 §7
+service_health(name pk, status, description, checked_at, reported_by)  -- system table, no org_id; written by the Worker (ADR 0004)
 ```
 
 ## Integrations and configuration

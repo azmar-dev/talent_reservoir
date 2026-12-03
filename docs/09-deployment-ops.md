@@ -8,7 +8,7 @@
 - **Docker bypasses the VM's INPUT chain for published ports.** Enforce the rules in the `DOCKER-USER` chain (Docker evaluates it first), and bind the API port to the VM's LAN IP (`TALENT_RESERVOIR_BIND_IP`), never `0.0.0.0`:
   - allow `tcp dport 8080` to the API only from the Caddy host IP; drop the rest;
   - drop all traffic from the `edge` subnet (`TALENT_RESERVOIR_EDGE_SUBNET`) to anything except the Caddy host (replies) — the API has **no internet egress**. Outbound email, LLM, mail and social calls all run in the Worker.
-  - `deploy/scripts/firewall.nft` holds these rules (Phase 0), and `deploy/scripts/check-exposure.sh` verifies from another LAN host that only 8080 from Caddy is reachable.
+  - `deploy/scripts/firewall-docker-user.sh` installs these rules into its own chain under DOCKER-USER (idempotent; `deploy/systemd/talent-reservoir-firewall.service` re-applies them at boot after Docker). `deploy/scripts/check-exposure.sh` verifies that the edge network has no egress, that only the API publishes a port, and prints the inbound test to run from a non-Caddy LAN host.
 - Egress allow-list: `graph.microsoft.com`, `login.microsoftonline.com`, Gmail and Google OAuth endpoints (if used), the LLM provider host(s), `graph.facebook.com`, `api.linkedin.com`, `www.linkedin.com`, ClamAV mirror (`database.clamav.net`), OS and package mirrors.
 
 ## 2. Compose services
@@ -16,10 +16,12 @@
 See `deploy/docker-compose.yml` (reference skeleton; Claude Code completes it in Phase 0). Networks:
 - `edge`: Caddy ↔ api
 - `backend`: api, worker, postgres, meilisearch, garage
-- `sandbox` (`internal: true`): worker, extractor, clamd, garage
+- `sandbox-av` (`internal: true`): worker, clamd
+- `sandbox-extract` (`internal: true`): worker, extractor, garage. The extractor cannot reach clamd, and clamd cannot reach Garage (ADR 0005).
 - `egress`: worker and `freshclam` only. `clamd` (which parses untrusted bytes) has no egress; a separate `freshclam` container from the same image updates the shared signature volume, which clamd mounts read-only and reloads (`SelfCheck`).
 - `edge`: fixed subnet; not `internal` because Docker cannot publish ports from internal networks, so egress is blocked by DOCKER-USER rules instead (§1).
-- The Postgres container gets only its own variables and secrets, not the app `.env`. Secrets live in `deploy/secrets/` (git-ignored, mode 0600): `meili_master_key`, `postgres_owner_password`, `postgres_app_password`, `dp-cert.pfx`, `dp_cert_password`.
+- The Postgres container gets only its own variables and secrets, not the app `.env`. Secrets live in `deploy/secrets/` (git-ignored), created by `deploy/scripts/gen-secrets.sh` and, in production, given per-service owners with no world-readable files by `deploy/scripts/secure-secrets.sh` (see `deploy/README.md`).
+- Every container drops all capabilities (only the image init steps that must chown get a minimal set back), runs with a read-only root filesystem where the image allows it, and `clamd` runs as the unprivileged `clamav` user with memory and process limits.
 
 Volumes under `/srv/talent-reservoir/{postgres,meili,garage,dpkeys,clamav,logs}`.
 

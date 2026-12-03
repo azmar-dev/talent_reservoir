@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Creates deploy/secrets/* with random values. Never overwrites an existing file.
+# Production: run once on the server as root, then `chown -R root:10001 deploy/secrets && chmod 0640 deploy/secrets/*`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p secrets
+chmod 0700 secrets
+
+rand_hex() { openssl rand -hex "$1"; }
+put() { # put <name> <value>
+  local f="secrets/$1"
+  if [[ -s "$f" ]]; then echo "  keep   $1"; return; fi
+  printf '%s' "$2" > "$f"; echo "  create $1"
+}
+
+echo "Secrets in deploy/secrets:"
+put postgres_owner_password "$(rand_hex 24)"
+put postgres_app_password   "$(rand_hex 24)"
+put meili_master_key        "$(rand_hex 32)"
+put s3_access_key           "GK$(rand_hex 12)"       # Garage key id format: GK + 24 hex
+put s3_secret_key           "$(rand_hex 32)"
+put garage_rpc_secret       "$(rand_hex 32)"
+put garage_admin_token      "$(rand_hex 32)"
+put garage_metrics_token    "$(rand_hex 32)"
+put dp_cert_password        "$(rand_hex 24)"
+
+if [[ ! -s secrets/dp-cert.pfx ]]; then
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+  openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -nodes -subj "/CN=talent-reservoir-data-protection" \
+    -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
+  openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -out secrets/dp-cert.pfx \
+    -passout "file:secrets/dp_cert_password"
+  echo "  create dp-cert.pfx (self-signed, Data Protection key encryption)"
+else
+  echo "  keep   dp-cert.pfx"
+fi
+
+# Compose (non-swarm) secrets keep host owner and mode, and the containers run as other UIDs.
+# Production: run scripts/secure-secrets.sh as root next (per-service owners, no world-readable files).
+# Local review without root: files must be readable by the container UIDs, so they are 0644 inside
+# a 0700 directory that other host users cannot enter.
+chmod 0644 secrets/*

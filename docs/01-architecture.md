@@ -29,13 +29,13 @@
 | Service | Role | Network |
 |---|---|---|
 | `talent-reservoir-api` | HTTP API, auth, serves SPA, search proxy, admin actions. **No internet egress.** | `edge`, `backend` |
-| `talent-reservoir-worker` | Mail polling, pipeline stages, outbox → Meili, archiving, social publishing, scheduled jobs | `backend`, `egress` |
-| `extractor` | Converts untrusted files to sanitized PDF and text, plus OCR | `sandbox` (internal: true) |
-| `clamd` | Malware scanning. No egress. | `sandbox` |
+| `talent-reservoir-worker` | Mail polling, pipeline stages, outbox → Meili, archiving, social publishing, scheduled jobs | `backend`, `sandbox-av`, `sandbox-extract`, `egress` |
+| `extractor` | Converts untrusted files to sanitized PDF and text, plus OCR | `sandbox-extract` (internal: true) |
+| `clamd` | Malware scanning. No egress. Runs as `clamav`. | `sandbox-av` (internal: true) |
 | `freshclam` | ClamAV signature updates into the volume clamd reads | `egress` |
 | `postgres` | System of record | `backend` |
 | `meilisearch` | Search index | `backend` |
-| `garage` | Object storage | `backend`, `sandbox` (extractor reads and writes via presigned URLs only) |
+| `garage` | Object storage | `backend`, `sandbox-extract` (extractor reads and writes via presigned URLs only) |
 
 ## 3. Pipeline (state machine per attachment)
 
@@ -78,4 +78,4 @@ Discovered → Downloaded(quarantine) → TypeChecked → Scanned ──infected
 - **IDs:** UUIDv7 primary keys (time-ordered, good for B-trees). Human-facing codes are separate (Job code `JOB-2026-0042-K`, Candidate code `C-000123`).
 - **Egress:** only the Worker (and `freshclam`) reach the internet. API actions that need an outbound call (system email, test connection, OAuth code exchange, rubric suggestion, on-demand scoring) are queued for the Worker; the SPA polls for the result (ADR 0003).
 - **Config:** `appsettings.json` for non-secret defaults, environment variables or Docker secrets for secrets. Runtime-editable settings (mail sources, LLM provider, archive age) live in the DB, editable by admins.
-- **Observability:** Serilog JSON to stdout plus optional Seq. `/health/live` and `/health/ready` cover DB, Meili, S3, clamd, extractor and LLM reachability. Dashboard counters per pipeline stage.
+- **Observability:** Serilog JSON to stdout plus optional Seq. `/health/live` and `/health/ready` cover DB, Meili, S3, clamd, extractor and LLM reachability; clamd, extractor and LLM are probed by the Worker and read from `service_health` (ADR 0004). Dashboard counters per pipeline stage.

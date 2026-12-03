@@ -1,0 +1,20 @@
+# Local development / review on a workstation. Use with deploy/scripts/dev-up.sh.
+# Builds the app images from source and publishes only the API on 127.0.0.1.
+services:
+  migrate:
+    build: { context: .., dockerfile: deploy/docker/api.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
+    image: talent-reservoir/api:dev
+  api:
+    build: { context: .., dockerfile: deploy/docker/api.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
+    image: talent-reservoir/api:dev
+  worker:
+    build: { context: .., dockerfile: deploy/docker/worker.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
+    image: talent-reservoir/worker:dev
+  extractor:
+    build: { context: ../extractor }
+    image: talent-reservoir/extractor:dev
+  garage:
+    environment:
+      # Dev secrets are 0644 inside a 0700 directory (no root to chown them); production uses
+      # scripts/secure-secrets.sh, which makes Garage's files 0600 root and needs no override.
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"

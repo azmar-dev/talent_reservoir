@@ -1,5 +1,5 @@
 -- Creates the runtime role (DML only). Migrations run as talent_reservoir_owner (CLAUDE.md, doc 02).
--- Run by 10-app-role.sh on first database init, with :app_password set from the Docker secret.
+-- Run by 10-app-role.sh on first database init; :app_password is set by \set from the Docker secret.
 -- Idempotent: safe to run again (also used by the integration tests).
 SELECT format('CREATE ROLE talent_reservoir_app LOGIN PASSWORD %L', :'app_password')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'talent_reservoir_app') \gexec

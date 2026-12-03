@@ -1,0 +1,14 @@
+# Install: copy to /etc/systemd/system/, set the path, `systemctl enable --now talent-reservoir-firewall`.
+[Unit]
+Description=Talent Reservoir DOCKER-USER firewall rules (docs/09 §1)
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/talent-reservoir/deploy/scripts/firewall-docker-user.sh
+
+[Install]
+WantedBy=multi-user.target docker.service

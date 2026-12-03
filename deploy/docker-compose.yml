@@ -1,5 +1,5 @@
-# Reference skeleton. Claude Code completes it in Phase 0 (pin image digests, add health checks for every service,
-# add deploy/postgres-init/ that creates the talent_reservoir_app role with DML-only grants).
+# Talent Reservoir — production compose (docs/09). Dev/local review: add docker-compose.dev.yml (see deploy/README.md).
+# Images are pinned by digest. Data lives under TALENT_RESERVOIR_DATA_DIR (default /srv/talent-reservoir).
 name: talent-reservoir
 
 x-hardening: &hardening
@@ -7,40 +7,92 @@ x-hardening: &hardening
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
 
+# Structural settings shared by api, worker and migrate. Secrets are only ever files (/run/secrets/*).
+x-app-env: &app-env
+  TALENT_RESERVOIR_DB_APP: "Host=postgres;Database=talent_reservoir;Username=talent_reservoir_app"
+  TALENT_RESERVOIR_DB_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+  TALENT_RESERVOIR_MEILI_URL: http://meilisearch:7700
+  TALENT_RESERVOIR_MEILI_KEY_FILE: /run/secrets/meili_master_key
+  TALENT_RESERVOIR_S3_ENDPOINT: http://garage:3900
+  TALENT_RESERVOIR_S3_REGION: garage
+  TALENT_RESERVOIR_S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key
+  TALENT_RESERVOIR_S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
+  TALENT_RESERVOIR_CLAMD: tcp://clamd:3310
+  TALENT_RESERVOIR_EXTRACTOR_URL: http://extractor:8000
+  TALENT_RESERVOIR_DP_KEYS_PATH: /dpkeys
+  TALENT_RESERVOIR_DP_CERT_PATH: /run/secrets/dp_cert
+  TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: /run/secrets/dp_cert_password
+
+x-app-secrets: &app-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
+
 services:
+  # One-shot: EF migrations as the owner role, then Garage layout/buckets/key. Safe to re-run.
+  migrate:
+    image: talent-reservoir/api:${TALENT_RESERVOIR_TAG:-latest}
+    command: ["migrate"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    env_file: .env
+    environment:
+      <<: *app-env
+      TALENT_RESERVOIR_DB_OWNER: "Host=postgres;Database=talent_reservoir;Username=talent_reservoir_owner"
+      TALENT_RESERVOIR_DB_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
+      TALENT_RESERVOIR_GARAGE_ADMIN_URL: http://garage:3903
+      TALENT_RESERVOIR_GARAGE_ADMIN_TOKEN_FILE: /run/secrets/garage_admin_token
+      TALENT_RESERVOIR_MEILI_KEY_FILE: ""          # not needed by migrate
+      TALENT_RESERVOIR_DP_KEYS_PATH: ""            # migrate does not use Data Protection
+      TALENT_RESERVOIR_DP_CERT_PATH: ""
+      TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: ""
+    secrets: [postgres_app_password, postgres_owner_password, s3_access_key, s3_secret_key, garage_admin_token]
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+      garage: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    user: "${TALENT_RESERVOIR_APP_UID:-10001}:${TALENT_RESERVOIR_APP_GID:-10001}"
+
   api:
     <<: *hardening
     image: talent-reservoir/api:${TALENT_RESERVOIR_TAG:-latest}
     env_file: .env
+    environment: *app-env
+    secrets: *app-secrets
     # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
     # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
-    ports: ["${TALENT_RESERVOIR_BIND_IP:?set TALENT_RESERVOIR_BIND_IP to the VM's LAN IP}:8080:8080"]
-    volumes: ["/srv/talent-reservoir/dpkeys:/dpkeys"]
-    secrets: [dp_cert, dp_cert_password]
+    ports: ["${TALENT_RESERVOIR_BIND_IP:?set TALENT_RESERVOIR_BIND_IP to the VM's LAN IP}:${TALENT_RESERVOIR_API_PORT:-8080}:8080"]
+    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"]
     networks: [edge, backend]
-    depends_on: [postgres, meilisearch, garage]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      meilisearch: { condition: service_healthy }
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
-    user: "10001:10001"
+    user: "${TALENT_RESERVOIR_APP_UID:-10001}:${TALENT_RESERVOIR_APP_GID:-10001}"
 
   worker:
     <<: *hardening
     image: talent-reservoir/worker:${TALENT_RESERVOIR_TAG:-latest}
     env_file: .env
-    volumes: ["/srv/talent-reservoir/dpkeys:/dpkeys"]
-    secrets: [dp_cert, dp_cert_password]
-    networks: [backend, sandbox, egress]   # the only app service with internet egress (mail, LLM, social, system email)
-    depends_on: [postgres, meilisearch, garage, clamd, extractor]
+    environment: *app-env
+    secrets: *app-secrets
+    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"]
+    networks: [backend, sandbox-av, sandbox-extract, egress]   # the only app service with internet egress (mail, LLM, social, system email)
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      extractor: { condition: service_healthy }
+      clamd: { condition: service_started }
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
-    user: "10001:10001"
+    user: "${TALENT_RESERVOIR_APP_UID:-10001}:${TALENT_RESERVOIR_APP_GID:-10001}"
 
   extractor:
     <<: *hardening
     image: talent-reservoir/extractor:${TALENT_RESERVOIR_TAG:-latest}
-    networks: [sandbox]               # internal only, no egress
+    networks: [sandbox-extract]       # internal only, no egress; cannot reach clamd
     read_only: true
     tmpfs: ["/tmp:size=1g"]
     cap_drop: [ALL]
@@ -50,54 +102,107 @@ services:
 
   clamd:
     <<: *hardening
-    image: clamav/clamav:stable       # pin a digest in Phase 0
-    environment:
-      CLAMAV_NO_FRESHCLAMD: "true"    # signatures come from the freshclam service; clamd itself has no egress
-    volumes: ["/srv/talent-reservoir/clamav:/var/lib/clamav:ro"]
-    networks: [sandbox]
+    image: clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    # Bypass the image's /init: it chowns the (read-only) signature volume and would try to download
+    # signatures itself. clamd has no egress; the freshclam service provides the signatures.
+    entrypoint: ["/sbin/tini", "--", "clamd", "--foreground"]
+    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/clamav:/var/lib/clamav:ro"]
+    networks: [sandbox-av]            # only the worker can reach it (not the extractor)
+    user: "100:101"                   # clamav: parses attacker-supplied bytes, so never root
+    read_only: true
+    tmpfs: ["/tmp:uid=100,gid=101", "/run/clamav:uid=100,gid=101", "/var/log/clamav:uid=100,gid=101", "/run/lock:uid=100,gid=101"]
+    cap_drop: [ALL]
+    mem_limit: 3g
+    pids_limit: 256
+    depends_on:
+      freshclam: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
 
   freshclam:
     <<: *hardening
-    image: clamav/clamav:stable       # same digest as clamd
+    image: clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
     environment:
       CLAMAV_NO_CLAMD: "true"
       CLAMAV_NO_MILTERD: "true"
       FRESHCLAM_CHECKS: "24"          # hourly
-    volumes: ["/srv/talent-reservoir/clamav:/var/lib/clamav"]
+    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/clamav:/var/lib/clamav"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]   # image init chowns the volume, freshclam drops to clamav
     networks: [egress]                # never parses attachments, so it may reach the ClamAV mirror
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /var/lib/clamav/main.cvd || test -f /var/lib/clamav/main.cld"]
+      interval: 15s
+      timeout: 5s
+      start_period: 600s
+      retries: 3
 
   postgres:
     <<: *hardening
-    image: postgres:17                # pin a digest in Phase 0
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     environment:                      # no env_file: postgres must not receive the app's other secrets
       POSTGRES_DB: talent_reservoir
       POSTGRES_USER: talent_reservoir_owner
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
     secrets: [postgres_owner_password, postgres_app_password]
     volumes:
-      - "/srv/talent-reservoir/postgres:/var/lib/postgresql/data"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/postgres:/var/lib/postgresql/data"
       - "./postgres-init:/docker-entrypoint-initdb.d:ro"
     networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp", "/run/postgresql"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]   # entrypoint fixes data dir ownership, then drops to postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U talent_reservoir_owner -d talent_reservoir"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
 
   meilisearch:
     <<: *hardening
-    image: getmeili/meilisearch:latest   # pin a version in Phase 0
+    image: getmeili/meilisearch:v1.59.0@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
+    # Meilisearch has no *_FILE variable: read the key from the Docker secret at start.
+    entrypoint: ["/bin/sh", "-c", "MEILI_MASTER_KEY=\"$$(cat /run/secrets/meili_master_key)\" exec /bin/meilisearch"]
     environment:
       MEILI_ENV: production
       MEILI_NO_ANALYTICS: "true"
-      MEILI_MASTER_KEY_FILE: /run/secrets/meili_master_key
+      MEILI_DB_PATH: /meili_data/data.ms
     secrets: [meili_master_key]
-    volumes: ["/srv/talent-reservoir/meili:/meili_data"]
+    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/meili:/meili_data"]
     networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
 
   garage:
     <<: *hardening
-    image: dxflrs/garage:latest           # pin a version in Phase 0
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    secrets: [garage_rpc_secret, garage_admin_token, garage_metrics_token]
     volumes:
-      - "/srv/talent-reservoir/garage/meta:/var/lib/garage/meta"
-      - "/srv/talent-reservoir/garage/data:/var/lib/garage/data"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/meta:/var/lib/garage/meta"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/data:/var/lib/garage/data"
       - "./garage.toml:/etc/garage.toml:ro"
-    networks: [backend, sandbox]
+    networks: [backend, sandbox-extract]   # extractor reaches it via presigned URLs only
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
 
 networks:
   # edge cannot be `internal` (Docker does not publish ports from internal networks). Its fixed subnet lets
@@ -105,12 +210,18 @@ networks:
   edge:
     ipam: { config: [{ subnet: "${TALENT_RESERVOIR_EDGE_SUBNET:-172.30.10.0/24}" }] }
   backend: { internal: true }
-  sandbox: { internal: true }
+  sandbox-av: { internal: true }       # worker <-> clamd
+  sandbox-extract: { internal: true }  # worker, extractor, garage
   egress: {}
 
 secrets:
   meili_master_key:        { file: ./secrets/meili_master_key }
   postgres_owner_password: { file: ./secrets/postgres_owner_password }
   postgres_app_password:   { file: ./secrets/postgres_app_password }
+  s3_access_key:           { file: ./secrets/s3_access_key }
+  s3_secret_key:           { file: ./secrets/s3_secret_key }
+  garage_rpc_secret:       { file: ./secrets/garage_rpc_secret }
+  garage_admin_token:      { file: ./secrets/garage_admin_token }
+  garage_metrics_token:    { file: ./secrets/garage_metrics_token }
   dp_cert:                 { file: ./secrets/dp-cert.pfx }
   dp_cert_password:        { file: ./secrets/dp_cert_password }

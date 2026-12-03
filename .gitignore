@@ -50,3 +50,6 @@ Thumbs.db
 *.log
 logs/
 /srv/
+
+# Local review environment data
+deploy/.data/

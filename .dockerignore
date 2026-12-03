@@ -1,0 +1,14 @@
+**/bin
+**/obj
+**/node_modules
+**/.venv
+**/__pycache__
+web/dist
+.git
+.claude
+CLAUDE.md
+deploy/.env
+deploy/secrets
+deploy/.data
+tests
+extractor

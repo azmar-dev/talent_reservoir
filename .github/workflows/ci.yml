@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore TalentReservoir.sln
+      - run: dotnet build TalentReservoir.sln --no-restore -c Release -warnaserror
+      - name: Test (unit + integration; Testcontainers uses the runner's Docker)
+        run: dotnet test TalentReservoir.sln --no-build -c Release
+      - name: Vulnerable packages
+        run: |
+          dotnet list TalentReservoir.sln package --vulnerable --include-transitive | tee vuln.txt
+          ! grep -q "has the following vulnerable packages" vuln.txt
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm audit --prod --audit-level high
+
+  extractor:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: extractor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+      - run: uv sync --frozen
+      - run: uv run pytest
+      - name: pip-audit
+        run: uv export --frozen --no-dev --no-hashes > requirements.txt && uvx pip-audit -r requirements.txt
+
+  images:
+    runs-on: ubuntu-24.04
+    needs: [dotnet, web, extractor]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images
+        run: |
+          docker build -f deploy/docker/api.Dockerfile -t talent-reservoir/api:ci .
+          docker build -f deploy/docker/worker.Dockerfile -t talent-reservoir/worker:ci .
+          docker build -t talent-reservoir/extractor:ci extractor
+      - name: Validate compose
+        run: |
+          mkdir -p deploy/secrets && for s in meili_master_key postgres_owner_password postgres_app_password s3_access_key s3_secret_key garage_rpc_secret garage_admin_token garage_metrics_token dp-cert.pfx dp_cert_password; do touch deploy/secrets/$s; done
+          touch deploy/.env
+          TALENT_RESERVOIR_BIND_IP=127.0.0.1 docker compose -f deploy/docker-compose.yml config --quiet
