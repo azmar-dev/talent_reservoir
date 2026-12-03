@@ -1,0 +1,101 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Domain.Common;
+using TalentReservoir.Domain.Operations;
+using TalentReservoir.Domain.Organizations;
+
+namespace TalentReservoir.Infrastructure.Persistence;
+
+/// <summary>
+/// Main EF Core context. Every <see cref="IOrgScoped"/> entity gets the named query filter
+/// <see cref="TenantFilter"/> bound to the scoped <see cref="ITenantContext"/>; with no tenant set,
+/// any query on such an entity throws <see cref="TenantNotSetException"/> (ADR 0002).
+/// </summary>
+public class AppDbContext : DbContext
+{
+    public const string TenantFilter = "Tenant";
+
+    private static readonly MethodInfo ApplyTenantFilterMethod =
+        typeof(AppDbContext).GetMethod(nameof(ApplyTenantFilter), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    private readonly ITenantContext _tenant;
+    private readonly IClock _clock;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant, IClock clock)
+        : this((DbContextOptions)options, tenant, clock)
+    {
+    }
+
+    protected AppDbContext(DbContextOptions options, ITenantContext tenant, IClock clock) : base(options)
+    {
+        _tenant = tenant;
+        _clock = clock;
+    }
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+    public DbSet<ServiceHealthEntry> ServiceHealth => Set<ServiceHealthEntry>();
+
+    /// <summary>Evaluated by EF on every query that touches an org-scoped entity. Throws when no tenant is set.</summary>
+    internal Guid CurrentOrgId => _tenant.OrgId;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasPostgresExtension("citext");
+        modelBuilder.HasPostgresExtension("pg_trgm");
+        modelBuilder.HasPostgresExtension("pgcrypto");
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (typeof(IOrgScoped).IsAssignableFrom(entityType.ClrType) && entityType.BaseType is null)
+                ApplyTenantFilterMethod.MakeGenericMethod(entityType.ClrType).Invoke(this, [modelBuilder]);
+        }
+    }
+
+    private void ApplyTenantFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : class, IOrgScoped
+    {
+        modelBuilder.Entity<TEntity>().HasQueryFilter(TenantFilter, e => e.OrgId == CurrentOrgId);
+        modelBuilder.Entity<TEntity>().HasIndex(e => e.OrgId);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ApplyRules();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ApplyRules();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void ApplyRules()
+    {
+        var now = _clock.UtcNow;
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is IOrgScoped scoped && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            {
+                var orgId = _tenant.OrgId; // throws when no tenant: writes fail closed too
+                if (entry.State == EntityState.Added && scoped.OrgId == Guid.Empty)
+                    scoped.OrgId = orgId;
+                if (scoped.OrgId != orgId)
+                    throw new InvalidOperationException(
+                        $"Refusing to write {entry.Metadata.ClrType.Name}: it belongs to another org than the current tenant.");
+                if (entry.State == EntityState.Modified && entry.Property(nameof(IOrgScoped.OrgId)).IsModified)
+                    throw new InvalidOperationException($"OrgId of {entry.Metadata.ClrType.Name} cannot be changed.");
+            }
+
+            if (entry.Entity is IAuditedEntity audited)
+            {
+                if (entry.State == EntityState.Added && audited.CreatedAt == default)
+                    audited.CreatedAt = now;
+                else if (entry.State == EntityState.Modified)
+                    audited.UpdatedAt = now;
+            }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+using TalentReservoir.Infrastructure;
+using TalentReservoir.Infrastructure.Logging;
+using TalentReservoir.Worker;
+
+// Container health probe: the heartbeat file must have been written in the last 60 s.
+if (args is ["healthcheck"])
+{
+    var file = new FileInfo(DependencyReporter.HeartbeatFile);
+    return file.Exists && DateTime.UtcNow - file.LastWriteTimeUtc < TimeSpan.FromSeconds(60) ? 0 : 1;
+}
+
+var builder = Host.CreateApplicationBuilder(args);
+Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "worker"));
+builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddHostedService<DependencyReporter>();
+
+await builder.Build().RunAsync();
+return 0;
