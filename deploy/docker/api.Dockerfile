@@ -7,8 +7,10 @@ ARG NODE_IMAGE=node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa53
 FROM ${NODE_IMAGE} AS web
 RUN corepack enable
 WORKDIR /web
-COPY web/package.json web/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+COPY web/tools/openapi-gen/package.json tools/openapi-gen/
+# Only the app's own dependencies (tools/openapi-gen is a dev-time generator).
+RUN pnpm install --frozen-lockfile --filter @talent-reservoir/web
 COPY web/ ./
 RUN pnpm build
 

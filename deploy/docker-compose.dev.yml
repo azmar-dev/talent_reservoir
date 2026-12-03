@@ -7,9 +7,18 @@ services:
   api:
     build: { context: .., dockerfile: deploy/docker/api.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
     image: talent-reservoir/api:dev
+    environment:
+      TALENT_RESERVOIR_PUBLIC_URL: "http://127.0.0.1:${TALENT_RESERVOIR_API_PORT:-8480}"
   worker:
     build: { context: .., dockerfile: deploy/docker/worker.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
     image: talent-reservoir/worker:dev
+    environment:
+      # System email goes to Mailpit (http://127.0.0.1:8025), never to real inboxes.
+      TALENT_RESERVOIR_EMAIL_TRANSPORT: smtp
+      TALENT_RESERVOIR_SMTP_HOST: mailpit
+      TALENT_RESERVOIR_SMTP_PORT: "1025"
+      TALENT_RESERVOIR_SMTP_SECURITY: None
+      TALENT_RESERVOIR_SMTP_FROM: no-reply@example.invalid
   extractor:
     build: { context: ../extractor }
     image: talent-reservoir/extractor:dev
@@ -18,3 +27,15 @@ services:
       # Dev secrets are 0644 inside a 0700 directory (no root to chown them); production uses
       # scripts/secure-secrets.sh, which makes Garage's files 0600 root and needs no override.
       GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+  # Local mail catcher (MIT): read invites, resets and notifications at http://127.0.0.1:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: unless-stopped
+    networks: [backend, dev-mail]
+    ports: ["127.0.0.1:${TALENT_RESERVOIR_MAILPIT_PORT:-8025}:8025"]
+    environment:
+      MP_MAX_MESSAGES: "2000"
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  dev-mail: {}   # not internal: Docker publishes ports only from non-internal networks

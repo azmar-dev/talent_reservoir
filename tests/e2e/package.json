@@ -1,0 +1,15 @@
+{
+  "name": "@talent-reservoir/e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright end-to-end tests against the local stack (deploy/scripts/dev-up.sh).",
+  "scripts": {
+    "test": "playwright test",
+    "install-browser": "playwright install chromium"
+  },
+  "packageManager": "pnpm@10.15.1",
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^26.6.11"
+  }
+}

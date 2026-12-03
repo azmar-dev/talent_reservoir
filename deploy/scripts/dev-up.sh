@@ -37,5 +37,6 @@ for _ in $(seq 1 90); do
 done
 scripts/dev-status.sh || true
 echo
-echo "Open $url  (status page refreshes every 5 s)."
+echo "Open $url   ·   email (Mailpit): http://127.0.0.1:${TALENT_RESERVOIR_MAILPIT_PORT:-8025}"
+echo "First run: deploy/scripts/dev-cli.sh init-org ... then create-admin (see deploy/README.md)."
 echo "First start: ClamAV downloads its signatures (a few minutes) before clamd turns healthy."
