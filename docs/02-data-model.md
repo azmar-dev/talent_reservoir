@@ -9,7 +9,9 @@ Extensions: `citext`, `pg_trgm`, `pgcrypto`.
 ```
 organizations(id, name, slug unique, settings jsonb)
   -- settings (typed as OrgSettings, validated):
-  --   branding: { display_name, logo_media_key, primary_color, secondary_color, font_family }
+  --   branding: { display_name, primary_color, accent_color, dark_surface_color, muted_color (hex),
+  --               heading_font, body_font (bundled font keys), corner_style, header_style, default_mode }  (ADR 0007)
+  --   logos are media_assets rows, not settings
   --   careers_email (shown in job posts), job_code_prefix (default "JOB", 2-6 A-Z),
   --   default_time_zone (default "UTC"; first deployment sets Asia/Baghdad), default_phone_region (e.g. "IQ"),
   --   ui_languages ["en"], cv_languages ["en"]
@@ -203,6 +205,10 @@ social_accounts                         -- doc 07
 
 user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by,
              user_id null)              -- set for a setup link to an existing user (2FA reset, ADR 0006)
+media_assets                            -- branding images (ADR 0007): uploaded to quarantine, scanned, re-encoded by the extractor
+  id, org_id, purpose: LogoLight|LogoDark|Icon, status: Pending|Ready|Rejected,
+  source_sha256, source_content_type, source_size, result_key (media bucket), result_sha256, width, height,
+  active (at most one per org+purpose; only when Ready), error, attempts, next_attempt_at, created_by, created_at, processed_at
 system_emails                           -- outbox for invites/resets/notifications, sent by the Worker (doc 06 §1)
   id, org_id, kind, to_address citext, payload jsonb, status: Pending|Sent|Failed,
   attempts, last_error, created_at, sent_at

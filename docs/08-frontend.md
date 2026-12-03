@@ -23,7 +23,7 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 /admin/ai               Providers, routing, data policy, spend
 /admin/social           Facebook/LinkedIn connections
 /admin/users            Invite, roles, job access, reset 2FA
-/admin/organization     Name, branding, careers email, job code prefix, time zone, phone region
+/admin/organization     Name, appearance (colours, fonts, light/dark, live preview), logos, careers email, job code prefix, time zone, phone region
 /admin/settings         File lifecycle, allowed networks, skills & synonyms
 /admin/storage          Bytes per tier, archive stats
 /admin/audit            Audit log
@@ -59,4 +59,5 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 - Bundle: route-level code splitting. pdf.js loaded only on the CV tab.
 - No `dangerouslySetInnerHTML`, except Meili highlight HTML, which is sanitized (allow only `<em>`).
 - Playwright e2e covers login with TOTP, searching with filters, opening a CV, creating a job and posting (ManualOnly path), and the email change flow.
+- Theming (ADR 0007): colours, fonts, corners, header style and light/dark come from `GET /api/branding` and are applied as CSS variables by `ThemeProvider`; components use only theme tokens (`bg-primary`, `text-muted-foreground`, …), never fixed colours, and contrast is enforced in `lib/theme.ts`. Each user can choose light or dark for their browser.
 - RTL readiness: use logical CSS properties (`ms-*`/`me-*`, `start`/`end`) so Arabic or Kurdish UI can be added later. Strings go through an i18n layer (`i18next`) from day one, English only for now.

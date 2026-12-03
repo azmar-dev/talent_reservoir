@@ -76,7 +76,7 @@ Defence in depth: even a file AV marks clean is only ever opened inside the sand
 
 ## 4. Extractor sidecar (Python)
 
-- FastAPI, one endpoint: `POST /extract {input_url (presigned GET), output_pdf_url (presigned PUT), options}` → `{text, pages, language, ocr_used, warnings[], metadata{author?, created?}}`.
+- FastAPI. `POST /images/normalize` re-encodes branding images to clean PNGs (ADR 0007). Phase 4 adds `POST /extract {input_url (presigned GET), output_pdf_url (presigned PUT), options}` → `{text, pages, language, ocr_used, warnings[], metadata{author?, created?}}`.
 - Container hardening: non-root UID, `read_only: true` with a tmpfs `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, seccomp default, memory limit 1.5 GB, pids limit, and **internal-only network** (it reaches Garage for presigned URLs and nothing else).
 - Per request:
   - DOC/DOCX/RTF/ODT → LibreOffice headless (`soffice --headless --convert-to pdf`) in a fresh per-request user profile directory, macros disabled, with a timeout.
