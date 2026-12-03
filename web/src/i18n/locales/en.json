@@ -1,5 +1,7 @@
 {
-  "product": { "name": "Talent Reservoir" },
+  "product": {
+    "name": "Talent Reservoir"
+  },
   "status": {
     "title": "System status",
     "subtitle": "Live state of every service. Refreshes every 5 seconds.",
@@ -12,7 +14,11 @@
     "unreachable": "The API is not reachable.",
     "lastChecked": "Last checked {{time}}",
     "version": "Version {{version}} · {{environment}}",
-    "states": { "Healthy": "Healthy", "Degraded": "Degraded", "Unhealthy": "Unhealthy" },
+    "states": {
+      "Healthy": "Healthy",
+      "Degraded": "Degraded",
+      "Unhealthy": "Unhealthy"
+    },
     "names": {
       "postgres": "PostgreSQL (database)",
       "meilisearch": "Meilisearch (search)",
@@ -22,5 +28,235 @@
       "extractor": "Extractor (document sandbox)",
       "llm": "AI provider"
     }
+  },
+  "common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "continue": "Continue",
+    "back": "Back",
+    "close": "Close",
+    "loading": "Loading…",
+    "error": "Something went wrong.",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "displayName": "Display name",
+    "code": "Authenticator code",
+    "recoveryCode": "Recovery code",
+    "yes": "Yes",
+    "no": "No",
+    "none": "—",
+    "loadMore": "Load more",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "validation": {
+    "required": "Required.",
+    "email": "Enter a valid email address.",
+    "passwordLength": "At least 12 characters.",
+    "passwordMatch": "The passwords do not match.",
+    "code": "Enter the 6-digit code."
+  },
+  "nav": {
+    "home": "Home",
+    "profile": "Profile & security",
+    "admin": "Administration",
+    "users": "Users",
+    "organization": "Organization",
+    "audit": "Audit log",
+    "signOut": "Sign out",
+    "skip": "Skip to content"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "locked": "Too many failed attempts. Try again in 15 minutes."
+    },
+    "twoFactor": {
+      "title": "Two-factor sign-in",
+      "intro": "Enter the 6-digit code from your authenticator app.",
+      "useRecovery": "Use a recovery code instead",
+      "useCode": "Use the authenticator app",
+      "submit": "Verify",
+      "expired": "Your sign-in expired. Start again."
+    },
+    "setup": {
+      "title": "Set up two-factor sign-in",
+      "intro": "Two-factor sign-in is required. Scan the QR code with an authenticator app (Microsoft Authenticator, Google Authenticator, 1Password…), then enter the code it shows.",
+      "manual": "Can't scan? Enter this key manually:",
+      "qrAlt": "QR code for your authenticator app",
+      "submit": "Verify and finish",
+      "expires": "This setup expires in 15 minutes."
+    },
+    "recovery": {
+      "title": "Save your recovery codes",
+      "intro": "Each code signs you in once if you lose your phone. They are shown only now: store them somewhere safe, such as a password manager.",
+      "download": "Download as text",
+      "confirm": "I have saved these codes",
+      "fileHeader": "{{product}} recovery codes for {{email}}. Each code works once."
+    },
+    "invite": {
+      "title": "Join {{org}}",
+      "intro": "You were invited as {{email}}. Choose a password of at least 12 characters; long passphrases are best.",
+      "submit": "Create account",
+      "invalid": "This invitation link is invalid, used or expired. Ask an administrator for a new one.",
+      "missing": "This page needs the link from your invitation email.",
+      "setupTitle": "Set up your sign-in again",
+      "setupIntro": "An administrator reset two-factor sign-in for {{email}}. Choose a new password, then set up your authenticator app."
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "intro": "Enter your email address. If an account exists, we will send a reset link valid for one hour.",
+      "submit": "Send reset link",
+      "sent": "If an account exists for that address, a reset link is on its way. Check your inbox.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "intro": "For your security you also need your authenticator code or a recovery code.",
+      "newPassword": "New password",
+      "submit": "Reset password",
+      "done": "Your password was reset and every session was signed out. Sign in with the new password.",
+      "missing": "This page needs the link from your reset email."
+    },
+    "confirmEmail": {
+      "title": "Confirm your new email address",
+      "intro": "Change your sign-in email to {{email}}?",
+      "submit": "Confirm change",
+      "done": "Your email address is now {{email}}. Other sessions were signed out.",
+      "missing": "This page needs the link from your confirmation email."
+    },
+    "lock": {
+      "title": "Lock your account",
+      "intro": "If you did not make this change, lock your account now. Every session is signed out and only an administrator can unlock it.",
+      "submit": "Lock my account",
+      "done": "Your account is locked. Contact your administrator.",
+      "missing": "This page needs the link from the notification email."
+    },
+    "stepUp": {
+      "title": "Confirm it's you",
+      "intro": "For this change, enter your password and a code from your authenticator app. You won't be asked again for 10 minutes.",
+      "submit": "Confirm"
+    }
+  },
+  "me": {
+    "title": "Profile & security",
+    "profile": {
+      "title": "Profile",
+      "phone": "Phone",
+      "timeZone": "Time zone",
+      "saved": "Profile saved."
+    },
+    "email": {
+      "title": "Email address",
+      "current": "You sign in with {{email}}.",
+      "new": "New email address",
+      "submit": "Send confirmation",
+      "sent": "Check {{email}} for a confirmation link. Your address changes only after you confirm. We also notified your current address."
+    },
+    "password": {
+      "title": "Password",
+      "current": "Current password",
+      "new": "New password",
+      "submit": "Change password",
+      "done": "Password changed. Other sessions were signed out."
+    },
+    "authenticator": {
+      "title": "Authenticator app",
+      "intro": "Move two-factor sign-in to a new phone or app. The old app keeps working until the new one is verified.",
+      "start": "Set up a new authenticator",
+      "recoveryLeft": "{{count}} recovery codes left.",
+      "regenerate": "Generate new recovery codes",
+      "regenerateHint": "Old codes stop working.",
+      "passkeysSoon": "Passkeys will be added here later."
+    },
+    "sessions": {
+      "title": "Sessions",
+      "intro": "Devices signed in to your account.",
+      "current": "This device",
+      "started": "Signed in",
+      "lastSeen": "Last active",
+      "device": "Device",
+      "ip": "IP address",
+      "revoke": "Sign out",
+      "revokeOthers": "Sign out all other sessions",
+      "revokedOthers": "Signed out {{count}} other sessions.",
+      "none": "No other sessions."
+    }
+  },
+  "admin": {
+    "users": {
+      "title": "Users",
+      "invite": "Invite a user",
+      "inviteSubmit": "Send invitation",
+      "invited": "Invitation sent to {{email}}. The link is valid for 24 hours.",
+      "role": "Role",
+      "status": "Status",
+      "twoFactor": "2FA",
+      "lastLogin": "Last sign-in",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "locked": "Locked",
+      "enrolled": "Set up",
+      "notEnrolled": "Pending",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "unlock": "Unlock",
+      "reset2fa": "Reset 2FA",
+      "confirmReset2fa": "Reset two-factor sign-in for {{name}}? They must set it up again at their next sign-in.",
+      "confirmDeactivate": "Deactivate {{name}}? They are signed out at once.",
+      "pending": "Pending invitations",
+      "expires": "Expires",
+      "revoke": "Revoke",
+      "you": "you"
+    },
+    "roles": {
+      "Admin": "Administrator",
+      "Recruiter": "Recruiter",
+      "HiringManager": "Hiring manager"
+    },
+    "org": {
+      "title": "Organization",
+      "name": "Legal name",
+      "displayName": "Display name",
+      "primaryColor": "Primary colour",
+      "secondaryColor": "Secondary colour",
+      "fontFamily": "Font family",
+      "careersEmail": "Careers email",
+      "careersEmailHint": "Applicants send CVs here; shown in job posts.",
+      "jobCodePrefix": "Job code prefix",
+      "jobCodePrefixHint": "2–6 capital letters, e.g. HR → HR-2026-001.",
+      "timeZone": "Default time zone",
+      "phoneRegion": "Default phone region",
+      "phoneRegionHint": "Two-letter country code used to read local phone numbers, e.g. IQ.",
+      "logoLater": "Logo upload comes with file handling in a later phase.",
+      "saved": "Organization settings saved.",
+      "branding": "Branding",
+      "general": "General"
+    },
+    "audit": {
+      "title": "Audit log",
+      "action": "Action",
+      "actionFilter": "Action starts with",
+      "user": "User",
+      "entity": "Entity",
+      "ip": "IP",
+      "details": "Details",
+      "at": "Time",
+      "export": "Export CSV",
+      "empty": "No entries."
+    }
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "intro": "Candidate search, jobs and inboxes arrive in the next phases. Meanwhile you can manage your profile and security settings.",
+    "systemStatus": "System status"
+  },
+  "errors": {
+    "forbidden": "You do not have permission to view this page.",
+    "notFound": "Page not found."
   }
 }

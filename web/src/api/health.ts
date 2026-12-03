@@ -11,7 +11,8 @@ export interface HealthReport {
   status: HealthState;
   totalDurationMs: number;
   checkedAt: string;
-  dependencies: DependencyHealth[];
+  /** Per-dependency details are sent to signed-in administrators only. */
+  dependencies?: DependencyHealth[] | null;
 }
 
 export interface SystemInfo {

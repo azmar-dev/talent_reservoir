@@ -60,7 +60,7 @@ export function StatusPanel({ refetchIntervalMs = 5000 }: { refetchIntervalMs?: 
               </tr>
             </thead>
             <tbody>
-              {health.data.dependencies.map((d) => (
+              {(health.data.dependencies ?? []).map((d) => (
                 <tr key={d.name} className="border-b border-border last:border-0">
                   <td className="py-2 pe-4">{t(`status.names.${d.name}`, { defaultValue: d.name })}</td>
                   <td className="py-2 pe-4">

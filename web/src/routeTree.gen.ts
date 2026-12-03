@@ -9,50 +9,386 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as PublicRouteImport } from './routes/_public'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAdminRouteImport } from './routes/_app/admin'
+import { Route as AppMeRouteImport } from './routes/_app/me'
+import { Route as PublicAcceptInviteRouteImport } from './routes/_public/accept-invite'
+import { Route as PublicConfirmEmailRouteImport } from './routes/_public/confirm-email'
+import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgot-password'
+import { Route as PublicLockAccountRouteImport } from './routes/_public/lock-account'
+import { Route as PublicResetPasswordRouteImport } from './routes/_public/reset-password'
+import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
+import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
+import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
+import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
+import { Route as PublicLoginIndexRouteImport } from './routes/_public/login/index'
+import { Route as PublicLogin2faRouteImport } from './routes/_public/login/2fa'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicRoute = PublicRouteImport.update({
+  id: '/_public',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMeRoute = AppMeRouteImport.update({
+  id: '/me',
+  path: '/me',
+  getParentRoute: () => AppRoute,
+} as any)
+const PublicAcceptInviteRoute = PublicAcceptInviteRouteImport.update({
+  id: '/accept-invite',
+  path: '/accept-invite',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicConfirmEmailRoute = PublicConfirmEmailRouteImport.update({
+  id: '/confirm-email',
+  path: '/confirm-email',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicForgotPasswordRoute = PublicForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicLockAccountRoute = PublicLockAccountRouteImport.update({
+  id: '/lock-account',
+  path: '/lock-account',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicResetPasswordRoute = PublicResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicSetup2faRoute = PublicSetup2faRouteImport.update({
+  id: '/setup-2fa',
+  path: '/setup-2fa',
+  getParentRoute: () => PublicRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const PublicLoginIndexRoute = PublicLoginIndexRouteImport.update({
+  id: '/login/',
+  path: '/login/',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicLogin2faRoute = PublicLogin2faRouteImport.update({
+  id: '/login/2fa',
+  path: '/login/2fa',
+  getParentRoute: () => PublicRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/admin': typeof AppAdminRouteWithChildren
+  '/me': typeof AppMeRoute
+  '/accept-invite': typeof PublicAcceptInviteRoute
+  '/confirm-email': typeof PublicConfirmEmailRoute
+  '/forgot-password': typeof PublicForgotPasswordRoute
+  '/lock-account': typeof PublicLockAccountRoute
+  '/reset-password': typeof PublicResetPasswordRoute
+  '/setup-2fa': typeof PublicSetup2faRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/login/2fa': typeof PublicLogin2faRoute
+  '/login/': typeof PublicLoginIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/admin': typeof AppAdminRouteWithChildren
+  '/me': typeof AppMeRoute
+  '/accept-invite': typeof PublicAcceptInviteRoute
+  '/confirm-email': typeof PublicConfirmEmailRoute
+  '/forgot-password': typeof PublicForgotPasswordRoute
+  '/lock-account': typeof PublicLockAccountRoute
+  '/reset-password': typeof PublicResetPasswordRoute
+  '/setup-2fa': typeof PublicSetup2faRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/login/2fa': typeof PublicLogin2faRoute
+  '/login': typeof PublicLoginIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_public': typeof PublicRouteWithChildren
+  '/_app/admin': typeof AppAdminRouteWithChildren
+  '/_app/me': typeof AppMeRoute
+  '/_public/accept-invite': typeof PublicAcceptInviteRoute
+  '/_public/confirm-email': typeof PublicConfirmEmailRoute
+  '/_public/forgot-password': typeof PublicForgotPasswordRoute
+  '/_public/lock-account': typeof PublicLockAccountRoute
+  '/_public/reset-password': typeof PublicResetPasswordRoute
+  '/_public/setup-2fa': typeof PublicSetup2faRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/organization': typeof AppAdminOrganizationRoute
+  '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_public/login/2fa': typeof PublicLogin2faRoute
+  '/_public/login/': typeof PublicLoginIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/me'
+    | '/accept-invite'
+    | '/confirm-email'
+    | '/forgot-password'
+    | '/lock-account'
+    | '/reset-password'
+    | '/setup-2fa'
+    | '/admin/audit'
+    | '/admin/organization'
+    | '/admin/users'
+    | '/login/2fa'
+    | '/login/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/admin'
+    | '/me'
+    | '/accept-invite'
+    | '/confirm-email'
+    | '/forgot-password'
+    | '/lock-account'
+    | '/reset-password'
+    | '/setup-2fa'
+    | '/admin/audit'
+    | '/admin/organization'
+    | '/admin/users'
+    | '/login/2fa'
+    | '/login'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_public'
+    | '/_app/admin'
+    | '/_app/me'
+    | '/_public/accept-invite'
+    | '/_public/confirm-email'
+    | '/_public/forgot-password'
+    | '/_public/lock-account'
+    | '/_public/reset-password'
+    | '/_public/setup-2fa'
+    | '/_app/'
+    | '/_app/admin/audit'
+    | '/_app/admin/organization'
+    | '/_app/admin/users'
+    | '/_public/login/2fa'
+    | '/_public/login/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  PublicRoute: typeof PublicRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_public': {
+      id: '/_public'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PublicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/me': {
+      id: '/_app/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof AppMeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_public/accept-invite': {
+      id: '/_public/accept-invite'
+      path: '/accept-invite'
+      fullPath: '/accept-invite'
+      preLoaderRoute: typeof PublicAcceptInviteRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/confirm-email': {
+      id: '/_public/confirm-email'
+      path: '/confirm-email'
+      fullPath: '/confirm-email'
+      preLoaderRoute: typeof PublicConfirmEmailRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/forgot-password': {
+      id: '/_public/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof PublicForgotPasswordRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/lock-account': {
+      id: '/_public/lock-account'
+      path: '/lock-account'
+      fullPath: '/lock-account'
+      preLoaderRoute: typeof PublicLockAccountRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/reset-password': {
+      id: '/_public/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof PublicResetPasswordRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/setup-2fa': {
+      id: '/_public/setup-2fa'
+      path: '/setup-2fa'
+      fullPath: '/setup-2fa'
+      preLoaderRoute: typeof PublicSetup2faRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/organization': {
+      id: '/_app/admin/organization'
+      path: '/organization'
+      fullPath: '/admin/organization'
+      preLoaderRoute: typeof AppAdminOrganizationRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_public/login/': {
+      id: '/_public/login/'
+      path: '/login'
+      fullPath: '/login/'
+      preLoaderRoute: typeof PublicLoginIndexRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/login/2fa': {
+      id: '/_public/login/2fa'
+      path: '/login/2fa'
+      fullPath: '/login/2fa'
+      preLoaderRoute: typeof PublicLogin2faRouteImport
+      parentRoute: typeof PublicRoute
     }
   }
 }
 
+interface AppAdminRouteChildren {
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
+}
+
+const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminOrganizationRoute: AppAdminOrganizationRoute,
+  AppAdminUsersRoute: AppAdminUsersRoute,
+}
+
+const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
+  AppAdminRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppAdminRoute: typeof AppAdminRouteWithChildren
+  AppMeRoute: typeof AppMeRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAdminRoute: AppAdminRouteWithChildren,
+  AppMeRoute: AppMeRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface PublicRouteChildren {
+  PublicAcceptInviteRoute: typeof PublicAcceptInviteRoute
+  PublicConfirmEmailRoute: typeof PublicConfirmEmailRoute
+  PublicForgotPasswordRoute: typeof PublicForgotPasswordRoute
+  PublicLockAccountRoute: typeof PublicLockAccountRoute
+  PublicResetPasswordRoute: typeof PublicResetPasswordRoute
+  PublicSetup2faRoute: typeof PublicSetup2faRoute
+  PublicLogin2faRoute: typeof PublicLogin2faRoute
+  PublicLoginIndexRoute: typeof PublicLoginIndexRoute
+}
+
+const PublicRouteChildren: PublicRouteChildren = {
+  PublicAcceptInviteRoute: PublicAcceptInviteRoute,
+  PublicConfirmEmailRoute: PublicConfirmEmailRoute,
+  PublicForgotPasswordRoute: PublicForgotPasswordRoute,
+  PublicLockAccountRoute: PublicLockAccountRoute,
+  PublicResetPasswordRoute: PublicResetPasswordRoute,
+  PublicSetup2faRoute: PublicSetup2faRoute,
+  PublicLogin2faRoute: PublicLogin2faRoute,
+  PublicLoginIndexRoute: PublicLoginIndexRoute,
+}
+
+const PublicRouteWithChildren =
+  PublicRoute._addFileChildren(PublicRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  PublicRoute: PublicRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

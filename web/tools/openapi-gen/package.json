@@ -1,0 +1,9 @@
+{
+  "name": "@talent-reservoir/openapi-gen",
+  "private": true,
+  "description": "Generates src/api/schema.gen.ts from src/api/openapi.json. Separate package because openapi-typescript needs the TypeScript 5 JS API; the app builds with TypeScript 7.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
