@@ -104,3 +104,31 @@ export async function call<T>(
   if (!result.response.ok) throw toApiError(result.response.status, result.error);
   return result.data as T;
 }
+
+/**
+ * Sends a file as the raw request body (branding images): the server stores the bytes without parsing
+ * a multipart form. Same antiforgery handling as `call`.
+ */
+export async function uploadFile<T>(path: string, file: Blob): Promise<T> {
+  const send = async () =>
+    globalThis.fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": file.type || "application/octet-stream", "X-XSRF-TOKEN": await getAntiforgeryToken() },
+      body: file,
+    });
+  let res = await send();
+  if (!res.ok) {
+    let body: unknown = await res.json().catch(() => undefined);
+    let err = toApiError(res.status, body);
+    if (err.code === "antiforgery") {
+      resetAntiforgery();
+      res = await send();
+      if (res.ok) return (await res.json()) as T;
+      body = await res.json().catch(() => undefined);
+      err = toApiError(res.status, body);
+    }
+    throw err;
+  }
+  return (await res.json()) as T;
+}

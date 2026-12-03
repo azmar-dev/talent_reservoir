@@ -3,6 +3,8 @@ import { adminInviteLink, ensureOrg, linkFromMail, signIn, totp } from "./helper
 
 // Phase 1 acceptance (doc 10): invite → set password → enrol TOTP → login → change email (confirm) → logout others.
 test("invite, enrolment, sign-in, email change and signing out other sessions", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await page.waitForTimeout(61_000); // a fresh per-IP sign-in rate-limit window, also when runs follow each other
   ensureOrg();
   const id = Date.now().toString(36);
   const email = `e2e-${id}@example.test`;

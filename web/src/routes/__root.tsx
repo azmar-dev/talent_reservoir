@@ -1,18 +1,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { ThemeProvider } from "@/components/theme-provider";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
 function RootLayout() {
-  const { t } = useTranslation();
-  useEffect(() => {
-    document.title = t("product.name");
-  }, [t]);
-  return <Outlet />;
+  return (
+    <ThemeProvider>
+      <Outlet />
+    </ThemeProvider>
+  );
 }
 
 function NotFound() {

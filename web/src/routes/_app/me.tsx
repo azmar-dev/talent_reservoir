@@ -11,6 +11,7 @@ import { api, call, type Schemas } from "@/api/client";
 import { AuthenticatorSetup, RecoveryCodes } from "@/components/authenticator-setup";
 import { Field } from "@/components/field";
 import { isCancelled, useStepUp } from "@/components/step-up";
+import { useTheme } from "@/components/theme-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +46,7 @@ function ProfilePage() {
           <EmailSection account={account.data} />
           <PasswordSection />
           <AuthenticatorSection account={account.data} />
+          <AppearanceSection />
           <div className="lg:col-span-2">
             <SessionsSection />
           </div>
@@ -319,4 +321,30 @@ function describeDevice(ua: string | null | undefined): string {
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
   return os ? `${browser} on ${os}` : browser;
+}
+
+/** Light or dark for this browser; by default the organization's choice applies (ADR 0007). */
+function AppearanceSection() {
+  const { t } = useTranslation();
+  const { preference, setPreference, branding } = useTheme();
+  const orgMode = branding?.defaultMode ?? "light";
+  const options = [
+    { value: null, label: t("me.appearance.organization", { mode: t(`admin.org.modes.${orgMode}`) }) },
+    { value: "light", label: t("me.appearance.light") },
+    { value: "dark", label: t("me.appearance.dark") },
+    { value: "system", label: t("me.appearance.system") },
+  ] as const;
+  return (
+    <Section title={t("me.appearance.title")}>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm text-muted-foreground">{t("me.appearance.intro")}</legend>
+        {options.map((o) => (
+          <label key={o.value ?? "org"} className="flex items-center gap-2 text-sm">
+            <input type="radio" name="appearance" className="accent-primary" checked={preference === o.value} onChange={() => setPreference(o.value)} />
+            {o.label}
+          </label>
+        ))}
+      </fieldset>
+    </Section>
+  );
 }

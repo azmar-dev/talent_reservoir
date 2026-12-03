@@ -185,6 +185,14 @@
       "revokeOthers": "Sign out all other sessions",
       "revokedOthers": "Signed out {{count}} other sessions.",
       "none": "No other sessions."
+    },
+    "appearance": {
+      "title": "Appearance",
+      "intro": "Applies to this browser only.",
+      "organization": "Organization default ({{mode}})",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Match this device"
     }
   },
   "admin": {
@@ -223,8 +231,6 @@
       "name": "Legal name",
       "displayName": "Display name",
       "primaryColor": "Primary colour",
-      "secondaryColor": "Secondary colour",
-      "fontFamily": "Font family",
       "careersEmail": "Careers email",
       "careersEmailHint": "Applicants send CVs here; shown in job posts.",
       "jobCodePrefix": "Job code prefix",
@@ -232,10 +238,70 @@
       "timeZone": "Default time zone",
       "phoneRegion": "Default phone region",
       "phoneRegionHint": "Two-letter country code used to read local phone numbers, e.g. IQ.",
-      "logoLater": "Logo upload comes with file handling in a later phase.",
       "saved": "Organization settings saved.",
-      "branding": "Branding",
-      "general": "General"
+      "branding": "Name and branding",
+      "general": "General",
+      "primaryColorHint": "Buttons, links and the brand header.",
+      "accentColor": "Accent colour",
+      "accentColorHint": "One highlight per screen: focus rings and the current page marker.",
+      "darkSurfaceColor": "Dark mode background",
+      "mutedColor": "Secondary text colour",
+      "useDefault": "Default",
+      "headingFont": "Heading font",
+      "bodyFont": "Body font",
+      "cornerStyle": "Corners",
+      "corners": {
+        "square": "Square",
+        "soft": "Soft",
+        "round": "Round"
+      },
+      "headerStyle": "Header",
+      "headers": {
+        "plain": "Plain",
+        "brand": "Brand colour"
+      },
+      "defaultMode": "Default appearance",
+      "modeHint": "Each person can still choose light or dark for themselves under Profile & security.",
+      "appearance": "Appearance",
+      "appearanceIntro": "Colours are adjusted automatically where needed so text stays readable in light and dark mode.",
+      "preview": "Preview",
+      "previewHeading": "Open positions",
+      "previewBody": "Candidates who match the rubric appear first.",
+      "previewMuted": "Updated 5 minutes ago",
+      "previewButton": "New job",
+      "previewSecondary": "Export",
+      "previewNav": "Candidates",
+      "previewNav2": "Jobs",
+      "logos": "Logos",
+      "logosIntro": "PNG, JPEG or WebP up to 5 MB. Each file is virus-scanned and converted to a clean PNG before it is shown; this takes a few seconds. Transparent margins are trimmed.",
+      "slot": {
+        "logo-light": {
+          "title": "Logo for light backgrounds",
+          "hint": "Sign-in page and plain header in light mode."
+        },
+        "logo-dark": {
+          "title": "Logo for dark backgrounds",
+          "hint": "Dark mode and a dark brand-colour header."
+        },
+        "icon": {
+          "title": "Icon",
+          "hint": "Square mark for the browser tab."
+        }
+      },
+      "upload": "Upload",
+      "replace": "Replace",
+      "remove": "Remove",
+      "confirmRemove": "Remove this image? The display name is shown instead.",
+      "processing": "Scanning and converting…",
+      "rejected": "Not accepted: {{reason}}",
+      "noImage": "No image",
+      "tooLarge": "The file is larger than 5 MB.",
+      "wrongType": "Use a PNG, JPEG or WebP image.",
+      "modes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "Match each device"
+      }
     },
     "audit": {
       "title": "Audit log",

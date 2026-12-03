@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery, onAuthChanged, useMe } from "@/api/auth";
 import { api, call } from "@/api/client";
 import { StepUpProvider } from "@/components/step-up";
+import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 
 /** Every page behind sign-in. Unenrolled users can only finish authenticator setup (doc 06 §1). */
@@ -18,13 +18,12 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-const HEX = /^#[0-9a-fA-F]{6}$/;
-
 function AppLayout() {
   const { t } = useTranslation();
   const { data: me } = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { branding, headerLogo } = useTheme();
   const logout = useMutation({
     mutationFn: () => call(() => api.POST("/api/auth/logout")),
     // Only leave the page once the server has ended the session (a failed request must not look like a sign-out).
@@ -35,23 +34,29 @@ function AppLayout() {
   });
   if (!me) return null;
 
-  // Organization branding from settings (CLAUDE.md rule 15): never hard-coded.
-  const brand = me.organization.primaryColor && HEX.test(me.organization.primaryColor) ? me.organization.primaryColor : undefined;
-  const style = { ...(brand ? { "--color-primary": brand } : {}), ...(me.organization.fontFamily ? { fontFamily: me.organization.fontFamily } : {}) } as CSSProperties;
+  // Colours, fonts and logos come from the organization's settings via ThemeProvider (rule 15, ADR 0007).
   const isAdmin = me.role === "Admin";
-  const navLink = "rounded-md px-3 py-1.5 text-sm hover:bg-muted [&.active]:bg-muted [&.active]:font-medium";
+  const brandHeader = branding?.headerStyle === "brand";
+  const name = branding?.displayName ?? me.organization.displayName;
+  const navLink = brandHeader
+    ? "rounded-md border-b-2 border-transparent px-3 py-1.5 text-sm text-brand-foreground/85 hover:text-brand-foreground hover:bg-brand-foreground/10 [&.active]:border-accent [&.active]:text-brand-foreground [&.active]:font-medium"
+    : "rounded-md border-b-2 border-transparent px-3 py-1.5 text-sm hover:bg-muted [&.active]:border-accent [&.active]:font-medium";
 
   return (
     <StepUpProvider>
-      <div className="min-h-dvh" style={style}>
+      <div className="min-h-dvh">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded focus:bg-background focus:p-2">
           {t("nav.skip")}
         </a>
-        <header className="border-b border-border">
+        <header className={brandHeader ? "bg-brand text-brand-foreground" : "border-b border-border"}>
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-6 py-3">
-            <Link to="/" className="me-4 flex flex-col leading-tight">
-              <span className="font-semibold text-primary">{me.organization.displayName}</span>
-              <span className="text-xs text-muted-foreground">{t("product.name")}</span>
+            <Link to="/" className="me-4 flex items-center gap-3 leading-tight">
+              {headerLogo ? (
+                <img src={headerLogo} alt={name} className="h-8 max-w-48 object-contain" />
+              ) : (
+                <span className="font-heading font-semibold">{name}</span>
+              )}
+              <span className={brandHeader ? "text-xs text-brand-foreground/75" : "text-xs text-muted-foreground"}>{t("product.name")}</span>
             </Link>
             <nav className="flex flex-1 flex-wrap items-center gap-1" aria-label={t("nav.home")}>
               <Link to="/" className={navLink} activeOptions={{ exact: true }}>
@@ -74,7 +79,13 @@ function AppLayout() {
             <Link to="/me" className={navLink}>
               {me.displayName}
             </Link>
-            <Button variant="ghost" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={brandHeader ? "text-brand-foreground hover:bg-brand-foreground/10" : undefined}
+              onClick={() => logout.mutate()}
+              disabled={logout.isPending}
+            >
               {t("nav.signOut")}
             </Button>
             {logout.isError && (

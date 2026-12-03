@@ -1128,6 +1128,126 @@
           }
         }
       }
+    },
+    "/api/branding": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "summary": "Colours, fonts and logos of the signed-in user\u0027s organization (or the only one, before sign-in).",
+        "operationId": "GetBranding",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/branding/images/{id}": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "operationId": "GetBrandingImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/organization/images": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "ListBrandingImages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrandingImageSlot"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/organization/images/{slot}": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Body: the image bytes (PNG, JPEG or WebP, max 5 MB). Scanned and re-encoded before it is shown.",
+        "operationId": "UploadBrandingImage",
+        "parameters": [
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingImageInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "RemoveBrandingImage",
+        "parameters": [
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1283,13 +1403,113 @@
           }
         }
       },
-      "BrandingSettings": {
+      "BrandingImageInfo": {
+        "required": [
+          "id",
+          "status",
+          "url",
+          "width",
+          "height",
+          "error",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BrandingImageSlot": {
+        "required": [
+          "slot",
+          "active",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string"
+          },
+          "active": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BrandingImageInfo"
+              }
+            ]
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BrandingImageInfo"
+              }
+            ]
+          }
+        }
+      },
+      "BrandingResponse": {
+        "required": [
+          "displayName",
+          "primaryColor",
+          "accentColor",
+          "darkSurfaceColor",
+          "mutedColor",
+          "headingFont",
+          "bodyFont",
+          "cornerStyle",
+          "headerStyle",
+          "defaultMode",
+          "logoLightUrl",
+          "logoDarkUrl",
+          "iconUrl"
+        ],
         "type": "object",
         "properties": {
           "displayName": {
-            "type": "string"
-          },
-          "logoMediaKey": {
             "type": [
               "null",
               "string"
@@ -1301,17 +1521,103 @@
               "string"
             ]
           },
-          "secondaryColor": {
+          "accentColor": {
             "type": [
               "null",
               "string"
             ]
           },
-          "fontFamily": {
+          "darkSurfaceColor": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "mutedColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headingFont": {
+            "type": "string"
+          },
+          "bodyFont": {
+            "type": "string"
+          },
+          "cornerStyle": {
+            "type": "string"
+          },
+          "headerStyle": {
+            "type": "string"
+          },
+          "defaultMode": {
+            "type": "string"
+          },
+          "logoLightUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logoDarkUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iconUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BrandingSettings": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "darkSurfaceColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mutedColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headingFont": {
+            "type": "string"
+          },
+          "bodyFont": {
+            "type": "string"
+          },
+          "cornerStyle": {
+            "type": "string"
+          },
+          "headerStyle": {
+            "type": "string"
+          },
+          "defaultMode": {
+            "type": "string"
           }
         }
       },
@@ -1667,10 +1973,7 @@
       "OrgInfo": {
         "required": [
           "id",
-          "displayName",
-          "primaryColor",
-          "secondaryColor",
-          "fontFamily"
+          "displayName"
         ],
         "type": "object",
         "properties": {
@@ -1680,24 +1983,6 @@
           },
           "displayName": {
             "type": "string"
-          },
-          "primaryColor": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "secondaryColor": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "fontFamily": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -2044,6 +2329,9 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Branding"
     }
   ]
 }
