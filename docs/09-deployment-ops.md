@@ -25,7 +25,7 @@ See `deploy/docker-compose.yml` (reference skeleton; Claude Code completes it in
 
 Volumes under `/srv/talent-reservoir/{postgres,meili,garage,dpkeys,clamav,logs}`.
 
-System email (doc 06 §1) is configured with `TALENT_RESERVOIR_EMAIL_TRANSPORT` = `graph` | `smtp` | `none` plus the `TALENT_RESERVOIR_GRAPH_MAIL_*` or `TALENT_RESERVOIR_SMTP_*` variables (see `deploy/.env.example`); only the Worker sends. Links in emails are built from `TALENT_RESERVOIR_PUBLIC_URL`, which must be set in production. The local review stack (`docker-compose.dev.yml`) adds Mailpit to catch all email.
+System email (doc 06 §1) is configured with `TALENT_RESERVOIR_EMAIL_TRANSPORT` = `graph` | `smtp` | `none` plus the `TALENT_RESERVOIR_GRAPH_MAIL_*` or `TALENT_RESERVOIR_SMTP_*` variables (see `deploy/.env.example`); only the Worker sends. Links in emails are built from `TALENT_RESERVOIR_PUBLIC_URL`, which must be set in production. Before sign-in, the login pages use the branding of the only organization; with several organizations, set `TALENT_RESERVOIR_PUBLIC_ORG` to the slug whose branding they should show (the local stack defaults it to `demo`). The local review stack (`docker-compose.dev.yml`) adds Mailpit to catch all email.
 
 ## 3. Caddy (existing reverse proxy)
 

@@ -9,6 +9,8 @@ services:
     image: talent-reservoir/api:dev
     environment:
       TALENT_RESERVOIR_PUBLIC_URL: "http://127.0.0.1:${TALENT_RESERVOIR_API_PORT:-8480}"
+      # The local stack holds test orgs too: brand the sign-in page with this one (deploy/.env to change).
+      TALENT_RESERVOIR_PUBLIC_ORG: "${TALENT_RESERVOIR_PUBLIC_ORG:-demo}"
   worker:
     build: { context: .., dockerfile: deploy/docker/worker.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0-dev}" } }
     image: talent-reservoir/worker:dev

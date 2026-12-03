@@ -30,6 +30,12 @@ public sealed class TalentReservoirSettings
     public Uri? SeqUrl { get; init; }
     /// <summary>Base URL for links in emails. Never derived from the request's Host header.</summary>
     public Uri PublicUrl { get; init; } = new("http://127.0.0.1:8480");
+
+    /// <summary>
+    /// Slug of the organization whose branding the sign-in page shows when several exist (ADR 0007).
+    /// Unset: the only organization, if there is exactly one.
+    /// </summary>
+    public string? PublicOrgSlug { get; init; }
     public bool PublicUrlConfigured { get; init; }
     public IReadOnlyList<System.Net.IPNetwork> AllowedNetworks { get; init; } = [];
     public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
@@ -68,6 +74,7 @@ public sealed class TalentReservoirSettings
             DataProtectionCertPassword = Secret("DP_CERT_PASSWORD"),
             SeqUrl = Get("SEQ_URL") is { Length: > 0 } seq ? new Uri(seq) : null,
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
+            PublicOrgSlug = Get("PUBLIC_ORG") is { Length: > 0 } slug ? slug : null,
             PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
             PublicUrlConfigured = !string.IsNullOrWhiteSpace(Get("PUBLIC_URL")),
             AllowedNetworks = SplitList(Get("ALLOWED_NETWORKS")).Select(System.Net.IPNetwork.Parse).ToList(),

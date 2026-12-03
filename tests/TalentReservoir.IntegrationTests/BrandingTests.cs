@@ -27,7 +27,9 @@ public sealed class BrandingTests : IDisposable
     private readonly FakeNormalizer _normalizer = new();
     private readonly TestApi _api;
 
-    public BrandingTests(PostgresFixture pg) => _api = new TestApi(pg, services: s =>
+    private readonly PostgresFixture _pg;
+
+    public BrandingTests(PostgresFixture pg) => (_pg, _api) = (pg, new TestApi(pg, services: s =>
     {
         s.RemoveAll<IObjectStore>();
         s.AddSingleton<IObjectStore>(_store);
@@ -35,7 +37,7 @@ public sealed class BrandingTests : IDisposable
         s.AddSingleton<IImageNormalizer>(_normalizer);
         s.AddScoped<MediaAssetProcessor>();
         s.AddScoped<MediaAssetHandler>();
-    });
+    }));
 
     [Fact]
     public async Task Theme_settings_are_validated_and_served_to_signed_in_users()
@@ -81,6 +83,22 @@ public sealed class BrandingTests : IDisposable
         var branding = await anon.GetJsonAsync("/api/branding");
         Assert.Equal(JsonValueKind.Null, branding.GetProperty("displayName").ValueKind);
         Assert.Equal("system", branding.GetProperty("bodyFont").GetString());
+    }
+
+    [Fact]
+    public async Task The_configured_public_org_brands_the_sign_in_page_when_several_orgs_exist()
+    {
+        var name = "Public Org " + Guid.NewGuid().ToString("N")[..6];
+        var org = await _api.CreateOrgAsync(name);
+        await _api.CreateOrgAsync();
+        var slug = await _api.InScopeAsync(sp => sp.GetRequiredService<AppDbContext>().Organizations.Where(o => o.Id == org).Select(o => o.Slug).SingleAsync());
+
+        // Several orgs and no setting: neutral. With the setting: that org's branding.
+        using (var plain = _api.Client())
+            Assert.Equal(JsonValueKind.Null, (await plain.GetJsonAsync("/api/branding")).GetProperty("displayName").ValueKind);
+        using var api = new TestApi(_pg, publicOrg: slug);
+        using var anon = api.Client();
+        Assert.Equal(name, (await anon.GetJsonAsync("/api/branding")).GetProperty("displayName").GetString());
     }
 
     [Fact]

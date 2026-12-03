@@ -53,5 +53,5 @@ The first deployment has a brand kit (colours, fonts, logos) and wants the app t
 - An organization's brand is data: changing it needs no deploy, and the repo stays company-agnostic. Brand-kit files are kept out of git.
 - A new logo shows a few seconds after upload (Worker poll, scan, re-encode). The admin page polls and shows the status and any refusal reason.
 - The quarantine → ClamAV → extractor path now exists in a small form. Phase 4 extends it (`pipeline_jobs`, presigned URLs for large files) rather than starting from nothing.
-- With more than one organization, sign-in pages are unbranded until host-based organization resolution is added.
+- With more than one organization, sign-in pages show the organization named by `TALENT_RESERVOIR_PUBLIC_ORG` (a slug), or stay neutral if it is unset. Host-based resolution can replace this when real multi-tenancy arrives.
 - Replaced and rejected uploads stay in storage. A clean-up job for unreferenced objects can come with the file lifecycle work (Phase 11); infected samples are kept for audit.

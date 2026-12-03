@@ -4,6 +4,7 @@ using TalentReservoir.Api.Security;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Media;
 using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Media;
 using TalentReservoir.Infrastructure.Persistence;
 using static TalentReservoir.Api.Endpoints.EndpointHelpers;
@@ -43,9 +44,9 @@ public static class BrandingEndpoints
 
     // ---- public --------------------------------------------------------------------------------
 
-    private static async Task<IResult> GetBrandingAsync(AppDbContext db, ITenantContext tenant, BrandingImages images, CancellationToken ct)
+    private static async Task<IResult> GetBrandingAsync(AppDbContext db, ITenantContext tenant, BrandingImages images, TalentReservoirSettings settings, CancellationToken ct)
     {
-        var orgId = await ResolveOrgAsync(db, tenant, ct);
+        var orgId = await ResolveOrgAsync(db, tenant, settings, ct);
         if (orgId is null) return TypedResults.Ok(BrandingResponse.Neutral);
 
         var org = await db.Organizations.AsNoTracking().SingleAsync(o => o.Id == orgId, ct);
@@ -59,9 +60,10 @@ public static class BrandingEndpoints
             Url(MediaPurpose.LogoLight), Url(MediaPurpose.LogoDark), Url(MediaPurpose.Icon)));
     }
 
-    private static async Task<IResult> GetImageAsync(Guid id, HttpContext http, AppDbContext db, ITenantContext tenant, BrandingImages images, CancellationToken ct)
+    private static async Task<IResult> GetImageAsync(Guid id, HttpContext http, AppDbContext db, ITenantContext tenant, BrandingImages images,
+        TalentReservoirSettings settings, CancellationToken ct)
     {
-        if (await ResolveOrgAsync(db, tenant, ct) is null) return TypedResults.NotFound();
+        if (await ResolveOrgAsync(db, tenant, settings, ct) is null) return TypedResults.NotFound();
         var image = await images.OpenActiveAsync(id, ct);
         if (image is null) return TypedResults.NotFound();
 
@@ -72,13 +74,15 @@ public static class BrandingEndpoints
     }
 
     /// <summary>
-    /// The signed-in user's org; before sign-in, the only org if there is exactly one (single-tenant
-    /// deployments). With several orgs and no user, nothing (neutral theme). Sets the tenant (ADR 0002, 0007).
+    /// The signed-in user's org; before sign-in, the one named by TALENT_RESERVOIR_PUBLIC_ORG, else the only org
+    /// if there is exactly one. Otherwise nothing (neutral theme). Sets the tenant (ADR 0002, 0007).
     /// </summary>
-    private static async Task<Guid?> ResolveOrgAsync(AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    private static async Task<Guid?> ResolveOrgAsync(AppDbContext db, ITenantContext tenant, TalentReservoirSettings settings, CancellationToken ct)
     {
         if (tenant.IsSet) return tenant.OrgId;
-        var ids = await db.Organizations.AsNoTracking().Select(o => o.Id).Take(2).ToListAsync(ct);
+        var orgs = db.Organizations.AsNoTracking();
+        if (settings.PublicOrgSlug is { } slug) orgs = orgs.Where(o => o.Slug == slug);
+        var ids = await orgs.Select(o => o.Id).Take(2).ToListAsync(ct);
         if (ids.Count != 1) return null;
         tenant.SetTenant(ids[0]);
         return ids[0];

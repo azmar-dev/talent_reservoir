@@ -31,7 +31,7 @@ public sealed class TestApi : IDisposable
     private readonly string _tempDir = Directory.CreateTempSubdirectory("tr-test-").FullName;
     public WebApplicationFactory<Program> Factory { get; }
 
-    public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null)
+    public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null, string? publicOrg = null)
     {
         // Settings are read while the host is built, so they are passed as environment variables.
         // Meili/S3 point at closed ports: those checks must report Unhealthy, not crash.
@@ -41,6 +41,7 @@ public sealed class TestApi : IDisposable
         Set("PUBLIC_URL", "https://talent.test/");
         Set("ALLOWED_NETWORKS", AllowedNetwork);
         Set("EMAIL_TRANSPORT", "none");
+        Set("PUBLIC_ORG", publicOrg);
         // Outside Development a persisted, certificate-protected key ring is mandatory, and secrets come from files.
         var certPath = Path.Combine(_tempDir, "dp-cert.pfx");
         using (var rsa = RSA.Create(2048))
