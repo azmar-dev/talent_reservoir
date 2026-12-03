@@ -28,6 +28,13 @@ public sealed class TalentReservoirSettings
     public string? DataProtectionCertPath { get; init; }
     [JsonIgnore] public string? DataProtectionCertPassword { get; init; }
     public Uri? SeqUrl { get; init; }
+    /// <summary>Base URL for links in emails. Never derived from the request's Host header.</summary>
+    public Uri PublicUrl { get; init; } = new("http://127.0.0.1:8480");
+    public IReadOnlyList<System.Net.IPNetwork> AllowedNetworks { get; init; } = [];
+    public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
+    public SmtpSettings? Smtp { get; init; }
+    public GraphMailSettings? GraphMail { get; init; }
+    public string EmailTransport { get; init; } = "none";
     public TimeSpan HealthStaleAfter { get; init; } = TimeSpan.FromSeconds(90);
 
     public override string ToString() =>
@@ -35,31 +42,52 @@ public sealed class TalentReservoirSettings
 
     public static readonly string[] Buckets = ["cv-quarantine", "cv-clean", "cv-archive", "media"];
 
-    public static TalentReservoirSettings From(IConfiguration configuration)
+    /// <param name="allowPlainSecrets">Only Development may take secrets from plain variables (review L5).</param>
+    public static TalentReservoirSettings From(IConfiguration configuration, bool allowPlainSecrets = true)
     {
         string? Get(string key) => configuration[Prefix + key];
+        string? Secret(string key) => SecretValue.Read(Get, key, allowPlainSecrets);
 
         return new TalentReservoirSettings
         {
-            DbApp = WithPassword(Get("DB_APP") ?? throw Missing("DB_APP"), SecretValue.Read(Get, "DB_APP_PASSWORD")),
-            DbOwner = Get("DB_OWNER") is { } owner ? WithPassword(owner, SecretValue.Read(Get, "DB_OWNER_PASSWORD")) : null,
+            DbApp = WithPassword(Get("DB_APP") ?? throw Missing("DB_APP"), Secret("DB_APP_PASSWORD")),
+            DbOwner = Get("DB_OWNER") is { } owner ? WithPassword(owner, Secret("DB_OWNER_PASSWORD")) : null,
             MeiliUrl = new Uri(Get("MEILI_URL") ?? "http://meilisearch:7700"),
-            MeiliKey = SecretValue.Read(Get, "MEILI_KEY"),
+            MeiliKey = Secret("MEILI_KEY"),
             S3Endpoint = new Uri(Get("S3_ENDPOINT") ?? "http://garage:3900"),
             S3Region = Get("S3_REGION") ?? "garage",
-            S3AccessKey = SecretValue.Read(Get, "S3_ACCESS_KEY"),
-            S3SecretKey = SecretValue.Read(Get, "S3_SECRET_KEY"),
+            S3AccessKey = Secret("S3_ACCESS_KEY"),
+            S3SecretKey = Secret("S3_SECRET_KEY"),
             GarageAdminUrl = Get("GARAGE_ADMIN_URL") is { } g ? new Uri(g) : null,
-            GarageAdminToken = SecretValue.Read(Get, "GARAGE_ADMIN_TOKEN"),
+            GarageAdminToken = Secret("GARAGE_ADMIN_TOKEN"),
             Clamd = new Uri(Get("CLAMD") ?? "tcp://clamd:3310"),
             ExtractorUrl = new Uri(Get("EXTRACTOR_URL") ?? "http://extractor:8000"),
             DataProtectionKeysPath = Get("DP_KEYS_PATH"),
             DataProtectionCertPath = Get("DP_CERT_PATH"),
-            DataProtectionCertPassword = SecretValue.Read(Get, "DP_CERT_PASSWORD"),
+            DataProtectionCertPassword = Secret("DP_CERT_PASSWORD"),
             SeqUrl = Get("SEQ_URL") is { Length: > 0 } seq ? new Uri(seq) : null,
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
+            PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
+            AllowedNetworks = SplitList(Get("ALLOWED_NETWORKS")).Select(System.Net.IPNetwork.Parse).ToList(),
+            KnownProxies = SplitList(Get("KNOWN_PROXIES")).Select(System.Net.IPAddress.Parse).ToList(),
+            EmailTransport = (Get("EMAIL_TRANSPORT") ?? "none").ToLowerInvariant(),
+            Smtp = Get("SMTP_HOST") is { Length: > 0 } host ? new SmtpSettings(
+                host,
+                int.TryParse(Get("SMTP_PORT"), out var port) ? port : 587,
+                Get("SMTP_SECURITY") ?? "StartTls",
+                Get("SMTP_USER") is { Length: > 0 } u ? u : null,
+                Secret("SMTP_PASSWORD"),
+                Get("SMTP_FROM") ?? throw Missing("SMTP_FROM")) : null,
+            GraphMail = Get("GRAPH_MAIL_TENANT_ID") is { Length: > 0 } tenant ? new GraphMailSettings(
+                tenant,
+                Get("GRAPH_MAIL_CLIENT_ID") ?? throw Missing("GRAPH_MAIL_CLIENT_ID"),
+                Secret("GRAPH_MAIL_CLIENT_SECRET") ?? throw Missing("GRAPH_MAIL_CLIENT_SECRET_FILE"),
+                Get("GRAPH_MAIL_SENDER") ?? throw Missing("GRAPH_MAIL_SENDER")) : null,
         };
     }
+
+    private static string[] SplitList(string? value) =>
+        (value ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static string WithPassword(string connectionString, string? password)
     {
@@ -69,4 +97,17 @@ public sealed class TalentReservoirSettings
     }
 
     private static InvalidOperationException Missing(string key) => new($"Missing required setting {Prefix}{key}.");
+}
+
+/// <summary>SMTP fallback for system email (Worker only). Security: StartTls, SslOnConnect or None (dev only).</summary>
+public sealed record SmtpSettings(string Host, int Port, string Security, string? User,
+    [property: JsonIgnore] string? Password, string From)
+{
+    public override string ToString() => $"SmtpSettings {{ Host = {Host}, Port = {Port}, Security = {Security}, From = {From} }}";
+}
+
+/// <summary>Microsoft Graph sendMail from a no-reply mailbox (client credentials; Worker only).</summary>
+public sealed record GraphMailSettings(string TenantId, string ClientId, [property: JsonIgnore] string ClientSecret, string Sender)
+{
+    public override string ToString() => $"GraphMailSettings {{ TenantId = {TenantId}, ClientId = {ClientId}, Sender = {Sender} }}";
 }

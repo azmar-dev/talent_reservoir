@@ -23,7 +23,7 @@ public static class DependencyInjection
     public static IServiceCollection AddTalentReservoirInfrastructure(
         this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment, bool useDataProtection = true)
     {
-        var settings = TalentReservoirSettings.From(configuration);
+        var settings = TalentReservoirSettings.From(configuration, allowPlainSecrets: environment.IsDevelopment());
         services.AddSingleton(settings);
 
         services.AddSingleton(TimeProvider.System);

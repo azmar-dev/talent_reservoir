@@ -113,10 +113,10 @@ public sealed class TenantFilterTests(PostgresFixture pg) : IAsyncLifetime
     {
         public DbSet<Widget> Widgets => Set<Widget>();
 
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        protected override void OnModelCreating(ModelBuilder builder)
         {
-            modelBuilder.Entity<Widget>().ToTable("widgets");
-            base.OnModelCreating(modelBuilder);
+            builder.Entity<Widget>().ToTable("widgets");
+            base.OnModelCreating(builder);
         }
     }
 }

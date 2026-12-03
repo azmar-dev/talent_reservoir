@@ -33,7 +33,11 @@ public sealed class ApiTests : IDisposable
         }
         Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_KEYS_PATH", Path.Combine(_dpDir, "keys"));
         Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PATH", certPath);
-        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD", "test");
+        // Outside Development secrets are accepted only as files (review L5).
+        var pwFile = Path.Combine(_dpDir, "dp-cert-password");
+        File.WriteAllText(pwFile, "test");
+        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD", null);
+        Environment.SetEnvironmentVariable("TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE", pwFile);
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Testing"));
         _client = _factory.CreateClient();
     }

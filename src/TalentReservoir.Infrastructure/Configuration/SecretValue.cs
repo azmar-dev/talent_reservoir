@@ -6,7 +6,7 @@ namespace TalentReservoir.Infrastructure.Configuration;
 /// </summary>
 public static class SecretValue
 {
-    public static string? Read(Func<string, string?> config, string key)
+    public static string? Read(Func<string, string?> config, string key, bool allowPlain = true)
     {
         var file = config(key + "_FILE");
         if (!string.IsNullOrWhiteSpace(file))
@@ -16,9 +16,12 @@ public static class SecretValue
             return File.ReadAllText(file).Trim();
         }
         var value = config(key);
-        return string.IsNullOrWhiteSpace(value) ? null : value;
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (!allowPlain)
+            throw new InvalidOperationException($"{key} must be provided as a file ({key}_FILE) outside Development.");
+        return value;
     }
 
-    public static string Require(Func<string, string?> config, string key) =>
-        Read(config, key) ?? throw new InvalidOperationException($"Missing required setting {key} (or {key}_FILE).");
+    public static string Require(Func<string, string?> config, string key, bool allowPlain = true) =>
+        Read(config, key, allowPlain) ?? throw new InvalidOperationException($"Missing required setting {key} (or {key}_FILE).");
 }

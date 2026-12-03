@@ -9,8 +9,14 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="nClam" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="QRCoder" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Serilog.Formatting.Compact" />
     <PackageReference Include="Serilog.Sinks.Seq" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Identity\Resources\common-passwords.txt.gz" LogicalName="common-passwords.txt.gz" />
   </ItemGroup>
 </Project>

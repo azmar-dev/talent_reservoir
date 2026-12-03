@@ -1,7 +1,11 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Common;
+using TalentReservoir.Domain.Messaging;
+using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Identity;
 using TalentReservoir.Domain.Operations;
 using TalentReservoir.Domain.Organizations;
 
@@ -12,7 +16,7 @@ namespace TalentReservoir.Infrastructure.Persistence;
 /// <see cref="TenantFilter"/> bound to the scoped <see cref="ITenantContext"/>; with no tenant set,
 /// any query on such an entity throws <see cref="TenantNotSetException"/> (ADR 0002).
 /// </summary>
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
 {
     public const string TenantFilter = "Tenant";
 
@@ -36,21 +40,30 @@ public class AppDbContext : DbContext
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<ServiceHealthEntry> ServiceHealth => Set<ServiceHealthEntry>();
 
+    // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
+    // AuditLog, invite/email services and UserDirectory (ADR 0006).
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+    public DbSet<UserInvite> UserInvites => Set<UserInvite>();
+    public DbSet<SystemEmail> SystemEmails => Set<SystemEmail>();
+
     /// <summary>Evaluated by EF on every query that touches an org-scoped entity. Throws when no tenant is set.</summary>
     internal Guid CurrentOrgId => _tenant.OrgId;
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.HasPostgresExtension("citext");
-        modelBuilder.HasPostgresExtension("pg_trgm");
-        modelBuilder.HasPostgresExtension("pgcrypto");
+        builder.HasPostgresExtension("citext");
+        builder.HasPostgresExtension("pg_trgm");
+        builder.HasPostgresExtension("pgcrypto");
 
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        base.OnModelCreating(builder); // Identity model first; our configurations rename and extend it.
 
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        foreach (var entityType in builder.Model.GetEntityTypes())
         {
             if (typeof(IOrgScoped).IsAssignableFrom(entityType.ClrType) && entityType.BaseType is null)
-                ApplyTenantFilterMethod.MakeGenericMethod(entityType.ClrType).Invoke(this, [modelBuilder]);
+                ApplyTenantFilterMethod.MakeGenericMethod(entityType.ClrType).Invoke(this, [builder]);
         }
     }
 
