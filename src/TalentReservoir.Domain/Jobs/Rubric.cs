@@ -50,6 +50,7 @@ public sealed partial class Rubric
             if (c is null) { errors[at] = "Missing criterion."; continue; }
             if (c.Id is null || !CriterionId().IsMatch(c.Id)) errors[$"{at}.id"] = "Use 1–16 letters, digits, '-' or '_'.";
             else if (!ids.Add(c.Id)) errors[$"{at}.id"] = "Each criterion needs its own id.";
+            else if (ProtectedAttributes.FindTermInId(c.Id) is { } term) errors[$"{at}.id"] = $"Ids cannot refer to protected personal attributes (\"{term}\").";
             if (c.Importance is not (RubricImportance.Must or RubricImportance.Nice)) errors[$"{at}.importance"] = "Choose must or nice.";
             if (c.Weight is < 1 or > 5) errors[$"{at}.weight"] = "Weight is 1–5.";
             c.ValidateKind(at, errors);

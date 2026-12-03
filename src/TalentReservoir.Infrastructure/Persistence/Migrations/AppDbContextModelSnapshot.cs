@@ -246,7 +246,6 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasDefaultValueSql("'{\"version\":1,\"criteria\":[],\"knockout\":[]}'::jsonb");
 
                     b.Property<int>("RubricVersion")
-                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1)
@@ -275,6 +274,9 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_jobs");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_jobs_org_id_id");
 
                     b.HasIndex("OrgId")
                         .HasDatabaseName("ix_jobs_org_id");
@@ -359,6 +361,12 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrgId")
                         .HasDatabaseName("ix_user_job_access_org_id");
+
+                    b.HasIndex("OrgId", "JobId")
+                        .HasDatabaseName("ix_user_job_access_org_id_job_id");
+
+                    b.HasIndex("OrgId", "UserId")
+                        .HasDatabaseName("ix_user_job_access_org_id_user_id");
 
                     b.ToTable("user_job_access", (string)null);
                 });
@@ -954,6 +962,9 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_users");
 
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_users_org_id_id");
+
                     b.HasIndex("NormalizedEmail")
                         .IsUnique()
                         .HasDatabaseName("EmailIndex");
@@ -1049,17 +1060,19 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("TalentReservoir.Domain.Jobs.Job", null)
                         .WithMany()
-                        .HasForeignKey("JobId")
+                        .HasForeignKey("OrgId", "JobId")
+                        .HasPrincipalKey("OrgId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_user_job_access_jobs_job_id");
+                        .HasConstraintName("fk_user_job_access_jobs_org_id_job_id");
 
                     b.HasOne("TalentReservoir.Infrastructure.Identity.AppUser", null)
                         .WithMany()
-                        .HasForeignKey("UserId")
+                        .HasForeignKey("OrgId", "UserId")
+                        .HasPrincipalKey("OrgId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_user_job_access_users_user_id");
+                        .HasConstraintName("fk_user_job_access_users_org_id_user_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Security.UserInvite", b =>

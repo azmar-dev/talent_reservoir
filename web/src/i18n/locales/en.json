@@ -483,7 +483,8 @@
       "hint": "Hiring managers see only the jobs listed here.",
       "none": "There are no active users with the Hiring manager role yet.",
       "save": "Save access",
-      "saved": "Access saved."
+      "saved": "Access saved.",
+      "ineligible": "No longer an active hiring manager: remove"
     },
     "tester": {
       "title": "Test an email subject",

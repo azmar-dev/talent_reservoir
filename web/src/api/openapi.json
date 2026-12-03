@@ -2349,7 +2349,8 @@
       "JobAccess": {
         "required": [
           "assigned",
-          "available"
+          "available",
+          "ineligible"
         ],
         "type": "object",
         "properties": {
@@ -2361,6 +2362,12 @@
             }
           },
           "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HiringManagerOption"
+            }
+          },
+          "ineligible": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HiringManagerOption"

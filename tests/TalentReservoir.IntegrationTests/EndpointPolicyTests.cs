@@ -43,5 +43,21 @@ public sealed class EndpointPolicyTests(PostgresFixture pg) : IDisposable
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
+    [Fact]
+    public void Every_change_to_jobs_is_limited_to_staff()
+    {
+        using var _ = _api.Client();
+        var endpoints = _api.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText?.StartsWith("/api/jobs", StringComparison.Ordinal) == true).ToList();
+        Assert.NotEmpty(endpoints);
+        var staffOnly = new HashSet<string>(["RecruiterOrAdmin", "Admin"], StringComparer.Ordinal);
+        var open = endpoints
+            .Where(e => e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Any(m => m != "GET") == true
+                        || e.RoutePattern.RawText!.EndsWith("/access", StringComparison.Ordinal))
+            .Where(e => !e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy is { } p && staffOnly.Contains(p)))
+            .Select(e => e.RoutePattern.RawText).ToList();
+        Assert.True(open.Count == 0, "Job endpoints without a staff policy: " + string.Join(", ", open));
+    }
+
     public void Dispose() => _api.Dispose();
 }

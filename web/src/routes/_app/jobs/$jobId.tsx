@@ -217,6 +217,7 @@ function AccessCard({ jobId }: { jobId: string }) {
     },
   });
   const managers = access.data?.available ?? [];
+  const ineligible = access.data?.ineligible ?? [];
 
   return (
     <Card>
@@ -226,19 +227,22 @@ function AccessCard({ jobId }: { jobId: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {access.isError && <Alert>{access.error.message}</Alert>}
-        {access.data && managers.length === 0 && <p className="text-sm text-muted-foreground">{t("jobs.access.none")}</p>}
-        {managers.length > 0 && (
+        {access.data && managers.length === 0 && ineligible.length === 0 && <p className="text-sm text-muted-foreground">{t("jobs.access.none")}</p>}
+        {(managers.length > 0 || ineligible.length > 0) && (
           <>
             <ul className="flex flex-col gap-1">
-              {managers.map((m) => (
+              {[...managers.map((m) => ({ ...m, eligible: true })), ...ineligible.map((m) => ({ ...m, eligible: false }))].map((m) => (
                 <li key={m.id}>
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={selected.includes(m.id)}
+                      // Someone who is no longer an active Hiring manager can only be removed.
+                      disabled={!m.eligible && !selected.includes(m.id)}
                       onChange={(e) => setSelected((s) => (e.target.checked ? [...s, m.id] : s.filter((x) => x !== m.id)))}
                     />
                     {m.displayName} <span className="text-muted-foreground">{m.email}</span>
+                    {!m.eligible && <span className="text-xs font-medium text-danger">{t("jobs.access.ineligible")}</span>}
                   </label>
                 </li>
               ))}

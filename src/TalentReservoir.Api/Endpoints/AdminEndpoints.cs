@@ -8,6 +8,7 @@ using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
+using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Messaging;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Security;
@@ -66,6 +67,8 @@ public static class AdminEndpoints
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (oldRole is not null) await users.RemoveFromRoleAsync(user, oldRole);
         await users.AddToRoleAsync(user, req.Role);
+        if (oldRole == Roles.HiringManager)
+            await JobAccessCleanup.RevokeForUserAsync(db, audit, user.Id, "role_changed", ct);
         await users.UpdateSecurityStampAsync(user);
         // Role claims live in the cookie: end the user's sessions so the new role applies at once.
         await sessions.RevokeAllAsync(user.Id, user.Id == current.UserId ? current.SessionId : null, "role_changed", ct);
@@ -259,11 +262,17 @@ public sealed class UserAdmin(UserDirectory directory, UserManager<AppUser> user
         if (!active && await directory.RoleOfAsync(user) == Roles.Admin && await directory.CountActiveAdminsAsync(ct) <= 1)
             return Problem(StatusCodes.Status409Conflict, "last_admin", "The organization must keep at least one active administrator.");
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         user.IsActive = active;
         await users.UpdateSecurityStampAsync(user); // also saves IsActive
-        if (!active) await sessions.RevokeAllAsync(user.Id, keep: null, "deactivated", ct);
+        if (!active)
+        {
+            await sessions.RevokeAllAsync(user.Id, keep: null, "deactivated", ct);
+            await JobAccessCleanup.RevokeForUserAsync(db, audit, user.Id, "deactivated", ct);
+        }
         audit.Record(active ? AuditActions.UserActivated : AuditActions.UserDeactivated, "user", user.Id.ToString());
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return TypedResults.NoContent();
     }
 }

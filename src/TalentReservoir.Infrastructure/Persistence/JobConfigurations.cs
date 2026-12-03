@@ -36,7 +36,8 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         b.HasIndex(x => new { x.OrgId, x.Status });
         b.Property(x => x.LegacyAliases).HasColumnType("text[]").HasDefaultValueSql("'{}'::text[]");
         b.Property(x => x.RubricJson).HasColumnName("rubric").HasColumnType("jsonb").HasDefaultValueSql("'{\"version\":1,\"criteria\":[],\"knockout\":[]}'::jsonb");
-        b.Property(x => x.RubricVersion).HasDefaultValue(1).IsConcurrencyToken(); // a rubric save names the version it edited
+        b.Property(x => x.RubricVersion).HasDefaultValue(1); // a rubric save names the version it edited (conditional UPDATE)
+        b.HasAlternateKey(x => new { x.OrgId, x.Id }); // target of same-org composite foreign keys
     }
 }
 
@@ -56,8 +57,9 @@ internal sealed class UserJobAccessConfiguration : IEntityTypeConfiguration<User
     {
         b.ToTable("user_job_access");
         b.HasKey(x => new { x.UserId, x.JobId });
-        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
-        b.HasOne<Job>().WithMany().HasForeignKey(x => x.JobId).OnDelete(DeleteBehavior.Cascade);
+        // Composite keys: a grant can only link a user and a job of its own organization (review L3).
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => new { x.OrgId, x.UserId }).HasPrincipalKey(u => new { u.OrgId, u.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Job>().WithMany().HasForeignKey(x => new { x.OrgId, x.JobId }).HasPrincipalKey(j => new { j.OrgId, j.Id }).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => x.JobId);
     }
 }

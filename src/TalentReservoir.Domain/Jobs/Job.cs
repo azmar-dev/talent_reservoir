@@ -118,7 +118,9 @@ public static class JobLifecycle
                 if (job.ClosesAt is { } closes && closes <= now) job.ClosesAt = null; // reopened: the old end date no longer applies
                 break;
             case JobStatus.Closed when job.Status == JobStatus.Open:
-                if (job.ClosesAt is null || job.ClosesAt > now) job.ClosesAt = now;
+                // Never before the opening date (a job opened early with a future start date, review L1).
+                var at = job.OpensAt is { } opens && opens > now ? opens : now;
+                if (job.ClosesAt is null || job.ClosesAt > at) job.ClosesAt = at;
                 break;
         }
         job.Status = to;

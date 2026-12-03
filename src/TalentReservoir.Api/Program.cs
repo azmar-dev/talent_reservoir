@@ -66,6 +66,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseBodySizeLimits();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (ctx, next) =>

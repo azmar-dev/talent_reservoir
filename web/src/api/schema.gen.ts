@@ -915,6 +915,7 @@ export interface components {
         JobAccess: {
             assigned: string[];
             available: components["schemas"]["HiringManagerOption"][];
+            ineligible: components["schemas"]["HiringManagerOption"][];
         };
         JobDetail: {
             /** Format: uuid */

@@ -88,6 +88,7 @@ public static class JobCodeMatcher
             .Distinct(StringComparer.Ordinal).OrderByDescending(p => p.Length).ThenBy(p => p, StringComparer.Ordinal).ToList();
         if (list.Count == 0) return null;
         var key = string.Join('|', list);
+        if (Patterns.Count > 64 && !Patterns.ContainsKey(key)) Patterns.Clear(); // bounded cache (review L6)
         return Patterns.GetOrAdd(key, k => new Regex(
             // [0-9] (not \d) so only ASCII digits match; other digit systems are normalized beforehand.
             $@"(?<![A-Z0-9])(?<prefix>{k})[\s\-_]*(?<year>[0-9]{{4}})[\s\-_]*(?<seq>[0-9]{{1,6}})(?:(?<sep>[\s\-_]*)(?<check>[0-9A-Z]))?(?![A-Z0-9])",

@@ -110,7 +110,7 @@ public sealed class JobService(
     /// <summary>Saves a new rubric version. <paramref name="baseVersion"/> must be the version the editor started from.</summary>
     public async Task<JobResult> SaveRubricAsync(Guid id, int baseVersion, Rubric rubric, CancellationToken ct)
     {
-        var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == id, ct);
+        var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, ct);
         if (job is null) return JobResult.Of(JobOutcome.NotFound);
         if (!JobLifecycle.IsEditable(job)) return JobResult.Of(JobOutcome.NotEditable);
         if (job.RubricVersion != baseVersion) return new JobResult(JobOutcome.StaleRubric, job);
@@ -119,20 +119,21 @@ public sealed class JobService(
         next.Version = job.RubricVersion + 1;
         if (Rubric.FromJson(job.RubricJson) is var current && SameContent(current, next)) return new JobResult(JobOutcome.Ok, job);
 
-        job.RubricJson = next.ToJson();
-        // Optimistic concurrency: the UPDATE only succeeds if nobody saved a version in between.
-        db.Entry(job).Property(j => j.RubricVersion).OriginalValue = baseVersion;
-        job.RubricVersion = next.Version;
+        // Optimistic concurrency only for the rubric: the UPDATE applies only if nobody saved a version in
+        // between. Other job edits don't compete with it (review L2).
+        var json = next.ToJson();
+        var now = clock.UtcNow;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var updated = await db.Jobs.Where(j => j.Id == id && j.RubricVersion == baseVersion && j.Status != JobStatus.Archived)
+            .ExecuteUpdateAsync(u => u.SetProperty(j => j.RubricJson, json).SetProperty(j => j.RubricVersion, next.Version).SetProperty(j => j.UpdatedAt, now), ct);
+        if (updated == 0) return JobResult.Of(JobOutcome.StaleRubric);
         audit.Record(AuditActions.JobRubricChanged, "job", job.Id.ToString(),
             new { from = baseVersion, to = next.Version, criteria = next.Criteria.Count, knockout = next.Knockout.Count });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return JobResult.Of(JobOutcome.StaleRubric);
-        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        job.RubricJson = json;
+        job.RubricVersion = next.Version;
+        job.UpdatedAt = now;
         return new JobResult(JobOutcome.Ok, job);
     }
 
@@ -156,17 +157,17 @@ public sealed class JobService(
     {
         if (!await db.Jobs.AnyAsync(j => j.Id == jobId, ct)) return JobResult.Of(JobOutcome.NotFound);
         var wanted = userIds.ToHashSet();
-        if (wanted.Count > 0)
-        {
-            var roles = await directory.RolesByUserAsync(ct);
-            var active = await directory.Users.Where(u => wanted.Contains(u.Id) && u.IsActive).Select(u => u.Id).ToListAsync(ct);
-            if (active.Count != wanted.Count || active.Any(u => roles.GetValueOrDefault(u) != Roles.HiringManager))
-                return JobResult.Of(JobOutcome.InvalidUsers);
-        }
-
         var current = await db.UserJobAccess.Where(a => a.JobId == jobId).ToListAsync(ct);
         var removed = current.Where(a => !wanted.Contains(a.UserId)).ToList();
         var added = wanted.Except(current.Select(a => a.UserId)).ToList();
+        // Only new grants are checked, so removing someone who is no longer eligible always works (review M1).
+        if (added.Count > 0)
+        {
+            var roles = await directory.RolesByUserAsync(ct);
+            var eligible = await directory.Users.Where(u => added.Contains(u.Id) && u.IsActive).Select(u => u.Id).ToListAsync(ct);
+            if (eligible.Count != added.Count || eligible.Any(u => roles.GetValueOrDefault(u) != Roles.HiringManager))
+                return JobResult.Of(JobOutcome.InvalidUsers);
+        }
         if (removed.Count == 0 && added.Count == 0) return JobResult.Of(JobOutcome.Ok);
         db.UserJobAccess.RemoveRange(removed);
         foreach (var userId in added)

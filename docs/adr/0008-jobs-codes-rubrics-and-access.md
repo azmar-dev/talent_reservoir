@@ -34,7 +34,7 @@ Phase 2 builds jobs (doc 10). Doc 02 §Job code fixes the code format and the ma
    - **Knockouts** must name `must` criteria.
    - **Limits:** weights are 1–5, at most 40 criteria, and each kind has its own required fields.
    - **Normalization:** the server trims text and drops fields that a kind doesn't use before storing.
-5. **Protected attributes (rule 4):** criterion text is checked against a list of English and Arabic terms for age, gender, marital status, religion, nationality or ethnicity, photo and health. A match rejects the criterion and names the term.
+5. **Protected attributes (rule 4):** criterion text (and ids) are checked against a list of English, Arabic and Sorani Kurdish terms for age, gender, marital status, religion, nationality or ethnicity, photo and health. A match rejects the criterion and names the term.
    - Words with ordinary job meanings are deliberately allowed: "health" (health and safety), "Arabic" and "Kurdish" (languages), "man-hours", "single sign-on".
    - This is a guard rail. The LLM prompts (Phase 6) carry the same rule.
 6. **Rubric versions:** each save sends the version it was based on. The server stores version + 1. If the version moved on in the meantime, it answers `409 rubric_stale` (`rubric_version` is a concurrency token). An unchanged rubric does not bump the version. Re-scoring on a version change arrives with scoring in Phase 6.
@@ -50,6 +50,15 @@ Phase 2 builds jobs (doc 10). Doc 02 §Job code fixes the code format and the ma
    - Assigning a job takes a user who is an active Hiring manager.
    - Access is managed on the job page. A per-user view on Admin → Users can follow when the users page grows.
 9. **"Test an email subject"** on the job page (`POST /api/jobs/match-subject`) runs the same resolver that mail ingestion will use (Phase 3).
+
+10. **Security review (2026-12-04):** no Critical or High findings. The fixes:
+    - **Access cleanup:** grants end when a Hiring manager is deactivated or changes role (audited as `user.job_access.revoked`). Eligibility is checked only for new grants, so a stale grant can always be removed, and the job page shows it.
+    - **Protected-attribute guard:** text is normalized first (NFKC; diacritics, tatweel and invisible marks removed; Arabic letter variants folded). Arabic-script words are compared whole after prefix stripping, and Sorani Kurdish terms and a numeric-age pattern ("under 30") were added. Criterion ids are checked too. Arabic uses exact word forms only, because a stem like مسلم would also match مسلّمات ("givens").
+    - **Close date:** closing a job never sets a close date before its open date.
+    - **Rubric version check:** it is a conditional `UPDATE` on the rubric save only, so other job edits can't fail on it.
+    - **Database:** `user_job_access` uses composite foreign keys `(org_id, job_id)` and `(org_id, user_id)`, so the database itself refuses a grant that crosses organizations.
+    - **Request size:** job requests are limited to 256 KB through `BodySizeLimit` endpoint metadata, enforced before the body is read.
+    - **Other:** the regex cache is bounded, and a test asserts that every job change endpoint carries a staff policy.
 
 ## Consequences
 

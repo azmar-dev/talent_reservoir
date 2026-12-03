@@ -17,7 +17,8 @@ public static class JobEndpoints
 {
     public static IEndpointRouteBuilder MapJobEndpoints(this IEndpointRouteBuilder app)
     {
-        var jobs = app.MapGroup("/api/jobs").WithTags("Jobs").RequireAuthorization(Policies.SignedIn);
+        var jobs = app.MapGroup("/api/jobs").WithTags("Jobs").RequireAuthorization(Policies.SignedIn)
+            .WithMetadata(new BodySizeLimit(MaxBodyBytes));
 
         // Everyone signed in may read, limited to the jobs they can see (Hiring managers: assigned jobs only).
         jobs.MapGet("/", ListAsync).Produces<List<JobSummary>>().WithName("ListJobs");
@@ -34,6 +35,10 @@ public static class JobEndpoints
         staff.MapPost("/match-subject", MatchSubjectAsync).Validate<SubjectRequest>().Produces<List<SubjectMatch>>().WithName("MatchJobSubject");
         return app;
     }
+
+    /// <summary>Job requests are small (a full rubric is a few KB): 256 KB is ample (review L5).</summary>
+    public const long MaxBodyBytes = 256 * 1024;
+
 
     private static JobViewer Viewer(HttpContext http, ICurrentRequest current) =>
         new(current.UserId ?? throw new InvalidOperationException("No signed-in user."),
@@ -81,7 +86,11 @@ public static class JobEndpoints
         var managers = await directory.Users.AsNoTracking().Where(u => u.IsActive).OrderBy(u => u.DisplayName).ToListAsync(ct);
         var available = managers.Where(u => roles.GetValueOrDefault(u.Id) == Roles.HiringManager)
             .Select(u => new HiringManagerOption(u.Id, u.DisplayName, u.Email!)).ToList();
-        return TypedResults.Ok(new JobAccess(assigned, available));
+        // Assigned people who are no longer active Hiring managers, so the editor can show and remove them.
+        var stale = assigned.Except(available.Select(a => a.Id)).ToList();
+        var ineligible = await directory.Users.AsNoTracking().Where(u => stale.Contains(u.Id))
+            .Select(u => new HiringManagerOption(u.Id, u.DisplayName, u.Email!)).ToListAsync(ct);
+        return TypedResults.Ok(new JobAccess(assigned, available, ineligible));
     }
 
     private static async Task<IResult> SetAccessAsync(Guid id, AccessRequest req, JobService jobs, CancellationToken ct) =>
@@ -154,7 +163,7 @@ public static class JobEndpoints
     public sealed record RubricRequest(int BaseVersion, Rubric Rubric);
     public sealed record StatusRequest(JobStatus Status);
     public sealed record AccessRequest(List<Guid> UserIds);
-    public sealed record JobAccess(List<Guid> Assigned, List<HiringManagerOption> Available);
+    public sealed record JobAccess(List<Guid> Assigned, List<HiringManagerOption> Available, List<HiringManagerOption> Ineligible);
     public sealed record HiringManagerOption(Guid Id, string DisplayName, string Email);
     public sealed record SubjectRequest(string Subject);
     public sealed record SubjectMatch(string Found, Guid JobId, string JobCode, string Title, JobStatus Status, JobMatch Match);

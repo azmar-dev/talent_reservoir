@@ -128,9 +128,37 @@ public sealed class ProtectedAttributesTests
     [InlineData("Send a recent photo", "photo")]
     [InlineData("No disability", "disability")]
     [InlineData("under 30 years old", "years old")]
-    [InlineData("الحالة الاجتماعية: أعزب", "الحالة الاجتماعية")]
-    [InlineData("الجنسية عراقية", "الجنسية")]
-    public void Finds_protected_terms(string text, string term) => Assert.Equal(term, ProtectedAttributes.FindTerm(text));
+    [InlineData("Applicants under 30", "under 30")]
+    [InlineData("Men preferred", "Men")]
+    [InlineData("Young ladies for reception", "Young")]
+    [InlineData("Not more than 35", "Not more than 35")]
+    [InlineData("Max 40 for site work", "Max 40")]
+    [InlineData("Must wear hijab", "hijab")]
+    [InlineData("Non-smoker", "Non-smoker")]
+    public void Finds_english_terms(string text, string term) => Assert.Equal(term, ProtectedAttributes.FindTerm(text));
+
+    // Arabic and Kurdish, including spelling variants, diacritics, tatweel and attached prefixes.
+    [Theory]
+    [InlineData("الحالة الاجتماعية: أعزب")]
+    [InlineData("الجنسية عراقية")]
+    [InlineData("الجنسيه عراقيه")]
+    [InlineData("انثى فقط")]
+    [InlineData("أنثى فقط")]
+    [InlineData("يفضل الذكور")]
+    [InlineData("ذكر")]
+    [InlineData("لا يزيد عمر المتقدم عن 30 سنة")]
+    [InlineData("السن أقل من ٣٠")]
+    [InlineData("شباب فقط")]
+    [InlineData("الجنـــسية")]
+    [InlineData("الجِنسِيّة")]
+    [InlineData("والمسلمين فقط")]
+    [InlineData("مسيحية")]
+    [InlineData("تەمەن لە خوار ٣٠")]
+    [InlineData("تەمەنی ٢٥ بۆ ٣٥")]
+    [InlineData("ڕەگەز: نێر")]
+    [InlineData("ئایینی")]
+    [InlineData("نەتەوەی کورد")]
+    public void Finds_arabic_and_kurdish_terms(string text) => Assert.NotNull(ProtectedAttributes.FindTerm(text));
 
     [Theory]
     [InlineData("Health and safety (HSE) supervision")]
@@ -141,8 +169,28 @@ public sealed class ProtectedAttributesTests
     [InlineData("Language: English")]
     [InlineData("Management experience in oil & gas")]
     [InlineData("Project manager in a refinery environment")]
+    [InlineData("Minimum 10 years of experience")]
+    [InlineData("Managed over 50 staff")]
+    [InlineData("Projects over 20 km of pipeline")]
+    [InlineData("Work at height certificate")]
     [InlineData("محاسبة مالية")]
+    [InlineData("خبرة في السنة المالية")]
+    [InlineData("سنوات الخبرة")]
+    [InlineData("إدارة الديون")]
+    [InlineData("ذكاء اصطناعي")]
+    [InlineData("مسلّمات المشروع")]
+    [InlineData("ئەزموونی کار لە کۆمپانیای نەوت")]
+    [InlineData("زمانی ئینگلیزی")]
     public void Ordinary_job_words_are_allowed(string text) => Assert.Null(ProtectedAttributes.FindTerm(text));
+
+    [Fact]
+    public void Criterion_ids_are_checked_too()
+    {
+        Assert.Equal("male", ProtectedAttributes.FindTermInId("male_only"));
+        Assert.Null(ProtectedAttributes.FindTermInId("c1"));
+        var errors = new Rubric { Criteria = [new RubricCriterion { Id = "female-only", Kind = RubricKind.Skill, Value = "Excel", Importance = "nice" }] }.Validate();
+        Assert.Contains("criteria[0].id", errors.Keys);
+    }
 }
 
 public sealed class JobLifecycleTests
@@ -183,6 +231,16 @@ public sealed class JobLifecycleTests
         Assert.True(JobLifecycle.Move(job, JobStatus.Open, Now.AddDays(2)));
         Assert.Null(job.ClosesAt); // reopened: the past end date is cleared
         Assert.Equal(Now, job.OpensAt);
+    }
+
+    [Fact]
+    public void Closing_never_sets_a_close_date_before_the_open_date()
+    {
+        var job = New(JobStatus.Draft);
+        job.OpensAt = Now.AddDays(7);
+        Assert.True(JobLifecycle.Move(job, JobStatus.Open, Now));
+        Assert.True(JobLifecycle.Move(job, JobStatus.Closed, Now.AddDays(1)));
+        Assert.Equal(job.OpensAt, job.ClosesAt);
     }
 
     [Fact]

@@ -16,6 +16,7 @@ public sealed class JobTests(PostgresFixture pg) : IDisposable
 {
     private readonly TestApi _api = new(pg);
     private static readonly int Year = DateTimeOffset.UtcNow.Year; // test orgs use UTC
+    private static readonly string[] KnockoutC2 = ["c2"];
 
     private static object NewJob(string title = "Accountant", bool legacy = false, DateTimeOffset? opensAt = null, DateTimeOffset? closesAt = null) => new
     {
@@ -170,7 +171,7 @@ public sealed class JobTests(PostgresFixture pg) : IDisposable
                     new { id = "c1", kind = "custom", text = "Male applicants under 30 years old", importance = "must", weight = 3 },
                     new { id = "c2", kind = "skill", value = "Excel", importance = "nice", weight = 9 },
                 },
-                knockout = new[] { "c2" },
+                knockout = KnockoutC2,
             },
         });
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
@@ -293,6 +294,118 @@ public sealed class JobTests(PostgresFixture pg) : IDisposable
         Assert.Equal(["Senior accountant"], Titles(await admin.Client.GetJsonAsync("/api/jobs?q=ACCOUNT")));
         Assert.Equal(["Truck driver"], Titles(await admin.Client.GetJsonAsync($"/api/jobs?q={Uri.EscapeDataString(driver.GetProperty("code").GetString()!)}")));
         Assert.Empty(Titles(await admin.Client.GetJsonAsync("/api/jobs?q=%25")));
+    }
+
+    private static async Task<List<Guid>> AssignedAsync(TestClient client, Guid job) =>
+        (await client.GetJsonAsync($"/api/jobs/{job}/access")).GetProperty("assigned").EnumerateArray().Select(a => a.GetGuid()).ToList();
+
+    [Fact]
+    public async Task Access_ends_when_a_hiring_manager_is_deactivated_or_changes_role()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var alice = await _api.CreateUserAsync(org, Roles.HiringManager);
+        var bob = await _api.CreateUserAsync(org, Roles.HiringManager);
+        var job = (await CreateAsync(admin.Client)).GetProperty("id").GetGuid();
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/jobs/{job}/access", new { userIds = new[] { alice.Id, bob.Id } }), HttpStatusCode.NoContent);
+
+        // Alice becomes a Recruiter and later a Hiring manager again: the old grant does not come back.
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/admin/users/{alice.Id}/role", new { role = Roles.Recruiter }), HttpStatusCode.NoContent);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/admin/users/{alice.Id}/role", new { role = Roles.HiringManager }), HttpStatusCode.NoContent);
+        // Bob is deactivated, then reactivated.
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/users/{bob.Id}/deactivate"), HttpStatusCode.NoContent);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/users/{bob.Id}/activate"), HttpStatusCode.NoContent);
+
+        Assert.Empty(await AssignedAsync(admin.Client, job));
+        var revoked = await _api.InScopeAsync(sp => sp.GetRequiredService<AppDbContext>().AuditLog.AsNoTracking()
+            .Where(a => a.Action == AuditActions.JobAccessRevoked && (a.EntityId == alice.Id.ToString() || a.EntityId == bob.Id.ToString())).CountAsync());
+        Assert.Equal(2, revoked);
+    }
+
+    [Fact]
+    public async Task A_grant_to_someone_no_longer_eligible_is_shown_and_can_be_removed()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var job = (await CreateAsync(admin.Client)).GetProperty("id").GetGuid();
+        // A leftover row (e.g. from before grants were cleaned up) for a user who is not a Hiring manager.
+        await _api.InScopeAsync(async sp =>
+        {
+            sp.GetRequiredService<TalentReservoir.Application.Abstractions.ITenantContext>().SetTenant(org);
+            var db = sp.GetRequiredService<AppDbContext>();
+            db.UserJobAccess.Add(new UserJobAccess { UserId = recruiter.Id, JobId = job, GrantedAt = DateTimeOffset.UtcNow });
+            return await db.SaveChangesAsync();
+        });
+
+        var access = await admin.Client.GetJsonAsync($"/api/jobs/{job}/access");
+        Assert.Equal([recruiter.Id], access.GetProperty("ineligible").EnumerateArray().Select(u => u.GetProperty("id").GetGuid()));
+        // Keeping them is refused only for new grants; removing them works.
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/jobs/{job}/access", new { userIds = Array.Empty<Guid>() }), HttpStatusCode.NoContent);
+        Assert.Empty(await AssignedAsync(admin.Client, job));
+    }
+
+    [Fact]
+    public async Task Grants_never_cross_organizations()
+    {
+        var admin = await AdminAsync();
+        var otherOrgManager = await _api.CreateUserAsync(await _api.CreateOrgAsync(), Roles.HiringManager);
+        var job = (await CreateAsync(admin.Client)).GetProperty("id").GetGuid();
+        var resp = await admin.Client.PutAsync($"/api/jobs/{job}/access", new { userIds = new[] { otherOrgManager.Id } });
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+
+        // The database refuses it too (composite foreign keys), even if code tried.
+        var other = await _api.InScopeAsync(sp => sp.GetRequiredService<AppDbContext>().Users.Where(u => u.Id == otherOrgManager.Id).Select(u => u.OrgId).SingleAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => _api.InScopeAsync(async sp =>
+        {
+            sp.GetRequiredService<TalentReservoir.Application.Abstractions.ITenantContext>().SetTenant(other);
+            var db = sp.GetRequiredService<AppDbContext>();
+            db.UserJobAccess.Add(new UserJobAccess { UserId = otherOrgManager.Id, JobId = job, GrantedAt = DateTimeOffset.UtcNow });
+            return await db.SaveChangesAsync();
+        }));
+    }
+
+    [Fact]
+    public async Task Hiring_managers_cannot_use_staff_actions()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var manager = await _api.CreateUserAsync(org, Roles.HiringManager);
+        var job = (await CreateAsync(admin.Client)).GetProperty("id").GetGuid();
+        await admin.Client.PutAsync($"/api/jobs/{job}/access", new { userIds = new[] { manager.Id } });
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.Client.PutAsync($"/api/jobs/{job}/rubric", new { baseVersion = 1, rubric = new { criteria = Array.Empty<object>(), knockout = Array.Empty<string>() } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.Client.PostAsync($"/api/jobs/{job}/status", new { status = "Open" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.Client.PostAsync("/api/jobs/match-subject", new { subject = "JOB-2026-0001" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.Client.PutAsync($"/api/jobs/{job}/access", new { userIds = Array.Empty<Guid>() })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Oversized_requests_are_refused()
+    {
+        var admin = await AdminAsync();
+        // A body with a declared length (as browsers send) is refused before it is read.
+        using var req = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/jobs", UriKind.Relative))
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new { title = "x", descriptionMd = new string('a', 300_000) }), System.Text.Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Add("X-XSRF-TOKEN", await admin.Client.AntiforgeryTokenAsync());
+        var resp = await admin.Client.Http.SendAsync(req);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, resp.StatusCode);
+        Assert.Equal("too_large", await TestClient.ProblemCodeAsync(resp));
+    }
+
+    [Fact]
+    public async Task Closing_a_job_that_opened_early_with_a_future_start_date_works()
+    {
+        var admin = await AdminAsync();
+        var start = DateTimeOffset.UtcNow.Date.AddDays(7);
+        var id = (await CreateAsync(admin.Client, NewJob(opensAt: new DateTimeOffset(start, TimeSpan.Zero)))).GetProperty("id").GetGuid();
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/jobs/{id}/status", new { status = "Open" }), HttpStatusCode.OK);
+        var closed = await admin.Client.PostAsync($"/api/jobs/{id}/status", new { status = "Closed" });
+        await TestClient.EnsureAsync(closed, HttpStatusCode.OK);
+        var body = await closed.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(body.GetProperty("opensAt").GetDateTimeOffset(), body.GetProperty("closesAt").GetDateTimeOffset());
     }
 
     public void Dispose() => _api.Dispose();

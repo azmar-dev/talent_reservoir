@@ -61,4 +61,5 @@ public static class AuditActions
     public const string JobStatusChanged = "job.status_changed";
     public const string JobRubricChanged = "job.rubric_changed";
     public const string JobAccessChanged = "job.access_changed";
+    public const string JobAccessRevoked = "user.job_access.revoked";
 }

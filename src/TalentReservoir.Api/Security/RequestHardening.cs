@@ -65,6 +65,26 @@ public static partial class RequestHardening
     });
 
     /// <summary>
+    /// Enforces an endpoint's <see cref="BodySizeLimit"/> before the body is read: a declared Content-Length over
+    /// the limit gets 413 at once, and the server's own limit is lowered for chunked bodies. Runs after routing.
+    /// </summary>
+    public static IApplicationBuilder UseBodySizeLimits(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
+    {
+        if (ctx.GetEndpoint()?.Metadata.GetMetadata<BodySizeLimit>() is { } limit)
+        {
+            if (ctx.Request.ContentLength > limit.MaxRequestBodySize)
+            {
+                await Results.Problem(statusCode: StatusCodes.Status413PayloadTooLarge, title: "too_large", detail: "The request is too large.",
+                    extensions: new Dictionary<string, object?> { ["code"] = "too_large" }).ExecuteAsync(ctx);
+                return;
+            }
+            if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } feature)
+                feature.MaxRequestBodySize = limit.MaxRequestBodySize;
+        }
+        await next(ctx);
+    });
+
+    /// <summary>
     /// Every state-changing /api request must carry the antiforgery header token (doc 06 §4), anonymous ones
     /// included (prevents login CSRF). Runs after authentication because tokens are bound to the user.
     /// </summary>
@@ -98,3 +118,9 @@ public static partial class RequestHardening
 /// headers middleware then sends a sandboxing CSP and long private caching instead of no-store.
 /// </summary>
 public sealed class ImmutableImageAsset;
+
+/// <summary>Endpoint metadata: the most a request body may hold. Enforced by <c>UseBodySizeLimits</c>.</summary>
+public sealed class BodySizeLimit(long bytes) : Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata
+{
+    public long? MaxRequestBodySize => bytes;
+}
