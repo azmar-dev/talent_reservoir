@@ -145,8 +145,7 @@ public static class AuthEndpoints
             user.Id, user.Email!, user.DisplayName, role, user.TwoFactorEnabled,
             session?.HasStepUpAt(clock.UtcNow) == true ? session.StepUpAt!.Value + UserSession.StepUpLifetime : null,
             user.TimeZone ?? settings.DefaultTimeZone,
-            new OrgInfo(org.Id, string.IsNullOrWhiteSpace(settings.Branding.DisplayName) ? org.Name : settings.Branding.DisplayName,
-                settings.Branding.PrimaryColor, settings.Branding.SecondaryColor, settings.Branding.FontFamily)));
+            new OrgInfo(org.Id, string.IsNullOrWhiteSpace(settings.Branding.DisplayName) ? org.Name : settings.Branding.DisplayName)));
     }
 
     // ---- invites & enrolment --------------------------------------------------------------------
@@ -419,7 +418,8 @@ public static class AuthEndpoints
     public sealed record ResetPasswordRequest(Guid UserId, string Token, string Password, string? Code, string? RecoveryCode);
     public sealed record ConfirmEmailRequest(Guid UserId, string NewEmail, string Token);
     public sealed record LockAccountRequest(Guid UserId, string Token);
-    public sealed record OrgInfo(Guid Id, string DisplayName, string? PrimaryColor, string? SecondaryColor, string? FontFamily);
+    /// <summary>Colours, fonts and logos come from GET /api/branding.</summary>
+    public sealed record OrgInfo(Guid Id, string DisplayName);
     public sealed record MeResponse(Guid Id, string Email, string DisplayName, string Role, bool MfaEnrolled,
         DateTimeOffset? StepUpValidUntil, string TimeZone, OrgInfo Organization);
 

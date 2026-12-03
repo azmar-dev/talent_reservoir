@@ -16,7 +16,7 @@ public sealed class EndpointPolicyTests(PostgresFixture pg) : IDisposable
 
     private static readonly HashSet<string> AnonymousAllowed =
     [
-        "GET /health/live", "GET /health/ready", "GET /api/system/info", "GET /api/antiforgery",
+        "GET /health/live", "GET /health/ready", "GET /api/system/info", "GET /api/antiforgery", "GET /api/branding/", "GET /api/branding/images/{id:guid}",
         "POST /api/auth/login", "POST /api/auth/login/2fa", "POST /api/auth/invites/inspect", "POST /api/auth/invites/accept",
         "POST /api/auth/password/forgot", "POST /api/auth/password/reset", "POST /api/auth/email/confirm", "POST /api/auth/lock",
         "GET /openapi/{documentName}.json",

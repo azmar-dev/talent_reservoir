@@ -1,5 +1,6 @@
 using TalentReservoir.Infrastructure;
 using TalentReservoir.Infrastructure.Configuration;
+using TalentReservoir.Infrastructure.Media;
 using TalentReservoir.Infrastructure.Messaging;
 using TalentReservoir.Infrastructure.Logging;
 using TalentReservoir.Worker;
@@ -18,6 +19,8 @@ builder.Services.AddEmailSending(
     TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment()), builder.Environment);
 builder.Services.AddHostedService<DependencyReporter>();
 builder.Services.AddHostedService<EmailOutboxService>();
+builder.Services.AddMediaProcessing();
+builder.Services.AddHostedService<MediaAssetService>();
 
 await builder.Build().RunAsync();
 return 0;

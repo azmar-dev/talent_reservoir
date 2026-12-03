@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TalentReservoir.Domain.Media;
 using TalentReservoir.Domain.Operations;
 using TalentReservoir.Domain.Organizations;
 
@@ -17,6 +18,24 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         b.HasIndex(x => x.Slug).IsUnique();
         b.Property(x => x.SettingsJson).HasColumnName("settings").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
         b.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+    }
+}
+
+internal sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAsset>
+{
+    public void Configure(EntityTypeBuilder<MediaAsset> b)
+    {
+        b.ToTable("media_assets", t => t.HasCheckConstraint("ck_media_assets_active_ready", "NOT active OR status = 'Ready'"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.SourceContentType).HasMaxLength(64);
+        b.Property(x => x.ResultKey).HasMaxLength(200);
+        b.Property(x => x.Error).HasMaxLength(500);
+        // One shown image per slot and org.
+        b.HasIndex(x => new { x.OrgId, x.Purpose }).IsUnique().HasFilter("active");
+        b.HasIndex(x => x.NextAttemptAt).HasFilter("status = 'Pending'");
     }
 }
 

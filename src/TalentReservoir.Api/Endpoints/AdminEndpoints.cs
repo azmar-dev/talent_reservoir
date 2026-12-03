@@ -152,7 +152,7 @@ public static class AdminEndpoints
         var org = await db.Organizations.SingleAsync(o => o.Id == tenant.OrgId, ct);
         var before = OrgSettings.FromJson(org.SettingsJson);
         // The logo is uploaded separately (Phase 10); keep the stored key.
-        var settings = req.Settings with { Branding = req.Settings.Branding with { LogoMediaKey = before.Branding.LogoMediaKey } };
+        var settings = req.Settings;
         org.Name = req.Name.Trim();
         org.SettingsJson = settings.ToJson();
         audit.Record(AuditActions.OrganizationSettingsChanged, "organization", org.Id.ToString(), new { before = before.ToJson(), after = org.SettingsJson });

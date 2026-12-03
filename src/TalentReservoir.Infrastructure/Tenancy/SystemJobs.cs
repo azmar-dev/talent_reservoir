@@ -23,5 +23,6 @@ public static class SystemJobs
     {
         "src/TalentReservoir.Worker/DependencyReporter.cs", // service_health: system table, no org
         "src/TalentReservoir.Infrastructure/Messaging/OutboxEmailDispatcher.cs", // system_emails: system table, claims due rows
+        "src/TalentReservoir.Infrastructure/Media/MediaAssetProcessor.cs", // claims due media_assets: returns id + org_id only
     };
 }

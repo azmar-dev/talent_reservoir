@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TalentReservoir.Application.Abstractions;
@@ -30,7 +31,7 @@ public sealed class TestApi : IDisposable
     private readonly string _tempDir = Directory.CreateTempSubdirectory("tr-test-").FullName;
     public WebApplicationFactory<Program> Factory { get; }
 
-    public TestApi(PostgresFixture pg, string environment = "Testing")
+    public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null)
     {
         // Settings are read while the host is built, so they are passed as environment variables.
         // Meili/S3 point at closed ports: those checks must report Unhealthy, not crash.
@@ -59,6 +60,7 @@ public sealed class TestApi : IDisposable
         {
             b.UseEnvironment(environment);
             b.ConfigureServices(s => s.AddTransient<IStartupFilter, TestIpStartupFilter>());
+            if (services is not null) b.ConfigureTestServices(services);
         });
     }
 

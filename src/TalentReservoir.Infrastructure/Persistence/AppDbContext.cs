@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Common;
+using TalentReservoir.Domain.Media;
 using TalentReservoir.Domain.Messaging;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
@@ -39,6 +40,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
 
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<ServiceHealthEntry> ServiceHealth => Set<ServiceHealthEntry>();
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

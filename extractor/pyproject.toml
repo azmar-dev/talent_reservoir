@@ -5,6 +5,7 @@ description = "Sandboxed document extraction sidecar (untrusted files are parsed
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.120",
+    "pillow>=13.0,<14",
     "uvicorn>=0.38",
 ]
 

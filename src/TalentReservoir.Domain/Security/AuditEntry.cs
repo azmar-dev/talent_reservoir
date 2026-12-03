@@ -52,4 +52,8 @@ public static class AuditActions
     public const string UserActivated = "user.activated";
     public const string OrganizationCreated = "org.created";
     public const string OrganizationSettingsChanged = "org.settings.changed";
+    public const string BrandingImageUploaded = "org.branding_image.uploaded";
+    public const string BrandingImageReady = "org.branding_image.ready";
+    public const string BrandingImageRejected = "org.branding_image.rejected";
+    public const string BrandingImageRemoved = "org.branding_image.removed";
 }

@@ -1,11 +1,11 @@
-"""FastAPI app. Phase 0: health only. Phase 4 adds POST /extract (doc 03 §4)."""
+"""FastAPI app: health, branding image normalization (ADR 0007). Phase 4 adds POST /extract (doc 03 §4)."""
 
 import shutil
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
 
-from . import __version__
+from . import __version__, images
 
 app = FastAPI(title="talent-reservoir-extractor", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -24,4 +24,30 @@ def health() -> JSONResponse:
     return JSONResponse(
         status_code=200 if ok else 503,
         content={"status": "ok" if ok else "missing-tools", "version": __version__, "tools": tools},
+    )
+
+
+@app.post("/images/normalize")
+async def normalize_image(request: Request, kind: str) -> Response:
+    """Raw image bytes in, a clean PNG out. Called by the Worker after ClamAV passed the file."""
+    if kind not in ("logo", "icon"):
+        return JSONResponse(status_code=400, content={"detail": "kind must be 'logo' or 'icon'."})
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > images.MAX_INPUT_BYTES):
+        return JSONResponse(status_code=413, content={"detail": "The image must be 5 MB or smaller."})
+
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > images.MAX_INPUT_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "The image must be 5 MB or smaller."})
+
+    try:
+        result = images.normalize(bytes(body), kind)
+    except images.ImageRejected as e:
+        return JSONResponse(status_code=422, content={"detail": str(e)})
+    return Response(
+        content=result.png,
+        media_type="image/png",
+        headers={"X-Image-Width": str(result.width), "X-Image-Height": str(result.height)},
     )

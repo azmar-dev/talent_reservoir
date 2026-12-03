@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddHttpClient(nameof(SandboxProbes), c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddHttpClient<GarageBootstrapper>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<SandboxProbes>();
+        services.AddSingleton<IObjectStore, S3ObjectStore>();
 
         if (useDataProtection)
             AddDataProtection(services, settings, environment);
