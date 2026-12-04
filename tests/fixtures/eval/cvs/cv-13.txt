@@ -1,0 +1,28 @@
+CURRICULUM VITAE
+
+Mateo Okafor
+Email: mateo.okafor@example.test
+Mobile: +1 202 555 0113
+Address: Lakeview, Fictonia
+
+About me
+Software Engineer with experience in React, PostgreSQL. Looking for a challenging role.
+
+EMPLOYMENT
+Backend Developer | Ironleaf Holdings | February 2023 - now
+Responsible for aws and react; reported to the department head.
+
+Frontend Developer | Juniper Partners | March 2022 - January 2023
+Responsible for docker and docker; reported to the department head.
+
+QUALIFICATIONS
+B.Sc. Software Engineering, University of Eastmere, 2021
+
+KEY SKILLS
+React • PostgreSQL • AWS • Docker
+
+LANGUAGE SKILLS
+German (basic)
+Turkish (intermediate)
+
+References available on request.

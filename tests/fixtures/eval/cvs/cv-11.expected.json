@@ -1,0 +1,53 @@
+{
+  "full_name": "Chidi Ivanova",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 7.3,
+  "experience": [
+    {
+      "title_normalized": "account manager",
+      "company": "Driftwood Holdings",
+      "start": "2025-07",
+      "end": "2025-05",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales executive",
+      "company": "Northwind Health Services",
+      "start": "2021-07",
+      "end": "2025-06",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales executive",
+      "company": "Evergreen Engineering",
+      "start": "2017-11",
+      "end": "2021-06",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Marketing",
+      "institution": "University of Eastmere",
+      "graduation_year": 2015
+    }
+  ],
+  "skills": [
+    "Salesforce",
+    "Microsoft Excel",
+    "Market Research",
+    "CRM",
+    "Negotiation"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": []
+}

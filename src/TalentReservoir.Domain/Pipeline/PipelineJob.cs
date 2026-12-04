@@ -25,8 +25,23 @@ public static class PipelineKinds
     /// <summary>LLM extraction of a new document (entity: cv document, doc 04 §4). Waits while no provider is configured.</summary>
     public const string DocumentLlmExtract = "document.llm_extract";
 
+    /// <summary>Rebuild a candidate's profile rows from the primary document's extraction (entity: candidate).</summary>
+    public const string CandidateProfile = "candidate.profile";
+
+    /// <summary>Score one application against its job's rubric (entity: application, doc 04 §6).</summary>
+    public const string ApplicationScore = "application.score";
+
+    /// <summary>Queue re-scoring of a job's applications after a rubric change (entity: job).</summary>
+    public const string JobRescore = "job.rescore";
+
+    /// <summary>Admin → AI "Test" (entity: llm provider).</summary>
+    public const string LlmProviderTest = "llm.provider_test";
+
     public static readonly IReadOnlyList<string> All =
-        [MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract];
+    [
+        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
+        CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest,
+    ];
 }
 
 /// <summary>Live mail before backlog import, so historical CVs never delay new ones (doc 03 §7).</summary>

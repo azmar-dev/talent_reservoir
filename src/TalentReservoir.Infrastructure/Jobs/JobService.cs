@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
@@ -46,7 +47,7 @@ public sealed record ResolvedJobCode(string Found, Guid JobId, string JobCode, s
 /// <summary>Job use cases (doc 10 Phase 2). Every query runs under the tenant filter (ADR 0002).</summary>
 public sealed class JobService(
     AppDbContext db, ITenantContext tenant, IClock clock, IIdGenerator ids, AuditLog audit, ICurrentRequest request,
-    JobCodeAllocator codes, UserDirectory directory, JobCodeResolver resolver)
+    JobCodeAllocator codes, UserDirectory directory, JobCodeResolver resolver, Pipeline.PipelineScheduler scheduler)
 {
     public IQueryable<Job> Visible(JobViewer viewer) =>
         viewer.SeesAllJobs ? db.Jobs : db.Jobs.Where(j => db.UserJobAccess.Any(a => a.JobId == j.Id && a.UserId == viewer.UserId));
@@ -130,6 +131,7 @@ public sealed class JobService(
         audit.Record(AuditActions.JobRubricChanged, "job", job.Id.ToString(),
             new { from = baseVersion, to = next.Version, criteria = next.Criteria.Count, knockout = next.Knockout.Count });
         await db.SaveChangesAsync(ct);
+        await scheduler.EnqueueAsync(PipelineKinds.JobRescore, job.Id, PipelinePriority.Backlog, ct); // doc 04 §6 re-scoring
         await tx.CommitAsync(ct);
         job.RubricJson = json;
         job.RubricVersion = next.Version;

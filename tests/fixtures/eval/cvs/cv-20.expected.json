@@ -1,0 +1,53 @@
+{
+  "full_name": "Lin Quinn",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 3.8,
+  "experience": [
+    {
+      "title_normalized": "structural engineer",
+      "company": "Meridian Partners",
+      "start": "2024-01",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "structural engineer",
+      "company": "Lumen Partners",
+      "start": "2023-01",
+      "end": "2024-01",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Civil Engineering",
+      "institution": "Port Fable Institute of Technology",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "ETABS",
+    "AutoCAD",
+    "Primavera P6",
+    "Structural Analysis",
+    "Site Supervision",
+    "Microsoft Project",
+    "Revit",
+    "Quantity Surveying"
+  ],
+  "languages": [
+    {
+      "language": "Turkish",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": []
+}

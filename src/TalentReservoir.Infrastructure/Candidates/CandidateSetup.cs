@@ -13,6 +13,12 @@ public static class CandidateSetup
         services.TryAddScoped<CandidateRecords>();
         services.TryAddScoped<CandidateResolver>();
         services.TryAddScoped<CandidateMergeService>();
+        services.TryAddScoped<SkillCatalog>();
+        services.TryAddScoped<ProfileBuilder>();
+        services.TryAddScoped<Scoring.SkillKeys>();
+        services.TryAddScoped<Scoring.ReservoirMatcher>();
+        services.TryAddScoped<Pipeline.PipelineScheduler>();
+        services.TryAddSingleton<Llm.LlmSecrets>();
         return services;
     }
 }

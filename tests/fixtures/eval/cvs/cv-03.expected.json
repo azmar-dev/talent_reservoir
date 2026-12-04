@@ -1,0 +1,47 @@
+{
+  "full_name": "Ravi Yilmaz",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 3.8,
+  "experience": [
+    {
+      "title_normalized": "hr manager",
+      "company": "Meridian Trading Co.",
+      "start": "2023-02",
+      "end": null,
+      "is_current": true
+    }
+  ],
+  "education": [
+    {
+      "level": "Master",
+      "field": "Human Resources",
+      "institution": "Port Fable Institute of Technology",
+      "graduation_year": 2021
+    }
+  ],
+  "skills": [
+    "Performance Management",
+    "Employee Relations",
+    "HRIS",
+    "Microsoft Excel",
+    "Payroll",
+    "Recruitment"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "SHRM-CP",
+    "CIPD Level 5"
+  ]
+}

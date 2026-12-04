@@ -1,0 +1,57 @@
+{
+  "full_name": "Diego Mbeki",
+  "location": {
+    "city": "Port Fable",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 5.4,
+  "experience": [
+    {
+      "title_normalized": "accountant",
+      "company": "Acorn Holdings",
+      "start": "2025-12",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Northwind Logistics",
+      "start": "2024-06",
+      "end": "2025-11",
+      "is_current": false
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Pinecrest Engineering",
+      "start": "2021-02",
+      "end": "2024-03",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Accounting",
+      "institution": "Port Fable Institute of Technology",
+      "graduation_year": 2020
+    }
+  ],
+  "skills": [
+    "Tax Compliance",
+    "Reconciliation",
+    "ERPNext",
+    "Auditing",
+    "IFRS",
+    "SAP"
+  ],
+  "languages": [
+    {
+      "language": "Arabic",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "CPA",
+    "CMA"
+  ]
+}

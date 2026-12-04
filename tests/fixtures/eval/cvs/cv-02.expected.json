@@ -1,0 +1,63 @@
+{
+  "full_name": "Noor Nyberg",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 6.2,
+  "experience": [
+    {
+      "title_normalized": "site engineer",
+      "company": "Acorn Group",
+      "start": "2023-06",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "structural engineer",
+      "company": "Foxglove Group",
+      "start": "2021-08",
+      "end": "2023-05",
+      "is_current": false
+    },
+    {
+      "title_normalized": "civil engineer",
+      "company": "Lumen Industries",
+      "start": "2020-08",
+      "end": "2021-08",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Civil Engineering",
+      "institution": "Lakeview College",
+      "graduation_year": 2018
+    }
+  ],
+  "skills": [
+    "Site Supervision",
+    "Primavera P6",
+    "ETABS",
+    "Quantity Surveying"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Basic"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "Arabic",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "PMP",
+    "NEBOSH"
+  ]
+}

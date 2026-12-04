@@ -27,6 +27,16 @@ public sealed class JobApplication : IOrgScoped
     public Attribution Attribution { get; set; } = Attribution.Unassigned;
     public float? AttributionConfidence { get; set; }
     public ApplicationStage Stage { get; set; } = ApplicationStage.New;
+
+    /// <summary>Advisory job fit (doc 04 §6, rule 5); <see cref="FitBreakdownJson"/> holds everything it came from.</summary>
+    public short? FitScore { get; set; }
+    public short? FitRating { get; set; }
+    public bool KnockoutFailed { get; set; }
+    public string? FitBreakdownJson { get; set; }
+    public int? ScoredWithRubricVersion { get; set; }
+    public string? ScoredModel { get; set; }
+    public string? ScoredPromptVersion { get; set; }
+    public DateTimeOffset? ScoredAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 

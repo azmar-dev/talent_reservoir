@@ -10,6 +10,7 @@
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="nClam" />
     <PackageReference Include="libphonenumber-csharp" />
+    <PackageReference Include="NJsonSchema" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="QRCoder" />
     <PackageReference Include="MailKit" />
@@ -23,5 +24,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../prompts/*.md" LogicalName="TalentReservoir.Infrastructure.Prompts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../schemas/*.json" LogicalName="TalentReservoir.Infrastructure.Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

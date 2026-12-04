@@ -1,3 +1,4 @@
+using TalentReservoir.Application.Llm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,7 +22,11 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.AttachmentScan => ScanWorkers,
         PipelineKinds.AttachmentExtract => ExtractWorkers,
         PipelineKinds.AttachmentResolve => 1,   // serialized per org anyway (ADR 0011)
-        PipelineKinds.DocumentLlmExtract => 2,  // Phase 6: provider rate limits decide
+        PipelineKinds.DocumentLlmExtract => 2,  // provider rate limits decide the real pace
+        PipelineKinds.CandidateProfile => 1,
+        PipelineKinds.ApplicationScore => 2,
+        PipelineKinds.JobRescore => 1,
+        PipelineKinds.LlmProviderTest => 1,
         _ => 0,
     };
 }
@@ -85,10 +90,15 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
         {
             throw; // shutting down: the lease brings the job back
         }
+        catch (Exception e) when (Llm.LlmGateway.WaitFor(e) is { } llmWait)
+        {
+            outcome = StageOutcome.Later(llmWait, e.Message); // rate limit, outage or budget: the queue waits, nothing is lost (doc 04 §1)
+        }
         catch (Exception e)
         {
             outcome = StageOutcome.Retry(SafeMessage(e));
-            giveUpNow = e is MailSourceException { Permanent: true }; // needs an admin (credentials, mailbox): fail now, retry from the UI
+            // Needs an admin (credentials, mailbox, AI key or model): fail now, retry from the UI.
+            giveUpNow = e is MailSourceException { Permanent: true } or LlmProviderException;
             if (!IsExpected(e)) Log.Unexpected(logger, e, job.Kind, job.Id);
         }
 
@@ -146,12 +156,13 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
     }
 
     private static bool IsExpected(Exception e) =>
-        e is MailSourceException or VirusScanException or ExtractorUnavailableException or HttpRequestException;
+        e is MailSourceException or VirusScanException or ExtractorUnavailableException or HttpRequestException or LlmProviderException
+            or Llm.LlmAnswerRejectedException;
 
     /// <summary>Messages of the exceptions below are written to be safe (no content, no secrets); others show only their type.</summary>
     private static string SafeMessage(Exception e) => e switch
     {
-        MailSourceException or VirusScanException or ExtractorUnavailableException => e.Message,
+        MailSourceException or VirusScanException or ExtractorUnavailableException or LlmProviderException or Llm.LlmAnswerRejectedException => e.Message,
         HttpRequestException => "A network request failed.",
         _ => $"Unexpected error ({e.GetType().Name}).",
     };

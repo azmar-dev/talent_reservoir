@@ -1032,6 +1032,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAiOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateAiProvider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAiRoutes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/skills/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MergeSkills"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/applications/{applicationId}/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetApplicationFit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/applications/{applicationId}/fit/criteria/{criterionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["OverrideFitCriterion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FindReservoirMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1051,6 +1227,29 @@ export interface components {
             timeZone: string;
             /** Format: int32 */
             recoveryCodesLeft: number | string;
+        };
+        AiOverview: {
+            providers: components["schemas"]["ProviderView"][];
+            routes: components["schemas"]["RouteView"][];
+            purposes: string[];
+            settings: components["schemas"]["AiSettingsView"];
+            /** Format: double */
+            spentThisMonthUsd: number | string;
+            /** Format: double */
+            spentTodayUsd: number | string;
+            byPurpose: components["schemas"]["SpendRow"][];
+            byDay: components["schemas"]["SpendRow"][];
+            byProvider: components["schemas"]["SpendRow"][];
+        };
+        AiSettingsRequest: {
+            /** Format: double */
+            monthlyBudgetUsd: null | number | string;
+            strictRedaction: boolean;
+        };
+        AiSettingsView: {
+            /** Format: double */
+            monthlyBudgetUsd: null | number | string;
+            strictRedaction: boolean;
         };
         AntiforgeryToken: {
             token: string;
@@ -1211,6 +1410,21 @@ export interface components {
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
         };
+        CriterionResult: {
+            id: string;
+            kind: string;
+            importance: string;
+            /** Format: int32 */
+            weight?: number | string;
+            status: string;
+            evidence?: null | string;
+            source: string;
+            definitionHash?: null | string;
+            note?: null | string;
+            /** Format: uuid */
+            by?: null | string;
+            model?: null | string;
+        };
         EmailChangeRequest: {
             newEmail: string;
         };
@@ -1229,6 +1443,46 @@ export interface components {
             finishedAt: null | string;
             /** Format: date-time */
             createdAt: string;
+        };
+        FitBreakdown: {
+            /** Format: int32 */
+            rubricVersion?: number | string;
+            /** Format: uuid */
+            documentId?: string;
+            criteria?: components["schemas"]["CriterionResult"][];
+            knockout?: string[];
+            /** Format: int32 */
+            score?: null | number | string;
+            /** Format: int32 */
+            rating?: null | number | string;
+            knockoutFailed?: boolean;
+            llmStatus?: string;
+            model?: null | string;
+            promptVersion?: null | string;
+            schemaVersion?: null | string;
+            schemaHash?: null | string;
+            summary?: null | string;
+            strengths?: string[];
+            gaps?: string[];
+            interviewQuestions?: string[];
+        };
+        FitView: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: int32 */
+            score: null | number | string;
+            /** Format: int32 */
+            rating: null | number | string;
+            knockoutFailed: boolean;
+            /** Format: int32 */
+            rubricVersion: null | number | string;
+            /** Format: int32 */
+            currentRubricVersion: number | string;
+            model: null | string;
+            promptVersion: null | string;
+            /** Format: date-time */
+            scoredAt: null | string;
+            breakdown: null | components["schemas"]["FitBreakdown"];
         };
         ForgotPasswordRequest: {
             email: string;
@@ -1356,6 +1610,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
+        /** @enum {unknown} */
+        LlmProviderDataPolicy: "NoTraining" | "TrainingAllowed";
+        /** @enum {unknown} */
+        LlmProviderKind: "Gemini" | "OpenAiCompatible";
+        /** @enum {unknown} */
+        LlmProviderTestStatus: "Never" | "Requested" | "Succeeded" | "Failed";
         LockAccountRequest: {
             /** Format: uuid */
             userId: string;
@@ -1449,6 +1709,16 @@ export interface components {
             /** Format: uuid */
             intoId: string;
         };
+        MergeSkillsRequest: {
+            /** Format: uuid */
+            fromId: string;
+            /** Format: uuid */
+            intoId: string;
+        };
+        MergeSkillsResult: {
+            /** Format: int32 */
+            candidatesUpdated: number | string;
+        };
         OrganizationRequest: {
             name: string;
             settings: components["schemas"]["OrgSettings"];
@@ -1473,6 +1743,13 @@ export interface components {
             defaultPhoneRegion?: null | string;
             uiLanguages?: string[];
             cvLanguages?: string[];
+            /** Format: double */
+            aiMonthlyBudgetUsd?: null | number | string;
+            aiStrictRedaction?: boolean;
+        };
+        OverrideRequest: {
+            status: string;
+            note: null | string;
         };
         PipelineAttachmentRow: {
             /** Format: uuid */
@@ -1517,8 +1794,69 @@ export interface components {
             phone: null | string;
             timeZone: null | string;
         };
+        ProviderRequest: {
+            key: string;
+            kind: components["schemas"]["LlmProviderKind"];
+            baseUrl: string;
+            model: string;
+            apiKey: null | string;
+            dataPolicy: components["schemas"]["LlmProviderDataPolicy"];
+            /** Format: int32 */
+            rpm: number | string;
+            /** Format: int32 */
+            tpm: number | string;
+            /** Format: double */
+            costInPer1M: number | string;
+            /** Format: double */
+            costOutPer1M: number | string;
+            enabled: boolean;
+            supportsPattern: boolean;
+            supportsLengthLimits: boolean;
+        };
+        ProviderView: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            kind: components["schemas"]["LlmProviderKind"];
+            baseUrl: string;
+            model: string;
+            hasApiKey: boolean;
+            dataPolicy: components["schemas"]["LlmProviderDataPolicy"];
+            /** Format: int32 */
+            rpm: number | string;
+            /** Format: int32 */
+            tpm: number | string;
+            /** Format: double */
+            costInPer1M: number | string;
+            /** Format: double */
+            costOutPer1M: number | string;
+            enabled: boolean;
+            supportsPattern: boolean;
+            supportsLengthLimits: boolean;
+            testStatus: components["schemas"]["LlmProviderTestStatus"];
+            testMessage: null | string;
+            /** Format: date-time */
+            testedAt: null | string;
+        };
         RecoveryCodesResponse: {
             recoveryCodes: string[];
+        };
+        ReservoirMatch: {
+            /** Format: uuid */
+            candidateId: string;
+            code: string;
+            headline: null | string;
+            /** Format: int32 */
+            score: number | string;
+            /** Format: int32 */
+            rating: number | string;
+            knockoutFailed: boolean;
+            /** Format: int16 */
+            qualityScore: null | number | string;
+            /** Format: int32 */
+            met: number | string;
+            /** Format: int32 */
+            unknown: number | string;
         };
         ResetPasswordRequest: {
             /** Format: uuid */
@@ -1538,6 +1876,16 @@ export interface components {
         };
         RoleRequest: {
             role: string;
+        };
+        RoutesRequest: {
+            routes: components["schemas"]["RouteView"][];
+        };
+        RouteView: {
+            purpose: string;
+            /** Format: uuid */
+            providerId: string;
+            /** Format: uuid */
+            fallbackProviderId: null | string;
         };
         Rubric: {
             /** Format: int32 */
@@ -1586,6 +1934,28 @@ export interface components {
             qrCodeDataUrl: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        SkillRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            canonicalId: null | string;
+            /** Format: int32 */
+            candidates: number | string;
+        };
+        SpendRow: {
+            key: string;
+            /** Format: double */
+            costUsd: number | string;
+            /** Format: int64 */
+            inputTokens: number | string;
+            /** Format: int64 */
+            outputTokens: number | string;
+            /** Format: int32 */
+            calls: number | string;
+            /** Format: int32 */
+            invalid: number | string;
         };
         StageCounters: {
             kind: string;
@@ -3391,6 +3761,321 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateSummary"];
+                };
+            };
+        };
+    };
+    GetAiOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiOverview"];
+                };
+            };
+        };
+    };
+    CreateAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    TestAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderView"];
+                };
+            };
+        };
+    };
+    SetAiRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteView"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSkills: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillRow"][];
+                };
+            };
+        };
+    };
+    MergeSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeSkillsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeSkillsResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetApplicationFit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                applicationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitView"];
+                };
+            };
+        };
+    };
+    OverrideFitCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                applicationId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    FindReservoirMatches: {
+        parameters: {
+            query?: {
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservoirMatch"][];
                 };
             };
         };

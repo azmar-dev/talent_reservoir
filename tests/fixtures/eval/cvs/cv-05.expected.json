@@ -1,0 +1,55 @@
+{
+  "full_name": "Tomas Tanaka",
+  "location": {
+    "city": "Northbridge",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 6.7,
+  "experience": [
+    {
+      "title_normalized": "sales executive",
+      "company": "Cobalt Engineering",
+      "start": "2025-07",
+      "end": "2025-10",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales manager",
+      "company": "Evergreen Systems",
+      "start": "2022-12",
+      "end": "2025-07",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales executive",
+      "company": "Northwind Industries",
+      "start": "2019-01",
+      "end": "2022-11",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Business Administration",
+      "institution": "Northbridge University",
+      "graduation_year": 2019
+    }
+  ],
+  "skills": [
+    "Key Account Management",
+    "Salesforce",
+    "Lead Generation",
+    "CRM",
+    "Microsoft Excel",
+    "Market Research",
+    "Negotiation"
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "proficiency": "Fluent"
+    }
+  ],
+  "certifications": []
+}

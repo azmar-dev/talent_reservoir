@@ -1,0 +1,27 @@
+Karim Delgado
+Frontend Developer | Port Fable, Samplestan
+karim.delgado@example.test | +1 202 555 0119
+
+Objective
+Software Engineer with experience in PostgreSQL, TypeScript. Looking for a challenging role.
+
+Career
+From May 2025 until now I worked as Frontend Developer at Harbor Industries. Responsible for c# and kubernetes; reported to the department head.
+
+From March 2023 until April 2025 I worked as Backend Developer at Bluefield Labs. Responsible for c# and kubernetes; reported to the department head.
+
+From July 2020 until February 2023 I worked as Software Engineer at Silverline Holdings. Responsible for postgresql and c#; reported to the department head.
+
+From December 2016 until April 2020 I worked as Software Engineer at Northwind Trading Co. Responsible for postgresql and kubernetes; reported to the department head.
+
+Studies
+I graduated from University of Eastmere in 2015 with a B.Sc. Computer Science.
+
+Tools
+PostgreSQL, TypeScript, Kubernetes, C#
+
+Languages spoken
+Arabic: fluent
+Turkish: intermediate
+
+References available on request.

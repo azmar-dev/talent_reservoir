@@ -6,6 +6,8 @@ namespace TalentReservoir.Domain.Files;
 /// One per distinct CV file that passed scanning and extraction (doc 02 §Files). The candidate link and the LLM
 /// extraction columns arrive in Phases 5 and 6. Candidate data is never auto-deleted (rule 13).
 /// </summary>
+public enum ExtractionStatus { Pending, Done, Failed }
+
 public sealed class CvDocument : IOrgScoped
 {
     public const int MaxLanguageLength = 8;
@@ -47,6 +49,13 @@ public sealed class CvDocument : IOrgScoped
     public string? ExtractionPromptVersion { get; set; }
     public string? ExtractionSchemaVersion { get; set; }
     public DateTimeOffset? ExtractedAt { get; set; }
+
+    /// <summary>Pending until the AI extraction ran; Failed when the answer stayed invalid after the repair (doc 04 §4).</summary>
+    public ExtractionStatus ExtractionStatus { get; set; } = ExtractionStatus.Pending;
+    public string? ExtractionError { get; set; }
+
+    /// <summary>Job-independent profile score 0–100 (doc 04 §5), from this document's extraction.</summary>
+    public short? GeneralQualityScore { get; set; }
 
     public void SetSimhash(long simhash)
     {

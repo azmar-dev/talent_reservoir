@@ -16,6 +16,10 @@ export const PIPELINE_STAGES = [
   "attachment.extract",
   "attachment.resolve",
   "document.llm_extract",
+  "candidate.profile",
+  "application.score",
+  "job.rescore",
+  "llm.provider_test",
 ] as const;
 
 export const pipelineSummaryQuery = () =>

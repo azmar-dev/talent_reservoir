@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/provider_test.v1.json",
+  "title": "Provider connection test v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "note": { "type": ["string", "null"], "maxLength": 100 }
+  }
+}

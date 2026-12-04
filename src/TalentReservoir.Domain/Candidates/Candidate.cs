@@ -31,6 +31,9 @@ public sealed class Candidate : IOrgScoped
     public decimal? YearsExperience { get; set; }
     public EducationLevel? HighestEducationLevel { get; set; }
     public Guid? PrimaryDocumentId { get; set; }
+
+    /// <summary>The primary document's <c>general_quality_score</c>, cached for reservoir sorting (doc 04 §5).</summary>
+    public short? GeneralQualityScore { get; set; }
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
     public int TimesReceived { get; set; }

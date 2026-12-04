@@ -1,0 +1,76 @@
+{
+  "full_name": "Ingrid Brennan",
+  "location": {
+    "city": "Riverton",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 10.9,
+  "experience": [
+    {
+      "title_normalized": "process engineer",
+      "company": "Driftwood Industries",
+      "start": "2022-11",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "process engineer",
+      "company": "Driftwood Logistics",
+      "start": "2020-03",
+      "end": "2022-10",
+      "is_current": false
+    },
+    {
+      "title_normalized": "reservoir engineer",
+      "company": "Driftwood Systems",
+      "start": "2018-07",
+      "end": "2020-03",
+      "is_current": false
+    },
+    {
+      "title_normalized": "process engineer",
+      "company": "Northwind Labs",
+      "start": "2015-10",
+      "end": "2018-06",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Master",
+      "field": "Chemical Engineering",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2014
+    },
+    {
+      "level": "Bachelor",
+      "field": "Chemical Engineering",
+      "institution": "Northbridge University",
+      "graduation_year": 2012
+    }
+  ],
+  "skills": [
+    "Petrel",
+    "Well Testing",
+    "Reservoir Simulation",
+    "Production Optimization",
+    "HYSYS",
+    "HAZOP",
+    "Eclipse",
+    "MATLAB"
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "proficiency": "Professional"
+    },
+    {
+      "language": "Arabic",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "IWCF Well Control",
+    "NEBOSH"
+  ]
+}

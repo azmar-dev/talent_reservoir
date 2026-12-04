@@ -1,0 +1,66 @@
+{
+  "full_name": "Alex Rivera",
+  "location": {
+    "city": "Port Fable",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 9.7,
+  "experience": [
+    {
+      "title_normalized": "finance manager",
+      "company": "Foxglove Logistics",
+      "start": "2023-08",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "finance manager",
+      "company": "Granite Health Services",
+      "start": "2020-04",
+      "end": "2023-05",
+      "is_current": false
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Lumen Industries",
+      "start": "2019-01",
+      "end": "2020-04",
+      "is_current": false
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Redwood Logistics",
+      "start": "2016-12",
+      "end": "2019-01",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Finance",
+      "institution": "Northbridge University",
+      "graduation_year": 2016
+    }
+  ],
+  "skills": [
+    "Tax Compliance",
+    "Auditing",
+    "Payroll",
+    "Reconciliation",
+    "IFRS"
+  ],
+  "languages": [
+    {
+      "language": "Arabic",
+      "proficiency": "Fluent"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "CMA"
+  ]
+}

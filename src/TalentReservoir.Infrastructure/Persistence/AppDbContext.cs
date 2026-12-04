@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Common;
 using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Ai;
 using TalentReservoir.Domain.Candidates;
 using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Mail;
@@ -63,6 +64,15 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<JobApplication> Applications => Set<JobApplication>();
     public DbSet<ApplicationMessage> ApplicationMessages => Set<ApplicationMessage>();
     public DbSet<SearchOutboxEntry> SearchOutbox => Set<SearchOutboxEntry>();
+    public DbSet<LlmProviderConfig> LlmProviders => Set<LlmProviderConfig>();
+    public DbSet<LlmRoute> LlmRoutes => Set<LlmRoute>();
+    public DbSet<LlmUsage> LlmUsage => Set<LlmUsage>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<CandidateSkill> CandidateSkills => Set<CandidateSkill>();
+    public DbSet<CandidateExperience> CandidateExperience => Set<CandidateExperience>();
+    public DbSet<CandidateEducation> CandidateEducation => Set<CandidateEducation>();
+    public DbSet<CandidateLanguage> CandidateLanguages => Set<CandidateLanguage>();
+    public DbSet<CandidateCertification> CandidateCertifications => Set<CandidateCertification>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

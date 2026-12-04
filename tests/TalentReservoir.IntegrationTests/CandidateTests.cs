@@ -172,7 +172,7 @@ public sealed partial class CandidateTests : IDisposable
 
         await ReceiveAsync(org, file, job1, org.SourceA);
         await DrainAsync();
-        var llmCallsAfterFirst = _llm.Requests.Count;
+        var llmCallsAfterFirst = _llm.Requests.Count(r => r.Purpose == LlmPurpose.Extraction);
         await ReceiveAsync(org, file, job1, org.SourceB);
         await ReceiveAsync(org, file, job2, org.SourceB);
         await DrainAsync();
@@ -190,7 +190,7 @@ public sealed partial class CandidateTests : IDisposable
 
         // One LLM call for the one new document, zero extra for the copies; one extraction only.
         Assert.Equal(1, llmCallsAfterFirst);
-        Assert.Single(_llm.Requests);
+        Assert.Single(_llm.Requests, r => r.Purpose == LlmPurpose.Extraction);
         Assert.Equal(1, _extractor.Calls);
         Assert.True(await InOrgAsync(org.Id, (db, _) => db.SearchOutbox.AnyAsync(o => o.EntityId == candidate.Id && o.Op == SearchOp.Upsert)));
     }
@@ -337,7 +337,7 @@ public sealed partial class CandidateTests : IDisposable
         await ReceiveAsync(org, Pdf(CvText(50, header) + "\nReferee: pat@example.test, 07700 900456\nworked 2015 - 2019\n"));
         await DrainAsync();
 
-        var input = Assert.Single(_llm.Requests).Input;
+        var input = Assert.Single(_llm.Requests, r => r.Purpose == LlmPurpose.Extraction).Input;
         foreach (var secret in new[] { "casey.private@", "7700 900123", "7946 0000", "casey-private-123", "caseyp", "casey.example.test", "01/02/1990",
                      "1234567890123", "pat@example.test", "900456" })
             Assert.DoesNotContain(secret, input, StringComparison.OrdinalIgnoreCase);
@@ -594,15 +594,30 @@ public sealed partial class CandidateTests : IDisposable
 
         [System.Text.RegularExpressions.GeneratedRegex(@"^(?:19|20)\d\d\s*[-–]\s*(?:19|20)\d\d$")]
         private static partial System.Text.RegularExpressions.Regex YearRange();
+        /// <summary>A schema-valid extraction answer; tests may answer differently through <see cref="Answer"/>.</summary>
+        public const string DefaultExtraction = """
+            {"full_name":null,"language_of_cv":"en","headline":"Software engineer","summary":"Builds services.","target_roles":["software engineer"],
+             "total_years_experience":6,"location":{"city":null,"country":null},
+             "experience":[{"title":"Engineer","title_normalized":"software engineer","seniority":"mid","company":"Example Ltd","industry":null,
+               "start":"2019-01","end":null,"is_current":true,"summary":"Builds services in C# and PostgreSQL."}],
+             "education":[{"level":"Bachelor","degree":"BSc","field":"Computer Science","institution":"Example University","graduation_year":2018}],
+             "skills":[{"name":"C#","category":"technical","years":6},{"name":"PostgreSQL","category":"technical","years":4}],
+             "languages":[{"language":"English","proficiency":"Fluent"}],"certifications":[],"links_present":[],"extraction_warnings":[]}
+            """;
+
+        public const string DefaultFit = """{"criteria":[],"summary":"Relevant experience.","strengths":["C#"],"gaps":[],"interview_questions":[]}""";
+
+        public Func<LlmJsonRequest, string?>? Answer { get; set; }
         public string Id => "fake";
-        public LlmDataPolicy DataPolicy => LlmDataPolicy.NoTraining;
+        public LlmDataPolicy DataPolicy { get; set; } = LlmDataPolicy.NoTraining;
 
         public Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest request, CancellationToken ct)
         {
             Requests.Enqueue(request);
             foreach (System.Text.RegularExpressions.Match m in Contact().Matches(request.Input))
                 if (!YearRange().IsMatch(m.Value)) Violations.Enqueue(m.Value); // "2015 - 2019" is a date, not a phone
-            var value = (T)(object)JsonDocument.Parse("""{"skills":[]}""").RootElement.Clone();
+            var json = Answer?.Invoke(request) ?? (request.SchemaName == "fit_assessment.v1" ? DefaultFit : DefaultExtraction);
+            var value = (T)(object)JsonDocument.Parse(json).RootElement.Clone();
             return Task.FromResult(new LlmResult<T>(value, "fake-model", request.Input.Length / 4, 10));
         }
 
@@ -613,7 +628,7 @@ public sealed partial class CandidateTests : IDisposable
     private sealed class Router(ILlmProvider provider) : ILlmProviderRouter
     {
         public bool Off { get; set; }
-        public ILlmProvider? ProviderFor(string purpose) => Off ? null : provider;
+        public Task<ILlmProvider?> ProviderForAsync(string purpose, CancellationToken ct) => Task.FromResult(Off ? null : provider);
     }
 
     private sealed class CleanScanner : IVirusScanner

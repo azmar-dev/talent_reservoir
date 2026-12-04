@@ -1,0 +1,34 @@
+Zara Kaur
+Senior Software Engineer | Riverton, Exampleland
+zara.kaur@example.test | +1 202 555 0125
+
+PROFILE
+Software Engineer with experience in Linux, Docker. Looking for a challenging role.
+
+EXPERIENCE
+Senior Software Engineer — Bluefield Group
+Nov 2022 – Present | Northbridge
+• Responsible for git and linux; reported to the department head.
+
+DevOps Engineer — Cobalt Group
+Jan 2019 – Nov 2022 | Northbridge
+• Responsible for typescript and linux; reported to the department head.
+
+Senior Software Engineer — Pinecrest Group
+Aug 2016 – Oct 2018 | Port Fable
+• Responsible for typescript and git; reported to the department head.
+
+Frontend Developer — Keystone Group
+Aug 2012 – Aug 2016 | Westvale
+• Responsible for docker and docker; reported to the department head.
+
+EDUCATION
+Bachelor of Science in Computer Science, Lakeview College, 2012
+
+SKILLS
+Linux, Docker, Kubernetes, Git, TypeScript, C#
+
+LANGUAGES
+Arabic: fluent
+
+References available on request.

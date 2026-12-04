@@ -9,7 +9,7 @@ using TalentReservoir.Infrastructure.Persistence;
 namespace TalentReservoir.Infrastructure.Candidates;
 
 /// <summary>Shared candidate bookkeeping: cached counters, primary document, identifiers and search outbox.</summary>
-public sealed class CandidateRecords(AppDbContext db, IClock clock)
+public sealed class CandidateRecords(AppDbContext db, IClock clock, Pipeline.PipelineScheduler scheduler)
 {
     public const int MaxSimhashDistance = 3;
 
@@ -37,12 +37,15 @@ public sealed class CandidateRecords(AppDbContext db, IClock clock)
         var disputed = await db.CandidateConflicts.Where(c => c.Status == ConflictStatus.Open && documents.Contains(c.DocumentId))
             .Select(c => c.DocumentId).Distinct().ToListAsync(ct);
         var eligible = documents.Count > disputed.Count ? documents.Except(disputed).ToList() : documents;
+        var previousPrimary = candidate.PrimaryDocumentId;
         candidate.PrimaryDocumentId = deliveries.Where(d => eligible.Contains(d.DocumentId))
             .GroupBy(d => d.DocumentId)
             .Select(g => (Id: (Guid?)g.Key, First: g.Min(d => d.ReceivedAt)))
             .OrderByDescending(x => x.First).ThenByDescending(x => x.Id)
             .Select(x => x.Id).FirstOrDefault() ?? eligible.FirstOrDefault() as Guid?;
         if (documents.Count == 0) candidate.PrimaryDocumentId = null;
+        if (candidate.PrimaryDocumentId != previousPrimary && candidate.PrimaryDocumentId is not null && candidate.MergedIntoId is null)
+            await scheduler.EnqueueAsync(PipelineKinds.CandidateProfile, candidate.Id, PipelinePriority.Live, ct); // profile follows the primary CV
 
         var identifiers = await db.CandidateIdentifiers.Where(i => i.CandidateId == candidate.Id)
             .OrderBy(i => i.CreatedAt).Select(i => new { i.Kind, i.ValueNormalized }).ToListAsync(ct);

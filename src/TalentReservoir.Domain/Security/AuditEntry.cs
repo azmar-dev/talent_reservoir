@@ -75,4 +75,12 @@ public static class AuditActions
     public const string CandidateMerged = "candidate.merged";
     public const string CandidateSplit = "candidate.split";
     public const string CandidateConflictDismissed = "candidate.conflict_dismissed";
+    public const string AiProviderCreated = "ai.provider_created";
+    public const string AiProviderUpdated = "ai.provider_updated";
+    public const string AiProviderKeyChanged = "ai.provider_key_changed";
+    public const string AiProviderTestRequested = "ai.provider_test_requested";
+    public const string AiRoutesChanged = "ai.routes_changed";
+    public const string AiSettingsChanged = "ai.settings_changed";
+    public const string SkillsMerged = "skills.merged";
+    public const string FitCriterionOverridden = "application.fit_overridden";
 }

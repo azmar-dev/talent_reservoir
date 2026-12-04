@@ -24,6 +24,7 @@ COPY src/TalentReservoir.Api/*.csproj src/TalentReservoir.Api/
 RUN dotnet restore src/TalentReservoir.Api/TalentReservoir.Api.csproj
 COPY src/ src/
 COPY prompts/ prompts/
+COPY schemas/ schemas/
 ARG VERSION=0.1.0-dev
 RUN dotnet publish src/TalentReservoir.Api/TalentReservoir.Api.csproj -c Release --no-restore \
       -p:InformationalVersion=${VERSION} -o /app \

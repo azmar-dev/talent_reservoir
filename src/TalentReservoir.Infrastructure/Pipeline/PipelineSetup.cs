@@ -34,7 +34,12 @@ public static class PipelineSetup
         services.AddScoped<IPipelineStage, AttachmentResolveStage>();
         services.AddScoped<IPipelineStage, DocumentLlmExtractStage>();
         services.AddCandidates();
-        services.TryAddSingleton<ILlmProviderRouter, UnconfiguredLlmProviderRouter>();
+        services.AddScoped<IPipelineStage, CandidateProfileStage>();
+        services.AddScoped<IPipelineStage, LlmProviderTestStage>();
+        services.AddScoped<IPipelineStage, Scoring.ApplicationScoreStage>();
+        services.AddScoped<IPipelineStage, Scoring.JobRescoreStage>();
+        services.TryAddScoped<Scoring.ApplicationScorer>();
+        services.AddLlm();
         services.AddSingleton<PipelineRunner>();
         return services;
     }

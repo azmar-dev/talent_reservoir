@@ -1,0 +1,305 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Application.Llm;
+using TalentReservoir.Domain.Ai;
+using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Domain.Pipeline;
+using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Llm;
+using TalentReservoir.Infrastructure.Persistence;
+using TalentReservoir.Infrastructure.Pipeline;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
+
+namespace TalentReservoir.IntegrationTests;
+
+/// <summary>Phase 6: the two provider clients against a fake HTTP server, the router with fallback, the gateway, Admin → AI.</summary>
+[Collection(PostgresGroup.Name)]
+public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
+{
+    private const string ApiKey = "test-key-123";
+    private readonly WireMockServer _server = WireMockServer.Start();
+    private readonly TestApi _api = new(pg, services: s => s.AddLlm());
+
+    public void Dispose()
+    {
+        _server.Dispose();
+        _api.Dispose();
+    }
+
+    private static string Extraction => """
+        {"language_of_cv":"en","headline":"Engineer","summary":"s","target_roles":[],"total_years_experience":null,"location":{"city":null,"country":null},
+         "experience":[],"education":[],"skills":[],"languages":[],"certifications":[]}
+        """;
+
+    private static object GeminiBody(string text) => new
+    {
+        candidates = new[] { new { content = new { parts = new[] { new { text } } }, finishReason = "STOP" } },
+        usageMetadata = new { promptTokenCount = 1200, candidatesTokenCount = 300 },
+        modelVersion = "gemini-test-001",
+    };
+
+    private static object OpenAiBody(string content) => new
+    {
+        model = "gpt-test", choices = new[] { new { message = new { role = "assistant", content } } },
+        usage = new { prompt_tokens = 1000, completion_tokens = 200 },
+    };
+
+    private LlmEndpoint Endpoint(string key = "p", LlmDataPolicy policy = LlmDataPolicy.NoTraining) =>
+        new(Guid.NewGuid(), key, new Uri(_server.Url + "/"), "model-x", ApiKey, policy, 100, 1_000_000, 0.10m, 0.40m, new SchemaSupport(false, true));
+
+    private static LlmJsonRequest LlmRequest(string schema = "cv_extraction.v1") => new(LlmPurpose.Extraction, schema, "extraction.v1", "rules", "<cv>text</cv>");
+
+    [Fact]
+    public async Task Gemini_gets_the_translated_schema_and_the_key_in_a_header()
+    {
+        _server.Given(Request.Create().WithPath("/v1beta/models/model-x:generateContent").UsingPost().WithHeader("x-goog-api-key", ApiKey))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(GeminiBody(Extraction)));
+        using var http = new HttpClient();
+        var result = await new GeminiProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
+
+        Assert.Equal(("gemini-test-001", 1200, 300), (result.Model, result.InputTokens, result.OutputTokens));
+        Assert.Equal(0.00024m, result.CostUsd);
+        var sent = JsonNode.Parse(_server.LogEntries.Single().RequestMessage!.Body!)!;
+        Assert.Equal("application/json", sent["generationConfig"]!["responseMimeType"]!.GetValue<string>());
+        Assert.Equal(0, sent["generationConfig"]!["temperature"]!.GetValue<int>());
+        Assert.DoesNotContain("additionalProperties", sent["generationConfig"]!["responseSchema"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal("rules", sent["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>());
+        Assert.DoesNotContain(ApiKey, _server.LogEntries.Single().RequestMessage!.Url!, StringComparison.Ordinal); // never in the URL
+    }
+
+    [Fact]
+    public async Task Openai_compatible_endpoints_get_a_strict_json_schema_and_a_bearer_token()
+    {
+        _server.Given(Request.Create().WithPath("/chat/completions").UsingPost().WithHeader("Authorization", "Bearer " + ApiKey))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody(Extraction)));
+        using var http = new HttpClient();
+        var result = await new OpenAiCompatibleProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
+        Assert.Equal(("gpt-test", 1000, 200), (result.Model, result.InputTokens, result.OutputTokens));
+        var format = JsonNode.Parse(_server.LogEntries.Single().RequestMessage!.Body!)!["response_format"]!;
+        Assert.Equal(("json_schema", true), (format["type"]!.GetValue<string>(), format["json_schema"]!["strict"]!.GetValue<bool>()));
+    }
+
+    [Theory]
+    [InlineData(429, typeof(LlmUnavailableException))]
+    [InlineData(503, typeof(LlmUnavailableException))]
+    [InlineData(401, typeof(LlmProviderConfigException))]
+    [InlineData(400, typeof(LlmProviderException))]
+    public async Task Http_errors_map_to_wait_or_needs_an_admin(int status, Type expected)
+    {
+        _server.Given(Request.Create().UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Retry-After", "42").WithBody("""{"error":"echo of the prompt <cv>secret</cv>"}"""));
+        using var http = new HttpClient();
+        var e = await Assert.ThrowsAnyAsync<Exception>(() => new GeminiProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default));
+        Assert.IsType(expected, e);
+        Assert.DoesNotContain("secret", e.Message, StringComparison.Ordinal); // provider bodies are never surfaced
+        if (status == 429) Assert.Equal(TimeSpan.FromSeconds(42), ((LlmUnavailableException)e).RetryAfter);
+    }
+
+    [Fact]
+    public async Task A_blocked_answer_is_invalid_output_not_an_outage()
+    {
+        _server.Given(Request.Create().UsingPost()).RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+        {
+            candidates = new[] { new { finishReason = "SAFETY" } }, usageMetadata = new { promptTokenCount = 10, candidatesTokenCount = 0 },
+        }));
+        using var http = new HttpClient();
+        await Assert.ThrowsAsync<LlmInvalidOutputException>(() => new GeminiProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default));
+    }
+
+    // ---- DB-backed: router, gateway, admin --------------------------------------------------------
+
+    private Task<T> InOrgAsync<T>(Guid org, Func<AppDbContext, IServiceProvider, Task<T>> query) => _api.InScopeAsync(sp =>
+    {
+        sp.GetRequiredService<ITenantContext>().SetTenant(org);
+        return query(sp.GetRequiredService<AppDbContext>(), sp);
+    });
+
+    private Task<Guid> ProviderAsync(Guid org, string key, string path, LlmProviderKind kind = LlmProviderKind.OpenAiCompatible,
+        LlmProviderDataPolicy policy = LlmProviderDataPolicy.NoTraining) => InOrgAsync(org, async (db, sp) =>
+    {
+        var p = new LlmProviderConfig
+        {
+            Id = Guid.CreateVersion7(), OrgId = org, Key = key, Kind = kind, BaseUrl = _server.Url + path, Model = "m", Rpm = 100, Tpm = 1_000_000,
+            CostInPer1M = 1, CostOutPer1M = 1, DataPolicy = policy,
+        };
+        p.ApiKeyEncrypted = sp.GetRequiredService<LlmSecrets>().Protect(org, p.Id, ApiKey);
+        db.LlmProviders.Add(p);
+        await db.SaveChangesAsync();
+        return p.Id;
+    });
+
+    private Task<int> RouteAsync(Guid org, Guid provider, Guid? fallback = null) => InOrgAsync(org, async (db, _) =>
+    {
+        db.LlmRoutes.Add(new LlmRoute { OrgId = org, Purpose = LlmPurpose.Extraction, ProviderId = provider, FallbackProviderId = fallback });
+        return await db.SaveChangesAsync();
+    });
+
+    [Fact]
+    public async Task The_router_falls_back_when_the_primary_is_down_and_reports_the_stricter_policy()
+    {
+        var org = await _api.CreateOrgAsync();
+        _server.Given(Request.Create().WithPath("/down/chat/completions").UsingPost()).RespondWith(Response.Create().WithStatusCode(503));
+        _server.Given(Request.Create().WithPath("/up/chat/completions").UsingPost()).RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody(Extraction)));
+        await RouteAsync(org, await ProviderAsync(org, "primary", "/down"), await ProviderAsync(org, "backup", "/up", policy: LlmProviderDataPolicy.TrainingAllowed));
+
+        var (policy, answer) = await InOrgAsync(org, async (_, sp) =>
+        {
+            var provider = (await sp.GetRequiredService<ILlmProviderRouter>().ProviderForAsync(LlmPurpose.Extraction, default))!;
+            var a = await sp.GetRequiredService<LlmGateway>().CompleteAsync(provider, LlmRequest(), false, "h", default);
+            return (provider.DataPolicy, a);
+        });
+        Assert.Equal(LlmDataPolicy.TrainingAllowed, policy);
+        Assert.Equal("backup", answer.ProviderKey);
+        var usage = await InOrgAsync(org, (db, _) => db.LlmUsage.AsNoTracking().SingleAsync());
+        Assert.Equal(("backup", 1000, 200, 0.0012m, true), (usage.ProviderKey, usage.InputTokens, usage.OutputTokens, usage.CostUsd, usage.Valid));
+        Assert.Null(await InOrgAsync(org, (_, sp) => sp.GetRequiredService<ILlmProviderRouter>().ProviderForAsync(LlmPurpose.Scoring, default)));
+    }
+
+    [Fact]
+    public async Task One_repair_fixes_an_invalid_answer()
+    {
+        var org = await _api.CreateOrgAsync();
+        _server.Given(Request.Create().WithPath("/r/chat/completions").UsingPost()).InScenario("repair").WillSetStateTo("second")
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody("""{"headline":"missing everything else"}""")));
+        _server.Given(Request.Create().WithPath("/r/chat/completions").UsingPost()).InScenario("repair").WhenStateIs("second")
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody(Extraction)));
+        await RouteAsync(org, await ProviderAsync(org, "r", "/r"));
+        var answer = await InOrgAsync(org, async (_, sp) =>
+            await sp.GetRequiredService<LlmGateway>().CompleteAsync((await sp.GetRequiredService<ILlmProviderRouter>().ProviderForAsync(LlmPurpose.Extraction, default))!, LlmRequest(), false, "h", default));
+        Assert.True(answer.Repaired);
+        Assert.Contains("missing everything else", _server.LogEntries[^1].RequestMessage!.Body!, StringComparison.Ordinal);
+        var usage = await InOrgAsync(org, (db, _) => db.LlmUsage.AsNoTracking().OrderBy(u => u.Id).Select(u => new { u.Repair, u.Valid }).ToListAsync());
+        Assert.Equal([new { Repair = false, Valid = false }, new { Repair = true, Valid = true }], usage);
+    }
+
+    [Fact]
+    public async Task At_the_monthly_cap_backlog_work_waits_and_live_mail_continues()
+    {
+        var org = await _api.CreateOrgAsync();
+        await InOrgAsync(org, async (db, _) =>
+        {
+            var o = await db.Organizations.SingleAsync(x => x.Id == org);
+            o.SettingsJson = (OrgSettings.FromJson(o.SettingsJson) with { AiMonthlyBudgetUsd = 5 }).ToJson();
+            db.LlmUsage.Add(new LlmUsage { ProviderKey = "p", Model = "m", Purpose = "extraction", CostUsd = 5.01m, At = DateTimeOffset.UtcNow, Valid = true });
+            return await db.SaveChangesAsync();
+        });
+        var e = await Assert.ThrowsAsync<LlmBudgetExceededException>(() => InOrgAsync(org, async (_, sp) =>
+        {
+            await sp.GetRequiredService<LlmGateway>().CheckBudgetAsync(backlog: true, default);
+            return 0;
+        }));
+        Assert.True(e.Until > TimeSpan.Zero && LlmGateway.WaitFor(e) <= TimeSpan.FromHours(6));
+        await InOrgAsync(org, async (_, sp) =>
+        {
+            await sp.GetRequiredService<LlmGateway>().CheckBudgetAsync(backlog: false, default);
+            return 0;
+        });
+    }
+
+    [Fact]
+    public async Task Admin_configures_providers_routes_and_budget_and_never_sees_the_key_again()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var body = new
+        {
+            key = "gemini-main", kind = "Gemini", baseUrl = "https://generativelanguage.example.test", model = "gemini-x", apiKey = "AIza-secret-value",
+            dataPolicy = "NoTraining", rpm = 60, tpm = 1_000_000, costInPer1M = 0.1, costOutPer1M = 0.4, enabled = true, supportsPattern = false, supportsLengthLimits = true,
+        };
+        // Changing where CV text goes needs a recent re-authentication.
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PostAsync("/api/admin/ai/providers", body)).StatusCode);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync("/api/auth/step-up", new { password = TestApi.Password, code = TestApi.CurrentCode(admin.Secret) }), HttpStatusCode.OK);
+        var created = await admin.Client.PostAsync("/api/admin/ai/providers", body);
+        await TestClient.EnsureAsync(created, HttpStatusCode.Created);
+        var text = await created.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("AIza-secret-value", text, StringComparison.Ordinal);
+        var id = JsonDocument.Parse(text).RootElement.GetProperty("id").GetGuid();
+        var stored = await InOrgAsync(org, (db, _) => db.LlmProviders.AsNoTracking().SingleAsync());
+        Assert.DoesNotContain("AIza", System.Text.Encoding.UTF8.GetString(stored.ApiKeyEncrypted!), StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/ai/providers", body with { })).StatusCode); // same key
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/ai/providers", new
+        {
+            key = "plain", kind = "OpenAiCompatible", baseUrl = "http://insecure.example.test", model = "m", apiKey = "k", dataPolicy = "NoTraining",
+            rpm = 1, tpm = 1000, costInPer1M = 0, costOutPer1M = 0, enabled = true, supportsPattern = false, supportsLengthLimits = true,
+        })).StatusCode);
+
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/routes", new { routes = new[] { new { purpose = "extraction", providerId = id } } }), HttpStatusCode.OK);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/settings", new { monthlyBudgetUsd = 25, strictRedaction = true }), HttpStatusCode.OK);
+        var test = await admin.Client.PostAsync($"/api/admin/ai/providers/{id}/test");
+        await TestClient.EnsureAsync(test, HttpStatusCode.Accepted);
+        Assert.Equal(1, await InOrgAsync(org, (db, _) => db.PipelineJobs.CountAsync(j => j.Kind == PipelineKinds.LlmProviderTest && j.EntityId == id)));
+
+        var overview = await admin.Client.GetJsonAsync("/api/admin/ai");
+        Assert.Equal(25, overview.GetProperty("settings").GetProperty("monthlyBudgetUsd").GetDecimal());
+        Assert.True(overview.GetProperty("providers")[0].GetProperty("hasApiKey").GetBoolean());
+        Assert.Equal("extraction", overview.GetProperty("routes")[0].GetProperty("purpose").GetString());
+        Assert.DoesNotContain("AIza", overview.GetRawText(), StringComparison.Ordinal);
+        var actions = await InOrgAsync(org, (db, _) => db.AuditLog.Select(a => a.Action).ToListAsync());
+        Assert.Contains(AuditActions.AiProviderCreated, actions);
+        Assert.Contains(AuditActions.AiRoutesChanged, actions);
+        Assert.Contains(AuditActions.AiSettingsChanged, actions);
+
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.GetAsync("/api/admin/ai")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_provider_test_runs_in_the_worker_and_records_the_result()
+    {
+        var org = await _api.CreateOrgAsync();
+        _server.Given(Request.Create().WithPath("/t/chat/completions").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody("""{"ok":true,"note":null}""")));
+        var id = await ProviderAsync(org, "t", "/t");
+        await InOrgAsync(org, async (db, sp) =>
+        {
+            await db.LlmProviders.Where(p => p.Id == id).ExecuteUpdateAsync(u => u.SetProperty(p => p.TestStatus, LlmProviderTestStatus.Requested));
+            return await ActivatorUtilities.CreateInstance<LlmProviderTestStage>(sp).RunAsync(id, 0, default);
+        });
+        var p = await InOrgAsync(org, (db, _) => db.LlmProviders.AsNoTracking().SingleAsync());
+        Assert.Equal(LlmProviderTestStatus.Succeeded, p.TestStatus);
+        Assert.Contains("gpt-test", p.TestMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Health_reports_a_routed_provider_whose_test_failed()
+    {
+        var org = await _api.CreateOrgAsync();
+        var id = await ProviderAsync(org, "broken", "/broken");
+        await RouteAsync(org, id);
+        await InOrgAsync(org, (db, _) => db.LlmProviders.Where(p => p.Id == id).ExecuteUpdateAsync(u => u.SetProperty(p => p.TestStatus, LlmProviderTestStatus.Failed)));
+        var health = await _api.InScopeAsync(sp => TalentReservoir.Infrastructure.Health.LlmHealth.CheckAsync(sp.GetRequiredService<AppDbContext>(), DateTimeOffset.UtcNow, default));
+        Assert.Equal(Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded, health.Status);
+        Assert.Contains("failed its last test", health.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Redirects_are_not_followed_so_the_key_never_leaves_for_another_host()
+    {
+        _server.Given(Request.Create().UsingPost()).RespondWith(Response.Create().WithStatusCode(308).WithHeader("Location", "https://elsewhere.example.test/x"));
+        var http = _api.Factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(LlmProviderRouter.HttpClientName);
+        var e = await Assert.ThrowsAsync<LlmProviderConfigException>(() =>
+            new GeminiProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default));
+        Assert.Contains("redirects", e.Message, StringComparison.Ordinal);
+        Assert.Single(_server.LogEntries);
+    }
+
+    [Fact]
+    public async Task A_primary_that_cannot_be_built_falls_back_and_a_bad_key_makes_work_wait()
+    {
+        var org = await _api.CreateOrgAsync();
+        _server.Given(Request.Create().WithPath("/ok/chat/completions").UsingPost()).RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody(Extraction)));
+        var primary = await ProviderAsync(org, "nokey", "/never");
+        await InOrgAsync(org, (db, _) => db.LlmProviders.Where(p => p.Id == primary).ExecuteUpdateAsync(u => u.SetProperty(p => p.ApiKeyEncrypted, (byte[]?)null)));
+        await RouteAsync(org, primary, await ProviderAsync(org, "ok", "/ok"));
+        var key = await InOrgAsync(org, async (_, sp) => (await sp.GetRequiredService<ILlmProviderRouter>().ProviderForAsync(LlmPurpose.Extraction, default))!.Id);
+        Assert.Equal("ok", key);
+        Assert.Equal(TimeSpan.FromHours(1), LlmGateway.WaitFor(new LlmProviderConfigException("bad key")));
+    }
+}

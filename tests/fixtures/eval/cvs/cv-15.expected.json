@@ -1,0 +1,46 @@
+{
+  "full_name": "Yusuf Rahimi",
+  "location": {
+    "city": "Eastmere",
+    "country": "Placeholdia"
+  },
+  "total_years_experience": 1.9,
+  "experience": [
+    {
+      "title_normalized": "hr officer",
+      "company": "Lumen Industries",
+      "start": "2024-12",
+      "end": null,
+      "is_current": true
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Business Administration",
+      "institution": "University of Eastmere",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "Onboarding",
+    "Performance Management",
+    "HRIS",
+    "Employee Relations",
+    "Recruitment"
+  ],
+  "languages": [
+    {
+      "language": "French",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "English",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "CIPD Level 5",
+    "SHRM-CP"
+  ]
+}

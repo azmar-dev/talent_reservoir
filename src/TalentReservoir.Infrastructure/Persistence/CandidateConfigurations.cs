@@ -110,6 +110,12 @@ internal sealed class JobApplicationConfiguration : IEntityTypeConfiguration<Job
             .HasDatabaseName("ux_applications_candidate_job_document");
         b.HasIndex(x => new { x.OrgId, x.CandidateId, x.ReceivedAt }).IsDescending(false, false, true);
         b.HasIndex(x => new { x.OrgId, x.JobId, x.ReceivedAt }).IsDescending(false, false, true);
+        b.HasIndex(x => new { x.OrgId, x.JobId, x.FitScore }).IsDescending(false, false, true);
+        b.Property(x => x.FitBreakdownJson).HasColumnName("fit_breakdown").HasColumnType("jsonb");
+        // Postgres' row version: a score saved over a concurrent manual override fails instead of losing it.
+        b.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+        b.Property(x => x.ScoredModel).HasMaxLength(100);
+        b.Property(x => x.ScoredPromptVersion).HasMaxLength(40);
     }
 }
 
@@ -151,5 +157,110 @@ internal sealed class SearchOutboxEntryConfiguration : IEntityTypeConfiguration<
         b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.Entity).IsRequired().HasMaxLength(20);
         b.Property(x => x.Op).HasConversion<string>().HasMaxLength(8);
+    }
+}
+
+internal sealed class SkillConfiguration : IEntityTypeConfiguration<Skill>
+{
+    public void Configure(EntityTypeBuilder<Skill> b)
+    {
+        b.ToTable("skills");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.HasAlternateKey(x => new { x.OrgId, x.Id });
+        b.Property(x => x.Name).IsRequired().HasColumnType("citext").HasMaxLength(Skill.MaxNameLength);
+        b.HasIndex(x => new { x.OrgId, x.Name }).IsUnique();
+        b.HasIndex(x => x.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+        b.HasOne<Skill>().WithMany().HasForeignKey(x => new { x.OrgId, x.CanonicalId }).HasPrincipalKey(s => new { s.OrgId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CandidateSkillConfiguration : IEntityTypeConfiguration<CandidateSkill>
+{
+    public void Configure(EntityTypeBuilder<CandidateSkill> b)
+    {
+        b.ToTable("candidate_skills");
+        b.HasKey(x => new { x.CandidateId, x.SkillId });
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Skill>().WithMany().HasForeignKey(x => new { x.OrgId, x.SkillId }).HasPrincipalKey(s => new { s.OrgId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Years).HasPrecision(4, 1);
+        b.Property(x => x.Level).HasMaxLength(20);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(8);
+        b.HasIndex(x => new { x.OrgId, x.SkillId });
+    }
+}
+
+internal sealed class CandidateExperienceConfiguration : IEntityTypeConfiguration<CandidateExperience>
+{
+    public void Configure(EntityTypeBuilder<CandidateExperience> b)
+    {
+        b.ToTable("candidate_experience");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Title).HasMaxLength(200);
+        b.Property(x => x.TitleNormalized).HasMaxLength(120);
+        b.Property(x => x.Company).HasMaxLength(200);
+        b.Property(x => x.Industry).HasMaxLength(120);
+        b.Property(x => x.Seniority).HasMaxLength(20);
+        b.Property(x => x.StartDate).HasMaxLength(7);
+        b.Property(x => x.EndDate).HasMaxLength(7);
+        b.Property(x => x.Summary).HasMaxLength(600);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(8);
+        b.HasIndex(x => new { x.OrgId, x.CandidateId });
+        b.HasIndex(x => new { x.OrgId, x.TitleNormalized });
+    }
+}
+
+internal sealed class CandidateEducationConfiguration : IEntityTypeConfiguration<CandidateEducation>
+{
+    public void Configure(EntityTypeBuilder<CandidateEducation> b)
+    {
+        b.ToTable("candidate_education");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Level).HasMaxLength(12);
+        b.Property(x => x.Degree).HasMaxLength(200);
+        b.Property(x => x.Field).HasMaxLength(200);
+        b.Property(x => x.Institution).HasMaxLength(200);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(8);
+        b.HasIndex(x => new { x.OrgId, x.CandidateId });
+    }
+}
+
+internal sealed class CandidateLanguageConfiguration : IEntityTypeConfiguration<CandidateLanguage>
+{
+    public void Configure(EntityTypeBuilder<CandidateLanguage> b)
+    {
+        b.ToTable("candidate_languages");
+        b.HasKey(x => new { x.CandidateId, x.Language });
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Language).HasMaxLength(60);
+        b.Property(x => x.Proficiency).HasMaxLength(12);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(8);
+    }
+}
+
+internal sealed class CandidateCertificationConfiguration : IEntityTypeConfiguration<CandidateCertification>
+{
+    public void Configure(EntityTypeBuilder<CandidateCertification> b)
+    {
+        b.ToTable("candidate_certifications");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Name).HasMaxLength(200);
+        b.Property(x => x.Issuer).HasMaxLength(200);
+        b.Property(x => x.Source).HasConversion<string>().HasMaxLength(8);
+        b.HasIndex(x => new { x.OrgId, x.CandidateId });
     }
 }

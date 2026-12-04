@@ -18,6 +18,13 @@ public sealed partial record OrgSettings
     public IReadOnlyList<string> UiLanguages { get; init; } = ["en"];
     public IReadOnlyList<string> CvLanguages { get; init; } = ["en"];
 
+    /// <summary>Monthly AI spend cap in USD (doc 04 §2); null = no cap. When reached, live mail continues and backlog
+    /// AI work waits for the next month.</summary>
+    public decimal? AiMonthlyBudgetUsd { get; init; }
+
+    /// <summary>Also replace current employers with [EMPLOYER_n] for TrainingAllowed providers (doc 04 §3.3).</summary>
+    public bool AiStrictRedaction { get; init; }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -48,6 +55,8 @@ public sealed partial record OrgSettings
             errors["uiLanguages"] = "ISO 639-1 codes, at least one.";
         if (CvLanguages.Count == 0 || CvLanguages.Any(l => !Lang().IsMatch(l)))
             errors["cvLanguages"] = "ISO 639-1 codes, at least one.";
+        if (AiMonthlyBudgetUsd is < 0 or > 1_000_000)
+            errors["aiMonthlyBudgetUsd"] = "0 to 1,000,000 USD, or empty for no cap.";
         return errors;
     }
 

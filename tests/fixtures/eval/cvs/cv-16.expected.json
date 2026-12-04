@@ -1,0 +1,61 @@
+{
+  "full_name": "Clara Petrov",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 7.8,
+  "experience": [
+    {
+      "title_normalized": "reservoir engineer",
+      "company": "Foxglove Health Services",
+      "start": "2025-02",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "reservoir engineer",
+      "company": "Ironleaf Trading Co.",
+      "start": "2023-11",
+      "end": "2024-11",
+      "is_current": false
+    },
+    {
+      "title_normalized": "petroleum engineer",
+      "company": "Driftwood Partners",
+      "start": "2021-02",
+      "end": "2023-11",
+      "is_current": false
+    },
+    {
+      "title_normalized": "process engineer",
+      "company": "Tidewater Logistics",
+      "start": "2018-10",
+      "end": "2021-01",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Chemical Engineering",
+      "institution": "Lakeview College",
+      "graduation_year": 2017
+    }
+  ],
+  "skills": [
+    "Well Testing",
+    "Reservoir Simulation",
+    "Eclipse",
+    "HAZOP"
+  ],
+  "languages": [
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "IWCF Well Control"
+  ]
+}

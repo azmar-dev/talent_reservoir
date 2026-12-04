@@ -43,12 +43,12 @@ public sealed partial class DependencyReporter(
         {
             [DependencyNames.Clamd] = await probes.ClamdAsync(ct),
             [DependencyNames.Extractor] = await probes.ExtractorAsync(ct),
-            [DependencyNames.Llm] = probes.Llm(),
             [DependencyNames.Worker] = HealthCheckResult.Healthy("Running."),
         };
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        results[DependencyNames.Llm] = await Infrastructure.Health.LlmHealth.CheckAsync(db, clock.UtcNow, ct);
         var now = clock.UtcNow;
         foreach (var (name, result) in results)
         {

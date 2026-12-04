@@ -18,15 +18,59 @@ public static partial class LlmInputBuilder
 {
     public const int MaxExtractionChars = 24_000;
 
-    public static string ForExtraction(string text, string? defaultRegion, LlmDataPolicy policy)
+    /// <param name="candidateName">For TrainingAllowed providers: replaced with [CANDIDATE] (doc 04 §3.3).</param>
+    /// <param name="strict">Org setting "strict redaction": also current employers as [EMPLOYER_n] (TrainingAllowed only).</param>
+    public static string ForExtraction(string text, string? defaultRegion, LlmDataPolicy policy, string? candidateName = null, bool strict = false)
     {
-        _ = policy; // Phase 6: [CANDIDATE] for TrainingAllowed
+        // Name words are taken before redaction: the email local part is one of their sources (doc 04 §3.3).
+        var names = policy == LlmDataPolicy.TrainingAllowed
+            ? string.Join(' ', new[] { candidateName, NameHeuristic.FromEmails(ContactScanner.Emails(text).Select(e => e.Normalized)) }.OfType<string>())
+            : null;
+        return ForPolicy(text, defaultRegion, policy, names, strict, MaxExtractionChars);
+    }
+
+    /// <summary>Contacts always; for TrainingAllowed also the given name words and, if strict, current employers.</summary>
+    public static string ForPolicy(string text, string? defaultRegion, LlmDataPolicy policy, string? names, bool strict, int maxChars)
+    {
         // Redact before cutting, so nothing is split at the cut into an unrecognisable half.
         var redacted = Redact(text, defaultRegion);
-        return redacted.Length <= MaxExtractionChars ? redacted : redacted[..MaxExtractionChars];
+        if (policy == LlmDataPolicy.TrainingAllowed)
+        {
+            redacted = NameHeuristic.Redact(redacted, names);
+            if (strict) redacted = RedactCurrentEmployers(redacted);
+        }
+        return redacted.Length <= maxChars ? redacted : redacted[..maxChars];
     }
 
     /// <exception cref="RegexMatchTimeoutException">The text could not be fully checked: do not send it.</exception>
+    /// <summary>
+    /// "… at Company" / "… @ Company" on lines that say Present, Current or Now become [EMPLOYER_n], every mention of
+    /// that company too. A heuristic: layouts that put the company elsewhere are not caught (ADR 0012).
+    /// </summary>
+    public static string RedactCurrentEmployers(string text)
+    {
+        var employers = new List<string>();
+        foreach (var line in text.Split('\n'))
+        {
+            if (!CurrentLine().IsMatch(line)) continue;
+            foreach (Match m in AtCompany().Matches(line))
+            {
+                var name = m.Groups["c"].Value.Trim();
+                if (name.Length >= 3 && !employers.Contains(name, StringComparer.OrdinalIgnoreCase)) employers.Add(name);
+            }
+        }
+        for (var i = 0; i < employers.Count; i++)
+            text = Regex.Replace(text, @"(?<![\p{L}\p{N}])" + Regex.Escape(employers[i]) + @"(?![\p{L}\p{N}])", $"[EMPLOYER_{i + 1}]",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        return text;
+    }
+
+    [GeneratedRegex(@"(?i)\b(?:present|current|currently|now|to date|ongoing)\b", RegexOptions.CultureInvariant, 250)]
+    private static partial Regex CurrentLine();
+
+    [GeneratedRegex(@"(?:\s(?:at|@)\s+)(?<c>\p{Lu}[\p{L}\p{N}&.'’-]*(?:\s+(?:&\s+)?\p{Lu}[\p{L}\p{N}&.'’-]*){0,4})", RegexOptions.CultureInvariant, 250)]
+    private static partial Regex AtCompany();
+
     public static string Redact(string text, string? defaultRegion)
     {
         if (text.Length > ContactScanner.MaxInput) text = text[..ContactScanner.MaxInput];

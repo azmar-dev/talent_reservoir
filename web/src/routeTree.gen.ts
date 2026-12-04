@@ -20,6 +20,7 @@ import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgo
 import { Route as PublicLockAccountRouteImport } from './routes/_public/lock-account'
 import { Route as PublicResetPasswordRouteImport } from './routes/_public/reset-password'
 import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
+import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
@@ -84,6 +85,11 @@ const PublicSetup2faRoute = PublicSetup2faRouteImport.update({
   path: '/setup-2fa',
   getParentRoute: () => PublicRoute,
 } as any)
+const AppAdminAiRoute = AppAdminAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/lock-account': typeof PublicLockAccountRoute
   '/reset-password': typeof PublicResetPasswordRoute
   '/setup-2fa': typeof PublicSetup2faRoute
+  '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/lock-account': typeof PublicLockAccountRoute
   '/reset-password': typeof PublicResetPasswordRoute
   '/setup-2fa': typeof PublicSetup2faRoute
+  '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/_public/reset-password': typeof PublicResetPasswordRoute
   '/_public/setup-2fa': typeof PublicSetup2faRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/ai': typeof AppAdminAiRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/lock-account'
     | '/reset-password'
     | '/setup-2fa'
+    | '/admin/ai'
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/pipeline'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/lock-account'
     | '/reset-password'
     | '/setup-2fa'
+    | '/admin/ai'
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/pipeline'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_public/reset-password'
     | '/_public/setup-2fa'
     | '/_app/'
+    | '/_app/admin/ai'
     | '/_app/admin/audit'
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
@@ -353,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicSetup2faRouteImport
       parentRoute: typeof PublicRoute
     }
+    '/_app/admin/ai': {
+      id: '/_app/admin/ai'
+      path: '/ai'
+      fullPath: '/admin/ai'
+      preLoaderRoute: typeof AppAdminAiRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/audit': {
       id: '/_app/admin/audit'
       path: '/audit'
@@ -427,6 +446,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAdminRouteChildren {
+  AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
@@ -435,6 +455,7 @@ interface AppAdminRouteChildren {
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminAiRoute: AppAdminAiRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,

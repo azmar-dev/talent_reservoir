@@ -1,0 +1,44 @@
+{
+  "full_name": "Jonas Novak",
+  "location": {
+    "city": "Riverton",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 1.1,
+  "experience": [
+    {
+      "title_normalized": "process engineer",
+      "company": "Harbor Engineering",
+      "start": "2025-10",
+      "end": null,
+      "is_current": true
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Petroleum Engineering",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2025
+    }
+  ],
+  "skills": [
+    "Eclipse",
+    "HYSYS",
+    "MATLAB",
+    "HAZOP",
+    "Well Testing",
+    "Petrel",
+    "Reservoir Simulation"
+  ],
+  "languages": [
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "IWCF Well Control",
+    "NEBOSH"
+  ]
+}

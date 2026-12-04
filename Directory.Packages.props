@@ -21,6 +21,7 @@
     <PackageVersion Include="WireMock.Net" Version="2.35.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.44" />
+    <PackageVersion Include="NJsonSchema" Version="11.6.2" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

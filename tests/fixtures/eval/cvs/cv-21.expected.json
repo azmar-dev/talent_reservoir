@@ -1,0 +1,66 @@
+{
+  "full_name": "Petra Osei",
+  "location": {
+    "city": "Northbridge",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 11.3,
+  "experience": [
+    {
+      "title_normalized": "hr generalist",
+      "company": "Driftwood Labs",
+      "start": "2022-11",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "recruiter",
+      "company": "Driftwood Health Services",
+      "start": "2020-08",
+      "end": "2022-11",
+      "is_current": false
+    },
+    {
+      "title_normalized": "hr manager",
+      "company": "Bluefield Engineering",
+      "start": "2017-02",
+      "end": "2020-07",
+      "is_current": false
+    },
+    {
+      "title_normalized": "hr manager",
+      "company": "Keystone Industries",
+      "start": "2015-06",
+      "end": "2017-02",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Human Resources",
+      "institution": "Port Fable Institute of Technology",
+      "graduation_year": 2014
+    }
+  ],
+  "skills": [
+    "Performance Management",
+    "Onboarding",
+    "HRIS",
+    "Payroll",
+    "Labour Law",
+    "Employee Relations",
+    "Microsoft Excel"
+  ],
+  "languages": [
+    {
+      "language": "French",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "English",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": []
+}

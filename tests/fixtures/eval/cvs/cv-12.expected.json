@@ -1,0 +1,56 @@
+{
+  "full_name": "Elif Fontaine",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 8.6,
+  "experience": [
+    {
+      "title_normalized": "accountant",
+      "company": "Foxglove Health Services",
+      "start": "2022-11",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "finance manager",
+      "company": "Harbor Engineering",
+      "start": "2020-09",
+      "end": "2022-08",
+      "is_current": false
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Quarry Labs",
+      "start": "2018-01",
+      "end": "2020-09",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Accounting",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2018
+    }
+  ],
+  "skills": [
+    "Auditing",
+    "ERPNext",
+    "Microsoft Excel",
+    "Payroll",
+    "Financial Reporting",
+    "Tax Compliance"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "CMA"
+  ]
+}

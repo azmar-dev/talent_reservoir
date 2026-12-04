@@ -1,0 +1,49 @@
+{
+  "full_name": "Mateo Okafor",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 4.6,
+  "experience": [
+    {
+      "title_normalized": "backend developer",
+      "company": "Ironleaf Holdings",
+      "start": "2023-02",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Juniper Partners",
+      "start": "2022-03",
+      "end": "2023-01",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Software Engineering",
+      "institution": "University of Eastmere",
+      "graduation_year": 2021
+    }
+  ],
+  "skills": [
+    "React",
+    "PostgreSQL",
+    "AWS",
+    "Docker"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Basic"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": []
+}

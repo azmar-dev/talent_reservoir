@@ -1,0 +1,67 @@
+{
+  "full_name": "Nadia Achebe",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 6.8,
+  "experience": [
+    {
+      "title_normalized": "business development officer",
+      "company": "Bluefield Holdings",
+      "start": "2026-01",
+      "end": "2025-10",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales manager",
+      "company": "Oakridge Labs",
+      "start": "2024-06",
+      "end": "2025-12",
+      "is_current": false
+    },
+    {
+      "title_normalized": "business development officer",
+      "company": "Juniper Group",
+      "start": "2022-04",
+      "end": "2024-05",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales manager",
+      "company": "Oakridge Group",
+      "start": "2018-10",
+      "end": "2022-04",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Diploma",
+      "field": "Business Administration",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2016
+    }
+  ],
+  "skills": [
+    "Microsoft Excel",
+    "Key Account Management",
+    "Negotiation",
+    "Salesforce"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    },
+    {
+      "language": "German",
+      "proficiency": "Basic"
+    },
+    {
+      "language": "Arabic",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": []
+}

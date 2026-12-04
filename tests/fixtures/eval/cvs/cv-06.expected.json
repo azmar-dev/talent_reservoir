@@ -1,0 +1,48 @@
+{
+  "full_name": "Aisha Abara",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 2.5,
+  "experience": [
+    {
+      "title_normalized": "accountant",
+      "company": "Keystone Logistics",
+      "start": "2024-05",
+      "end": null,
+      "is_current": true
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Accounting",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "IFRS",
+    "Auditing",
+    "Financial Reporting",
+    "Payroll",
+    "Budgeting",
+    "Reconciliation",
+    "ERPNext"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "CMA",
+    "ACCA"
+  ]
+}

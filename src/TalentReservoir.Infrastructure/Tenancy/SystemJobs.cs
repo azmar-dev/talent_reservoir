@@ -28,5 +28,7 @@ public static class SystemJobs
         "src/TalentReservoir.Infrastructure/Mail/MailSourceClaimer.cs", // claims due mail_sources: returns id + org_id only
         "src/TalentReservoir.Infrastructure/Pipeline/PipelineScheduler.cs", // claims due pipeline_jobs (routing columns only); enqueue uses the tenant's org_id
         "src/TalentReservoir.Infrastructure/Candidates/CandidateLocks.cs", // per-org advisory lock and candidate_code_sequences upsert: org_id from the tenant context
+        "src/TalentReservoir.Infrastructure/Health/LlmHealth.cs", // counts across orgs for the system health page: no rows, no content
+        "src/TalentReservoir.Infrastructure/Candidates/SkillCatalog.cs", // trigram lookup and insert-if-absent on skills: org_id from the tenant context
     };
 }

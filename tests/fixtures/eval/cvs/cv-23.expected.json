@@ -1,0 +1,54 @@
+{
+  "full_name": "Amara Sato",
+  "location": {
+    "city": "Eastmere",
+    "country": "Placeholdia"
+  },
+  "total_years_experience": 3.0,
+  "experience": [
+    {
+      "title_normalized": "account manager",
+      "company": "Juniper Group",
+      "start": "2025-04",
+      "end": "2025-03",
+      "is_current": false
+    },
+    {
+      "title_normalized": "business development officer",
+      "company": "Pinecrest Industries",
+      "start": "2022-03",
+      "end": "2025-04",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Master",
+      "field": "Marketing",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2020
+    }
+  ],
+  "skills": [
+    "Market Research",
+    "CRM",
+    "Lead Generation",
+    "Salesforce",
+    "Negotiation"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    },
+    {
+      "language": "German",
+      "proficiency": "Basic"
+    },
+    {
+      "language": "French",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": []
+}

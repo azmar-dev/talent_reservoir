@@ -1,0 +1,53 @@
+{
+  "full_name": "Dev Hosseini",
+  "location": {
+    "city": "Port Fable",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 2.8,
+  "experience": [
+    {
+      "title_normalized": "sales executive",
+      "company": "Evergreen Industries",
+      "start": "2024-05",
+      "end": "2025-01",
+      "is_current": false
+    },
+    {
+      "title_normalized": "sales manager",
+      "company": "Acorn Systems",
+      "start": "2022-03",
+      "end": "2024-05",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "PhD",
+      "field": "Marketing",
+      "institution": "University of Eastmere",
+      "graduation_year": 2020
+    },
+    {
+      "level": "Bachelor",
+      "field": "Marketing",
+      "institution": "Lakeview College",
+      "graduation_year": 2017
+    }
+  ],
+  "skills": [
+    "Market Research",
+    "CRM",
+    "Negotiation",
+    "Microsoft Excel"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "Certified Sales Professional"
+  ]
+}

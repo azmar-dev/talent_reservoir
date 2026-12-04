@@ -1,0 +1,61 @@
+{
+  "full_name": "Zara Kaur",
+  "location": {
+    "city": "Riverton",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 14.0,
+  "experience": [
+    {
+      "title_normalized": "software engineer",
+      "company": "Bluefield Group",
+      "start": "2022-11",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "devops engineer",
+      "company": "Cobalt Group",
+      "start": "2019-01",
+      "end": "2022-11",
+      "is_current": false
+    },
+    {
+      "title_normalized": "software engineer",
+      "company": "Pinecrest Group",
+      "start": "2016-08",
+      "end": "2018-10",
+      "is_current": false
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Keystone Group",
+      "start": "2012-08",
+      "end": "2016-08",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Computer Science",
+      "institution": "Lakeview College",
+      "graduation_year": 2012
+    }
+  ],
+  "skills": [
+    "Linux",
+    "Docker",
+    "Kubernetes",
+    "Git",
+    "TypeScript",
+    "C#"
+  ],
+  "languages": [
+    {
+      "language": "Arabic",
+      "proficiency": "Fluent"
+    }
+  ],
+  "certifications": []
+}

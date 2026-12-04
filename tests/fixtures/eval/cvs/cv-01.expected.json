@@ -1,0 +1,66 @@
+{
+  "full_name": "Sam Kowalski",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 5.1,
+  "experience": [
+    {
+      "title_normalized": "backend developer",
+      "company": "Cobalt Group",
+      "start": "2026-01",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Redwood Group",
+      "start": "2024-09",
+      "end": "2026-01",
+      "is_current": false
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Keystone Holdings",
+      "start": "2022-11",
+      "end": "2024-08",
+      "is_current": false
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Lumen Systems",
+      "start": "2021-08",
+      "end": "2022-10",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Computer Science",
+      "institution": "Northbridge University",
+      "graduation_year": 2020
+    }
+  ],
+  "skills": [
+    "C#",
+    "Git",
+    "TypeScript",
+    "Python",
+    "AWS",
+    "Kubernetes",
+    "PostgreSQL",
+    "Linux"
+  ],
+  "languages": [
+    {
+      "language": "French",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": [
+    "AWS Certified Solutions Architect",
+    "Certified Kubernetes Administrator"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "full_name": "Lena Berg",
+  "location": {
+    "city": "Eastmere",
+    "country": "Placeholdia"
+  },
+  "total_years_experience": 8.5,
+  "experience": [
+    {
+      "title_normalized": "petroleum engineer",
+      "company": "Northwind Trading Co.",
+      "start": "2024-12",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "process engineer",
+      "company": "Granite Industries",
+      "start": "2022-02",
+      "end": "2024-12",
+      "is_current": false
+    },
+    {
+      "title_normalized": "petroleum engineer",
+      "company": "Bluefield Group",
+      "start": "2018-05",
+      "end": "2022-02",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Chemical Engineering",
+      "institution": "Northbridge University",
+      "graduation_year": 2016
+    }
+  ],
+  "skills": [
+    "MATLAB",
+    "HYSYS",
+    "Reservoir Simulation",
+    "HAZOP",
+    "Production Optimization",
+    "Eclipse"
+  ],
+  "languages": [
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    }
+  ],
+  "certifications": [
+    "NEBOSH"
+  ]
+}

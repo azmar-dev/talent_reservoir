@@ -1,0 +1,56 @@
+{
+  "full_name": "Maria Valdez",
+  "location": {
+    "city": "Port Fable",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 2.8,
+  "experience": [
+    {
+      "title_normalized": "site engineer",
+      "company": "Meridian Industries",
+      "start": "2025-08",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "structural engineer",
+      "company": "Evergreen Systems",
+      "start": "2023-11",
+      "end": "2025-05",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Civil Engineering",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "Structural Analysis",
+    "AutoCAD",
+    "Microsoft Project",
+    "Revit",
+    "Quantity Surveying",
+    "ETABS",
+    "Site Supervision",
+    "Primavera P6"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    },
+    {
+      "language": "German",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": [
+    "PMP",
+    "NEBOSH"
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "full_name": "Karim Delgado",
+  "location": {
+    "city": "Port Fable",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 9.5,
+  "experience": [
+    {
+      "title_normalized": "frontend developer",
+      "company": "Harbor Industries",
+      "start": "2025-05",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "backend developer",
+      "company": "Bluefield Labs",
+      "start": "2023-03",
+      "end": "2025-04",
+      "is_current": false
+    },
+    {
+      "title_normalized": "software engineer",
+      "company": "Silverline Holdings",
+      "start": "2020-07",
+      "end": "2023-02",
+      "is_current": false
+    },
+    {
+      "title_normalized": "software engineer",
+      "company": "Northwind Trading Co.",
+      "start": "2016-12",
+      "end": "2020-04",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Computer Science",
+      "institution": "University of Eastmere",
+      "graduation_year": 2015
+    }
+  ],
+  "skills": [
+    "PostgreSQL",
+    "TypeScript",
+    "Kubernetes",
+    "C#"
+  ],
+  "languages": [
+    {
+      "language": "Arabic",
+      "proficiency": "Fluent"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": []
+}

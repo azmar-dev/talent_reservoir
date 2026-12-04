@@ -1,0 +1,52 @@
+{
+  "full_name": "Hana Farouk",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 3.3,
+  "experience": [
+    {
+      "title_normalized": "project engineer",
+      "company": "Harbor Labs",
+      "start": "2024-05",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "site engineer",
+      "company": "Silverline Systems",
+      "start": "2023-04",
+      "end": "2024-02",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Civil Engineering",
+      "institution": "Northbridge University",
+      "graduation_year": 2021
+    }
+  ],
+  "skills": [
+    "Structural Analysis",
+    "Site Supervision",
+    "Quantity Surveying",
+    "Microsoft Project",
+    "ETABS",
+    "Primavera P6",
+    "AutoCAD",
+    "Revit"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": [
+    "PMP",
+    "NEBOSH"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "full_name": "Mina Moreau",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 4.3,
+  "experience": [
+    {
+      "title_normalized": "hr generalist",
+      "company": "Juniper Group",
+      "start": "2023-08",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "hr officer",
+      "company": "Lumen Engineering",
+      "start": "2022-07",
+      "end": "2023-08",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Diploma",
+      "field": "Human Resources",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "Performance Management",
+    "Labour Law",
+    "Onboarding",
+    "Microsoft Excel",
+    "Recruitment",
+    "Payroll",
+    "Employee Relations"
+  ],
+  "languages": [
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Professional"
+    },
+    {
+      "language": "English",
+      "proficiency": "Fluent"
+    }
+  ],
+  "certifications": [
+    "SHRM-CP"
+  ]
+}

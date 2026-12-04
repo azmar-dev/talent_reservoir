@@ -72,7 +72,8 @@
     "skip": "Skip to content",
     "jobs": "Jobs",
     "sources": "Mail sources",
-    "pipeline": "Pipeline"
+    "pipeline": "Pipeline",
+    "ai": "AI"
   },
   "auth": {
     "login": {
@@ -426,7 +427,11 @@
         "attachment.scan": "Virus scan",
         "attachment.extract": "Extract text and safe PDF",
         "attachment.resolve": "Match candidate and application",
-        "document.llm_extract": "AI extraction"
+        "document.llm_extract": "AI extraction",
+        "candidate.profile": "Build candidate profile",
+        "application.score": "Score application",
+        "job.rescore": "Re-score after rubric change",
+        "llm.provider_test": "AI provider test"
       },
       "failuresTitle": "Failed steps",
       "failuresIntro": "These steps failed 6 times in a row. Fix the cause (for example a stopped scanner or an expired mailbox credential), then retry.",
@@ -469,6 +474,94 @@
         "Empty": "Empty file"
       },
       "stageCol": "Stage"
+    },
+    "ai": {
+      "title": "AI",
+      "intro": "Hosted AI providers for extraction and scoring, which provider serves each purpose, the monthly budget, and spend. CV text is redacted before it is sent; contact details never are.",
+      "add": "Add provider",
+      "none": "No AI provider yet. CVs wait for AI extraction until one is configured and routed.",
+      "noRoutes": "No purpose is routed to a provider: AI extraction and scoring are waiting.",
+      "addTitle": "Add AI provider",
+      "editTitle": "Edit AI provider",
+      "key": "Key",
+      "keyHint": "A short name, e.g. gemini-main.",
+      "keyInvalid": "Use letters, digits, '-' or '_' (at most 40).",
+      "kindLabel": "Type",
+      "kind": {
+        "Gemini": "Google Gemini",
+        "OpenAiCompatible": "OpenAI-compatible"
+      },
+      "baseUrl": "Base URL",
+      "urlInvalid": "Use an https:// URL without user name, query or fragment.",
+      "model": "Model",
+      "apiKey": "API key",
+      "apiKeyKeep": "Leave empty to keep the stored key. Required when the base URL changes.",
+      "apiKeyRequired": "Enter the API key.",
+      "policyLabel": "Data policy",
+      "policyHint": "Set it after reading the provider's terms. With \"may train\", names are also replaced before sending.",
+      "policy": {
+        "TrainingAllowed": "May train on data",
+        "NoTraining": "Does not train on data"
+      },
+      "rpm": "Requests per minute",
+      "tpm": "Tokens per minute",
+      "costIn": "Cost per 1M input tokens (USD)",
+      "costOut": "Cost per 1M output tokens (USD)",
+      "enabled": "Enabled",
+      "supportsLengthLimits": "Supports length limits in the response schema",
+      "supportsPattern": "Supports patterns in the response schema",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "disabled": "Disabled",
+      "saved": "Saved.",
+      "testButton": "Test",
+      "test": {
+        "Never": "Not tested",
+        "Requested": "Testing…",
+        "Succeeded": "Connected",
+        "Failed": "Test failed"
+      },
+      "testedAt": "tested {{at}}",
+      "limits": "{{rpm}} requests / {{tpm}} tokens per minute",
+      "costs": "{{input}} in / {{output}} out per 1M tokens",
+      "routingTitle": "Routing",
+      "routingIntro": "Which provider serves each purpose, and the fallback used when it is unavailable.",
+      "purposeCol": "Purpose",
+      "providerCol": "Provider",
+      "fallbackCol": "Fallback",
+      "noProvider": "None (work waits)",
+      "noFallback": "No fallback",
+      "providerFor": "Provider for {{purpose}}",
+      "fallbackFor": "Fallback for {{purpose}}",
+      "saveRouting": "Save routing",
+      "purpose": {
+        "extraction": "CV extraction",
+        "scoring": "Job fit scoring",
+        "attribution": "Job attribution",
+        "post_writing": "Job post writing"
+      },
+      "budgetTitle": "Budget and redaction",
+      "budgetIntro": "When the month's spend reaches the cap, new mail is still processed; backlog AI work waits for the next month.",
+      "budgetLabel": "Monthly budget (USD)",
+      "budgetHint": "Empty for no cap.",
+      "budgetInvalid": "Enter a positive amount or leave it empty.",
+      "budgetReached": "This month's AI budget is used up: backlog work is waiting.",
+      "strict": "Strict redaction",
+      "strictHint": "For providers that may train on data, also replace current employers with placeholders.",
+      "spendTitle": "Spend",
+      "spendMonth": "This month: {{amount}}",
+      "spendToday": "today: {{amount}}",
+      "budgetUsed": "{{percent}}% of the budget",
+      "byPurpose": "This month by purpose",
+      "byProvider": "This month by provider",
+      "byDay": "Last 30 days",
+      "noSpend": "No AI calls yet.",
+      "calls": "Calls",
+      "invalid": "Invalid answers",
+      "tokensIn": "Input tokens",
+      "tokensOut": "Output tokens",
+      "cost": "Cost"
     }
   },
   "home": {

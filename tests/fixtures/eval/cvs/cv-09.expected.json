@@ -1,0 +1,69 @@
+{
+  "full_name": "Omar Haddad",
+  "location": {
+    "city": "Lakeview",
+    "country": "Fictonia"
+  },
+  "total_years_experience": 8.2,
+  "experience": [
+    {
+      "title_normalized": "hr officer",
+      "company": "Silverline Engineering",
+      "start": "2025-05",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "hr officer",
+      "company": "Lumen Health Services",
+      "start": "2023-05",
+      "end": "2025-04",
+      "is_current": false
+    },
+    {
+      "title_normalized": "hr manager",
+      "company": "Lumen Logistics",
+      "start": "2020-10",
+      "end": "2023-02",
+      "is_current": false
+    },
+    {
+      "title_normalized": "hr officer",
+      "company": "Keystone Group",
+      "start": "2018-04",
+      "end": "2020-10",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Master",
+      "field": "Human Resources",
+      "institution": "Lakeview College",
+      "graduation_year": 2018
+    },
+    {
+      "level": "Bachelor",
+      "field": "Human Resources",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2015
+    }
+  ],
+  "skills": [
+    "Payroll",
+    "Employee Relations",
+    "Performance Management",
+    "HRIS",
+    "Labour Law"
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "CIPD Level 5",
+    "SHRM-CP"
+  ]
+}

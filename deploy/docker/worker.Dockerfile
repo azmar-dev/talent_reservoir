@@ -13,6 +13,7 @@ COPY src/TalentReservoir.Worker/*.csproj src/TalentReservoir.Worker/
 RUN dotnet restore src/TalentReservoir.Worker/TalentReservoir.Worker.csproj
 COPY src/ src/
 COPY prompts/ prompts/
+COPY schemas/ schemas/
 ARG VERSION=0.1.0-dev
 RUN dotnet publish src/TalentReservoir.Worker/TalentReservoir.Worker.csproj -c Release --no-restore \
       -p:InformationalVersion=${VERSION} -o /app

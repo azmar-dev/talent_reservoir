@@ -1,0 +1,49 @@
+{
+  "full_name": "Felix Lindqvist",
+  "location": {
+    "city": "Northbridge",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 2.2,
+  "experience": [
+    {
+      "title_normalized": "site engineer",
+      "company": "Bluefield Labs",
+      "start": "2024-08",
+      "end": null,
+      "is_current": true
+    }
+  ],
+  "education": [
+    {
+      "level": "Bachelor",
+      "field": "Civil Engineering",
+      "institution": "Lakeview College",
+      "graduation_year": 2022
+    }
+  ],
+  "skills": [
+    "Microsoft Project",
+    "Quantity Surveying",
+    "ETABS",
+    "Site Supervision",
+    "Revit"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "Turkish",
+      "proficiency": "Intermediate"
+    },
+    {
+      "language": "French",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": [
+    "NEBOSH"
+  ]
+}

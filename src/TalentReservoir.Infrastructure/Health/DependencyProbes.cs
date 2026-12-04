@@ -114,9 +114,4 @@ public sealed class SandboxProbes(IHttpClientFactory http, TalentReservoirSettin
             return HealthCheckResult.Unhealthy("Unreachable.", ex);
         }
     }
-
-    /// <summary>No provider until Phase 6: reported as Degraded, never as Healthy.</summary>
-#pragma warning disable CA1822 // kept as an instance member: Phase 6 replaces it with a real probe
-    public HealthCheckResult Llm() => HealthCheckResult.Degraded("No LLM provider configured yet (Phase 6).");
-#pragma warning restore CA1822
 }

@@ -1,0 +1,33 @@
+Kenji Larsen
+Northbridge, Exampleland
+kenji.larsen@example.test | +1 202 555 0107
+
+Professional Summary
+Software Engineer with experience in Kubernetes, C#. Looking for a challenging role.
+
+Professional Experience
+Ironleaf Trading Co., Lakeview
+Software Engineer
+07/2024 - Present
+- Responsible for kubernetes and kubernetes; reported to the department head.
+
+Meridian Logistics, Lakeview
+Frontend Developer
+04/2021 - 07/2024
+- Responsible for c# and react; reported to the department head.
+
+Academic Background
+Higher Diploma, Software Engineering, Lakeview College, 2020
+
+Technical Skills
+Kubernetes • C# • React • Python
+
+CERTIFICATIONS
+- Certified Kubernetes Administrator
+- AWS Certified Solutions Architect
+
+Languages
+English: fluent
+Kurdish: native
+
+References available on request.

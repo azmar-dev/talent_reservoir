@@ -1,0 +1,34 @@
+Sam Kowalski
+Backend Developer | Westvale, Samplestan
+sam.kowalski@example.test | +1 202 555 0101
+
+Summary
+Software Engineer with experience in C#, Git. Looking for a challenging role.
+
+Work History
+2026-01 to present: Backend Developer at Cobalt Group
+  Responsible for python and python; reported to the department head.
+
+2024-09 to 2026-01: Frontend Developer at Redwood Group
+  Responsible for typescript and c#; reported to the department head.
+
+2022-11 to 2024-08: Frontend Developer at Keystone Holdings
+  Responsible for git and c#; reported to the department head.
+
+2021-08 to 2022-10: Frontend Developer at Lumen Systems
+  Responsible for linux and python; reported to the department head.
+
+Education
+Bachelor of Science in Computer Science, Northbridge University, 2020
+
+Skills
+C#, Git, TypeScript, Python, AWS, Kubernetes, PostgreSQL, Linux
+
+Certificates
+- AWS Certified Solutions Architect
+- Certified Kubernetes Administrator
+
+Languages
+French: intermediate (B1)
+
+References available on request.

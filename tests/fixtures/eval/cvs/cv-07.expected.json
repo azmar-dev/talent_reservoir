@@ -1,0 +1,52 @@
+{
+  "full_name": "Kenji Larsen",
+  "location": {
+    "city": "Northbridge",
+    "country": "Exampleland"
+  },
+  "total_years_experience": 5.6,
+  "experience": [
+    {
+      "title_normalized": "software engineer",
+      "company": "Ironleaf Trading Co.",
+      "start": "2024-07",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "frontend developer",
+      "company": "Meridian Logistics",
+      "start": "2021-04",
+      "end": "2024-07",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Diploma",
+      "field": "Software Engineering",
+      "institution": "Lakeview College",
+      "graduation_year": 2020
+    }
+  ],
+  "skills": [
+    "Kubernetes",
+    "C#",
+    "React",
+    "Python"
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "proficiency": "Fluent"
+    },
+    {
+      "language": "Kurdish",
+      "proficiency": "Native"
+    }
+  ],
+  "certifications": [
+    "Certified Kubernetes Administrator",
+    "AWS Certified Solutions Architect"
+  ]
+}

@@ -81,6 +81,8 @@ internal sealed class CvDocumentConfiguration : IEntityTypeConfiguration<CvDocum
         b.Property(x => x.ExtractionModel).HasMaxLength(100);
         b.Property(x => x.ExtractionPromptVersion).HasMaxLength(40);
         b.Property(x => x.ExtractionSchemaVersion).HasMaxLength(40);
+        b.Property(x => x.ExtractionStatus).HasConversion<string>().HasMaxLength(8);
+        b.Property(x => x.ExtractionError).HasMaxLength(500);
         b.Property(x => x.Kind).IsRequired().HasMaxLength(CvDocument.MaxKindLength);
         b.Property(x => x.Language).HasMaxLength(CvDocument.MaxLanguageLength);
         b.Property(x => x.TextContent).IsRequired();

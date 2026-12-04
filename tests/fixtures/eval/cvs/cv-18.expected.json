@@ -1,0 +1,50 @@
+{
+  "full_name": "Sofia Mensah",
+  "location": {
+    "city": "Westvale",
+    "country": "Samplestan"
+  },
+  "total_years_experience": 5.7,
+  "experience": [
+    {
+      "title_normalized": "accounts payable specialist",
+      "company": "Meridian Engineering",
+      "start": "2024-02",
+      "end": null,
+      "is_current": true
+    },
+    {
+      "title_normalized": "accountant",
+      "company": "Silverline Health Services",
+      "start": "2021-02",
+      "end": "2024-01",
+      "is_current": false
+    }
+  ],
+  "education": [
+    {
+      "level": "Diploma",
+      "field": "Accounting",
+      "institution": "Westvale Polytechnic",
+      "graduation_year": 2021
+    }
+  ],
+  "skills": [
+    "SAP",
+    "Microsoft Excel",
+    "Auditing",
+    "Tax Compliance",
+    "ERPNext",
+    "Financial Reporting",
+    "IFRS"
+  ],
+  "languages": [
+    {
+      "language": "German",
+      "proficiency": "Intermediate"
+    }
+  ],
+  "certifications": [
+    "CPA"
+  ]
+}

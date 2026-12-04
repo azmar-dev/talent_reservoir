@@ -12,12 +12,13 @@ public static class LlmPurpose
     public const string Scoring = "scoring";
     public const string Attribution = "attribution";
     public const string PostWriting = "post_writing";
+    public const string Test = "test";
 }
 
 /// <summary>
-/// A hosted model behind one interface (doc 04 §1). Implementations translate the canonical schema for their API and
-/// validate every answer against it (ADR 0001). Callers send text built by the input builder only: never files, never
-/// contact details (rules 3 and 4).
+/// A hosted model behind one interface (doc 04 §1). Implementations translate the canonical schema for their API
+/// (ADR 0001); the caller validates every answer against the canonical schema. Callers send text built by the input
+/// builder only: never files, never contact details (rules 3 and 4).
 /// </summary>
 public interface ILlmProvider
 {
@@ -26,6 +27,9 @@ public interface ILlmProvider
 
     LlmDataPolicy DataPolicy { get; }
 
+    /// <exception cref="LlmUnavailableException">Rate limit or outage: try again later.</exception>
+    /// <exception cref="LlmProviderException">The provider refused the request (key, model, quota): needs an admin.</exception>
+    /// <exception cref="LlmInvalidOutputException">The answer was not JSON (the caller may repair once).</exception>
     Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest request, CancellationToken ct);
 
     /// <summary>Optional: providers without a batch API throw <see cref="NotSupportedException"/>.</summary>
@@ -36,23 +40,52 @@ public interface ILlmProvider
 
 /// <param name="SchemaName">Canonical schema, e.g. "cv_extraction.v1" (schemas/*.json).</param>
 /// <param name="PromptVersion">Stored with the result (rule 5).</param>
+/// <param name="SystemPrompt">The rules; <paramref name="Input"/> carries the data in tags.</param>
 public sealed record LlmJsonRequest(string Purpose, string SchemaName, string PromptVersion, string SystemPrompt, string Input)
 {
     /// <summary>No input text: it is CV content (rule 9).</summary>
     public override string ToString() => $"LlmJsonRequest {{ Purpose = {Purpose}, Schema = {SchemaName}, Prompt = {PromptVersion}, InputChars = {Input.Length} }}";
 }
 
-public sealed record LlmResult<T>(T Value, string Model, int InputTokens, int OutputTokens);
+/// <param name="ProviderKey">The provider that actually answered (a fallback may have).</param>
+/// <param name="ProviderId">Its configuration id, when it has one.</param>
+public sealed record LlmResult<T>(T Value, string Model, int InputTokens, int OutputTokens, string? ProviderKey = null, Guid? ProviderId = null,
+    decimal CostUsd = 0, string? SchemaHash = null);
 
 public sealed record BatchHandle(string ProviderId, string Id);
 
 public sealed record BatchStatus(bool Done, IReadOnlyList<JsonElement> Results);
 
-/// <summary>The provider configured for a purpose, or null when none is (the work then waits).</summary>
+/// <summary>The provider configured for a purpose (with its fallback), or null when none is (the work then waits).</summary>
 public interface ILlmProviderRouter
 {
-    ILlmProvider? ProviderFor(string purpose);
+    Task<ILlmProvider?> ProviderForAsync(string purpose, CancellationToken ct);
 }
 
-/// <summary>The provider could not answer now (rate limit, outage): retry later.</summary>
-public sealed class LlmUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>The provider could not answer now (rate limit, outage): retry later, without counting it as a failure.</summary>
+public sealed class LlmUnavailableException(string message, TimeSpan? retryAfter = null, Exception? inner = null) : Exception(message, inner)
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
+
+/// <summary>The provider refused the request in a way retrying will not fix (bad key, unknown model): an admin must act.</summary>
+public class LlmProviderException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>The provider's configuration is wrong (key, model, URL): its work waits for an admin instead of failing item by item.</summary>
+public sealed class LlmProviderConfigException(string message, Exception? inner = null) : LlmProviderException(message, inner);
+
+/// <summary>The answer was not usable JSON. <see cref="Output"/> is model output (never logged).</summary>
+public sealed class LlmInvalidOutputException(string message, string? output, int inputTokens = 0, int outputTokens = 0, string? model = null)
+    : Exception(message)
+{
+    public string? Output { get; } = output;
+    public int InputTokens { get; } = inputTokens;
+    public int OutputTokens { get; } = outputTokens;
+    public string? Model { get; } = model;
+}
+
+/// <summary>The org's monthly AI budget is spent; backlog work waits for the next month (doc 04 §2).</summary>
+public sealed class LlmBudgetExceededException(TimeSpan until) : Exception("The monthly AI budget is spent.")
+{
+    public TimeSpan Until { get; } = until;
+}
