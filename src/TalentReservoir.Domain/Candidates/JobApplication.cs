@@ -27,6 +27,10 @@ public sealed class JobApplication : IOrgScoped
     public Attribution Attribution { get; set; } = Attribution.Unassigned;
     public float? AttributionConfidence { get; set; }
     public ApplicationStage Stage { get; set; } = ApplicationStage.New;
+    /// <summary>A HiringManager's suggested stage (doc 06 §6): a Recruiter or Admin accepts it by changing the stage.</summary>
+    public ApplicationStage? SuggestedStage { get; set; }
+    public Guid? SuggestedBy { get; set; }
+    public DateTimeOffset? SuggestedAt { get; set; }
 
     /// <summary>Advisory job fit (doc 04 §6, rule 5); <see cref="FitBreakdownJson"/> holds everything it came from.</summary>
     public short? FitScore { get; set; }

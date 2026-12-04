@@ -66,12 +66,13 @@ public sealed class ProfileBuilder(AppDbContext db, CandidateLocks locks, SkillC
             db.CandidateSkills.Add(new CandidateSkill { CandidateId = candidateId, SkillId = skillId, Years = s.Years, Source = ProfileSource.Llm });
         }
 
-        candidate.Headline = profile.Headline;
-        candidate.LocationCity = profile.Location?.City;
-        candidate.LocationCountry = profile.Location?.Country;
-        candidate.YearsExperience = profile.TotalYearsExperience is { } y ? decimal.Round(y, 1) : null;
-        candidate.HighestEducationLevel = profile.HighestEducation();
-        candidate.FullName = profile.FullName ?? NameHeuristic.Guess(document.TextContent) ?? candidate.FullName;
+        // Fields a person edited stay as they were (Candidate.ManualFields, ADR 0014).
+        bool Auto(string field) => !candidate.ManualFields.Contains(field);
+        if (Auto(ManualField.Headline)) candidate.Headline = profile.Headline;
+        if (Auto(ManualField.Location)) (candidate.LocationCity, candidate.LocationCountry) = (profile.Location?.City, profile.Location?.Country);
+        if (Auto(ManualField.YearsExperience)) candidate.YearsExperience = profile.TotalYearsExperience is { } y ? decimal.Round(y, 1) : null;
+        if (Auto(ManualField.EducationLevel)) candidate.HighestEducationLevel = profile.HighestEducation();
+        if (Auto(ManualField.FullName)) candidate.FullName = profile.FullName ?? NameHeuristic.Guess(document.TextContent) ?? candidate.FullName;
         candidate.GeneralQualityScore = document.GeneralQualityScore;
         await db.SaveChangesAsync(ct);
         records.Outbox(candidate.Id, SearchOp.Upsert);

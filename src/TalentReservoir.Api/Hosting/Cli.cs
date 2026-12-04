@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
@@ -25,7 +26,7 @@ namespace TalentReservoir.Api.Hosting;
 /// </summary>
 public static partial class Cli
 {
-    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex"];
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "seed-demo"];
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
@@ -55,6 +56,7 @@ public static partial class Cli
                 "init-org" => await InitOrgAsync(host, options),
                 "create-admin" => await CreateAdminAsync(host, options),
                 "reindex" => await ReindexAsync(host),
+                "seed-demo" => await SeedDemoAsync(host, options),
                 _ => 2,
             };
         }
@@ -145,6 +147,26 @@ public static partial class Cli
             new { slug, source = "cli" }, orgId: org.Id);
         await db.SaveChangesAsync();
         await Console.Out.WriteLineAsync($"Organization '{slug}' created ({org.Id}). Next: create-admin --org {slug} --email <address>");
+        return 0;
+    }
+
+    /// <summary>Synthetic candidates for local review and e2e tests (rule 8). Refused outside Development.</summary>
+    private static async Task<int> SeedDemoAsync(IHost host, Dictionary<string, string> o)
+    {
+        if (!host.Services.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            throw new CliException("seed-demo runs only in the Development environment (local review), never on a server.");
+        var slug = Required(o, "org").Trim().ToLowerInvariant();
+        var count = o.TryGetValue("count", out var c) && int.TryParse(c, CultureInfo.InvariantCulture, out var n) ? n : 60;
+        if (count is < 1 or > 2000) throw new CliException("--count: 1 to 2000.");
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var org = await db.Organizations.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug)
+                  ?? throw new CliException($"No organization with slug '{slug}'. Run init-org first.");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org.Id);
+        var seeded = await scope.ServiceProvider.GetRequiredService<Infrastructure.Demo.DemoSeeder>().SeedAsync(count, seed: 7, CancellationToken.None);
+        await Console.Out.WriteLineAsync(seeded
+            ? $"Seeded {count} synthetic candidates and 3 demo jobs into '{slug}'. The Worker scores them and indexes them for search."
+            : $"'{slug}' already has demo data; nothing added.");
         return 0;
     }
 

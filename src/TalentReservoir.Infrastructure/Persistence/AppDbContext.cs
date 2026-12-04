@@ -74,6 +74,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<CandidateLanguage> CandidateLanguages => Set<CandidateLanguage>();
     public DbSet<CandidateCertification> CandidateCertifications => Set<CandidateCertification>();
     public DbSet<Domain.Search.SavedSearch> SavedSearches => Set<Domain.Search.SavedSearch>();
+    public DbSet<CandidateNote> CandidateNotes => Set<CandidateNote>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

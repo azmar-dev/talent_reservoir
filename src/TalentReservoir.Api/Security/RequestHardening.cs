@@ -41,7 +41,8 @@ public static partial class RequestHardening
             // metadata for immutable public images, whose headers are stricter still (review M2, ADR 0007).
             var image = ctx.Response.StatusCode == StatusCodes.Status200OK
                 && ctx.GetEndpoint()?.Metadata.GetMetadata<ImmutableImageAsset>() is not null;
-            h.ContentSecurityPolicy = image
+            var file = ctx.GetEndpoint()?.Metadata.GetMetadata<SandboxedFile>() is not null;
+            h.ContentSecurityPolicy = image || file
                 ? "default-src 'none'; sandbox"
                 : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
                                       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:";
@@ -118,6 +119,9 @@ public static partial class RequestHardening
 /// headers middleware then sends a sandboxing CSP and long private caching instead of no-store.
 /// </summary>
 public sealed class ImmutableImageAsset;
+
+/// <summary>A file served to the app (a sanitized CV PDF): never rendered by the browser itself (sandboxed, no-store).</summary>
+public sealed class SandboxedFile;
 
 /// <summary>Endpoint metadata: the most a request body may hold. Enforced by <c>UseBodySizeLimits</c>.</summary>
 public sealed class BodySizeLimit(long bytes) : Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata

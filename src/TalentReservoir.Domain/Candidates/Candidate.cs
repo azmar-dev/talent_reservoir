@@ -44,6 +44,9 @@ public sealed class Candidate : IOrgScoped
     /// <summary>Distinct jobs across the candidate's applications ("jobs aimed", doc 02), cached.</summary>
     public Guid[] JobIds { get; set; } = [];
     public Guid? MergedIntoId { get; set; }
+    /// <summary>Header fields a person edited (<see cref="ManualField"/> names). Re-extraction never overwrites them
+    /// (doc 08: edits are <c>source = Manual</c>; ADR 0014).</summary>
+    public string[] ManualFields { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -96,4 +99,28 @@ public sealed class CandidateCodeSequence
 {
     public Guid OrgId { get; set; }
     public int LastSeq { get; set; }
+}
+
+/// <summary>Candidate header fields that can be edited by hand (<see cref="Candidate.ManualFields"/>).</summary>
+public static class ManualField
+{
+    public const string FullName = "full_name";
+    public const string Headline = "headline";
+    public const string Location = "location";
+    public const string YearsExperience = "years_experience";
+    public const string EducationLevel = "education_level";
+    public static readonly string[] All = [FullName, Headline, Location, YearsExperience, EducationLevel];
+}
+
+/// <summary>A note on a candidate (doc 08 Notes tab). HiringManagers may add notes for candidates of their jobs (doc 06 §6).</summary>
+public sealed class CandidateNote : IOrgScoped
+{
+    public const int MaxBodyLength = 4000;
+
+    public Guid Id { get; set; }
+    public Guid OrgId { get; set; }
+    public Guid CandidateId { get; set; }
+    public Guid AuthorId { get; set; }
+    public required string Body { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

@@ -75,6 +75,14 @@ public static class AuditActions
     public const string CandidateMerged = "candidate.merged";
     public const string CandidateSplit = "candidate.split";
     public const string CandidateConflictDismissed = "candidate.conflict_dismissed";
+    public const string CandidateUpdated = "candidate.updated";
+    public const string CandidateNoteAdded = "candidate.note_added";
+    public const string CandidateNoteDeleted = "candidate.note_deleted";
+    public const string CvViewed = "candidate.cv_viewed";
+    public const string ApplicationStageChanged = "application.stage_changed";
+    public const string ApplicationStageSuggested = "application.stage_suggested";
+    public const string ApplicationAdded = "application.added";
+    public const string ApplicationAssigned = "application.assigned";
     public const string AiProviderCreated = "ai.provider_created";
     public const string AiProviderUpdated = "ai.provider_updated";
     public const string AiProviderKeyChanged = "ai.provider_key_changed";

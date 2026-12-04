@@ -37,6 +37,23 @@ internal sealed class CandidateConfiguration : IEntityTypeConfiguration<Candidat
         b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.MergedIntoId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
             .OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.OrgId, x.LastSeenAt }).IsDescending(false, true);
+        b.Property(x => x.ManualFields).HasDefaultValueSql("'{}'::text[]");
+    }
+}
+
+internal sealed class CandidateNoteConfiguration : IEntityTypeConfiguration<CandidateNote>
+{
+    public void Configure(EntityTypeBuilder<CandidateNote> b)
+    {
+        b.ToTable("candidate_notes");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Body).HasMaxLength(CandidateNote.MaxBodyLength);
+        b.HasOne<Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId }).HasPrincipalKey(c => new { c.OrgId, c.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Identity.AppUser>().WithMany().HasForeignKey(x => new { x.OrgId, x.AuthorId }).HasPrincipalKey(u => new { u.OrgId, u.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.OrgId, x.CandidateId, x.CreatedAt });
     }
 }
 
@@ -105,6 +122,7 @@ internal sealed class JobApplicationConfiguration : IEntityTypeConfiguration<Job
             .OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.Attribution).HasConversion<string>().HasMaxLength(12);
         b.Property(x => x.Stage).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.SuggestedStage).HasConversion<string>().HasMaxLength(12);
         // Same CV to the same job again = the same application; NULLS NOT DISTINCT for unassigned ones (doc 02).
         b.HasIndex(x => new { x.OrgId, x.CandidateId, x.JobId, x.DocumentId }).IsUnique().AreNullsDistinct(false)
             .HasDatabaseName("ux_applications_candidate_job_document");

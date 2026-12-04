@@ -489,6 +489,13 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("location_country");
 
+                    b.PrimitiveCollection<string[]>("ManualFields")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("manual_fields")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<Guid?>("MergedIntoId")
                         .HasColumnType("uuid")
                         .HasColumnName("merged_into_id");
@@ -939,6 +946,49 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("candidate_languages", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.CandidateNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_candidate_notes");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_candidate_notes_org_id");
+
+                    b.HasIndex("OrgId", "AuthorId")
+                        .HasDatabaseName("ix_candidate_notes_org_id_author_id");
+
+                    b.HasIndex("OrgId", "CandidateId", "CreatedAt")
+                        .HasDatabaseName("ix_candidate_notes_org_id_candidate_id_created_at");
+
+                    b.ToTable("candidate_notes", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.CandidateSkill", b =>
                 {
                     b.Property<Guid>("CandidateId")
@@ -1071,6 +1121,19 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
                         .HasColumnName("stage");
+
+                    b.Property<DateTimeOffset?>("SuggestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suggested_at");
+
+                    b.Property<Guid?>("SuggestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suggested_by");
+
+                    b.Property<string>("SuggestedStage")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("suggested_stage");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3102,6 +3165,25 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_candidate_languages_candidates_org_id_candidate_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.CandidateNote", b =>
+                {
+                    b.HasOne("TalentReservoir.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "AuthorId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_notes_users_org_id_author_id");
+
+                    b.HasOne("TalentReservoir.Domain.Candidates.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "CandidateId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_notes_candidates_org_id_candidate_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.CandidateSkill", b =>

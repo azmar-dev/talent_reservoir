@@ -21,6 +21,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{jobId}/applicants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListJobApplicants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/info": {
         parameters: {
             query?: never;
@@ -1304,6 +1336,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCandidate"];
+        put: operations["UpdateCandidate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCandidateApplications"];
+        put?: never;
+        post: operations["AddCandidateToJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCandidateEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCandidateNotes"];
+        put?: never;
+        post: operations["AddCandidateNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/notes/{noteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteCandidateNote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/documents/{documentId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCandidateCvPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCandidateActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/fields/{field}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResetCandidateField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddCandidateSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidates/{id}/skills/{skillId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoveCandidateSkill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{id}/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SuggestApplicationStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{id}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SetApplicationStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListUnassignedApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AssignApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1323,6 +1579,14 @@ export interface components {
             timeZone: string;
             /** Format: int32 */
             recoveryCodesLeft: number | string;
+        };
+        ActivityRow: {
+            /** Format: date-time */
+            at: string;
+            action: string;
+            userName: null | string;
+            entityType: null | string;
+            details: null | string;
         };
         AiOverview: {
             providers: components["schemas"]["ProviderView"][];
@@ -1350,6 +1614,28 @@ export interface components {
         AntiforgeryToken: {
             token: string;
             headerName: string;
+        };
+        ApplicantRow: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            candidateId: string;
+            candidateCode: string;
+            candidateName: null | string;
+            headline: null | string;
+            /** Format: double */
+            yearsExperience: null | number | string;
+            /** Format: date-time */
+            receivedAt: string;
+            attribution: string;
+            stage: string;
+            suggestedStage: null | string;
+            /** Format: int32 */
+            fitScore: null | number | string;
+            /** Format: int32 */
+            fitRating: null | number | string;
+            knockoutFailed: boolean;
+            candidateStatus: string;
         };
         ApplicationRow: {
             /** Format: uuid */
@@ -1430,6 +1716,50 @@ export interface components {
             headerStyle?: string;
             defaultMode?: string;
         };
+        CandidateDetail: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            fullName: null | string;
+            headline: null | string;
+            locationCity: null | string;
+            locationCountry: null | string;
+            /** Format: double */
+            yearsExperience: null | number | string;
+            educationLevel: null | string;
+            status: string;
+            tags: string[];
+            /** Format: int32 */
+            timesReceived: number | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: int16 */
+            generalQualityScore: null | number | string;
+            /** Format: uuid */
+            mergedIntoId: null | string;
+            manualFields: string[];
+            canEdit: boolean;
+            contacts: components["schemas"]["ContactRow"][];
+            skills: components["schemas"]["SkillRow"][];
+            experience: components["schemas"]["ExperienceRow"][];
+            education: components["schemas"]["EducationRow"][];
+            languages: components["schemas"]["LanguageRow"][];
+            certifications: components["schemas"]["CertificationRow"][];
+            documents: components["schemas"]["DocumentRow"][];
+        };
+        CandidateEditRequest: {
+            fullName: null | string;
+            headline: null | string;
+            locationCity: null | string;
+            locationCountry: null | string;
+            /** Format: double */
+            yearsExperience: null | number | string;
+            educationLevel: null | string;
+            status: string;
+            tags: null | string[];
+        };
         CandidateSummary: {
             /** Format: uuid */
             id: string;
@@ -1449,6 +1779,13 @@ export interface components {
             firstSeenAt: string;
             /** Format: date-time */
             lastSeenAt: string;
+        };
+        CertificationRow: {
+            name: string;
+            issuer: null | string;
+            /** Format: int32 */
+            year: null | number | string;
+            source: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -1482,6 +1819,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             resolvedAt: null | string;
+        };
+        ContactRow: {
+            kind: string;
+            value: string;
         };
         CreateJobRequest: {
             legacy: boolean;
@@ -1521,11 +1862,86 @@ export interface components {
             by?: null | string;
             model?: null | string;
         };
+        Dashboard: {
+            /** Format: int32 */
+            receivedToday: number | string;
+            /** Format: int32 */
+            receivedWeek: number | string;
+            /** Format: int32 */
+            unassigned: null | number | string;
+            /** Format: int32 */
+            candidates: null | number | string;
+            openJobs: components["schemas"]["DashboardJob"][];
+            pipeline: null | components["schemas"]["DashboardPipeline"];
+        };
+        DashboardJob: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+            /** Format: int32 */
+            applicants: number | string;
+            /** Format: int32 */
+            new: number | string;
+            /** Format: int32 */
+            suggestions: number | string;
+            /** Format: date-time */
+            closesAt: null | string;
+        };
+        DashboardPipeline: {
+            /** Format: int32 */
+            pending: number | string;
+            /** Format: int32 */
+            failed: number | string;
+        };
+        DocumentRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            kind: string;
+            /** Format: int32 */
+            pageCount: number | string;
+            ocrUsed: boolean;
+            isPrimary: boolean;
+            file: string;
+            extractionStatus: string;
+        };
+        EducationRow: {
+            level: string;
+            degree: null | string;
+            field: null | string;
+            institution: null | string;
+            /** Format: int32 */
+            graduationYear: null | number | string;
+            source: string;
+        };
         EmailChangeRequest: {
             newEmail: string;
         };
+        EmailRow: {
+            /** Format: uuid */
+            messageId: string;
+            /** Format: date-time */
+            receivedAt: string;
+            sourceName: string;
+            subject: null | string;
+            fromCandidate: boolean;
+            jobCode: null | string;
+        };
         /** @enum {unknown} */
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
+        ExperienceRow: {
+            title: string;
+            company: null | string;
+            industry: null | string;
+            seniority: null | string;
+            start: null | string;
+            end: null | string;
+            isCurrent: boolean;
+            summary: null | string;
+            source: string;
+        };
         FailedJobRow: {
             /** Format: uuid */
             id: string;
@@ -1607,6 +2023,21 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        InboxRow: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            candidateId: string;
+            candidateCode: string;
+            candidateName: null | string;
+            headline: null | string;
+            /** Format: date-time */
+            receivedAt: string;
+            sourceName: string;
+            subject: null | string;
+            /** Format: int32 */
+            messages: number | string;
+        };
         InviteCreated: {
             /** Format: uuid */
             id: string;
@@ -1672,6 +2103,10 @@ export interface components {
         };
         /** @enum {unknown} */
         JobMatch: "Exact" | "Probable" | "Inferred" | "Manual" | "None";
+        JobRef: {
+            /** Format: uuid */
+            jobId: string;
+        };
         JobRequest: {
             title: string;
             department: null | string;
@@ -1705,6 +2140,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+        };
+        LanguageRow: {
+            language: string;
+            proficiency: string;
+            source: string;
         };
         /** @enum {unknown} */
         LlmProviderDataPolicy: "NoTraining" | "TrainingAllowed";
@@ -1814,6 +2254,20 @@ export interface components {
         MergeSkillsResult: {
             /** Format: int32 */
             candidatesUpdated: number | string;
+        };
+        NoteRequest: {
+            body: string;
+        };
+        NoteRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            authorId: string;
+            authorName: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            canDelete: boolean;
         };
         OrganizationRequest: {
             name: string;
@@ -2144,6 +2598,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        SkillRequest: {
+            name: string;
+        };
         SkillRow: {
             /** Format: uuid */
             id: string;
@@ -2174,6 +2631,9 @@ export interface components {
             running: number | string;
             /** Format: int32 */
             failed: number | string;
+        };
+        StageRequest: {
+            stage: string;
         };
         StatusRequest: {
             status: components["schemas"]["JobStatus"];
@@ -2286,6 +2746,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AntiforgeryToken"];
+                };
+            };
+        };
+    };
+    ListJobApplicants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantRow"][];
+                };
+            };
+        };
+    };
+    GetDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
         };
@@ -4532,6 +5034,442 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+        };
+    };
+    UpdateCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCandidateApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationRow"][];
+                };
+            };
+        };
+    };
+    AddCandidateToJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRef"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationRow"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCandidateEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailRow"][];
+                };
+            };
+        };
+    };
+    ListCandidateNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRow"][];
+                };
+            };
+        };
+    };
+    AddCandidateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRow"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCandidateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCandidateCvPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCandidateActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+        };
+    };
+    ResetCandidateField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+        };
+    };
+    AddCandidateSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveCandidateSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+        };
+    };
+    SuggestApplicationStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageRequest"];
+            };
+        };
+        responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SetApplicationStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageRequest"];
+            };
+        };
+        responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListUnassignedApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxRow"][];
+                };
+            };
+        };
+    };
+    AssignApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRef"];
+            };
+        };
+        responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

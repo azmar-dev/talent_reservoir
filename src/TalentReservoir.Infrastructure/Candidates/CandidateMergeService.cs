@@ -69,6 +69,7 @@ public sealed class CandidateMergeService(
         await db.CvDocuments.Where(d => d.CandidateId == sourceId).ExecuteUpdateAsync(u => u.SetProperty(d => d.CandidateId, targetId), ct);
         await db.CandidateIdentifiers.Where(i => i.CandidateId == sourceId).ExecuteUpdateAsync(u => u.SetProperty(i => i.CandidateId, targetId), ct);
         await db.Candidates.Where(c => c.MergedIntoId == sourceId).ExecuteUpdateAsync(u => u.SetProperty(c => c.MergedIntoId, targetId), ct);
+        await db.CandidateNotes.Where(n => n.CandidateId == sourceId).ExecuteUpdateAsync(u => u.SetProperty(n => n.CandidateId, targetId), ct);
 
         var targetApps = await db.Applications.Where(a => a.CandidateId == targetId).ToListAsync(ct);
         foreach (var app in await db.Applications.Where(a => a.CandidateId == sourceId).ToListAsync(ct))
