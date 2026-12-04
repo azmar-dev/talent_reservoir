@@ -98,6 +98,13 @@ Run in order and stop at the first decisive result:
 
 Then update `candidates.times_received`, `last_seen_at` and tags (jobs aimed), and enqueue a search outbox upsert.
 
+As built (ADR 0011):
+- Steps 1–2 happen in `attachment.extract`; steps 3–5 in `attachment.resolve`, under a per-org lock.
+- Text matching needs at least 300 normalized characters.
+- Identity uses only the top 2,500 characters of the CV, with at most 2 values per kind, so referees are not matched.
+- The strongest identifier wins (email, LinkedIn, phone, GitHub), and the rest become conflicts.
+- A document with no other match joins the candidate of another attachment of the same email.
+
 Manual tools for admins: **Merge candidates** (moves documents, applications and identifiers; keeps `merged_into_id`; audited) and **Split document** into a new candidate.
 
 ## 6. After extraction

@@ -180,6 +180,15 @@ applications
   idx (org_id, job_id, fit_score desc), (org_id, candidate_id, received_at desc)
 
 application_messages(application_id, message_id)       -- every email that delivered it
+
+As built (ADR 0011):
+- `cv_documents` gains `simhash_band0..3` (indexed), `text_normalized_length` and the LLM extraction columns (`extraction_json`, `extraction_model`, `extraction_prompt_version`, `extraction_schema_version`, `extracted_at`).
+- `cv_document_files(org_id, document_id, file_sha256)` links further files with the same text.
+- `candidate_code_sequences(org_id, last_seq)` issues candidate codes.
+- `candidates` gains `code_seq` and `job_ids uuid[]` (jobs aimed, cached).
+- `candidate_identifiers` gains `source_document_id`.
+- `applications.source_id` is the first delivering message's source.
+- `search_outbox(id, org_id, entity, entity_id, op, created_at)` is created here and consumed in Phase 7.
 ```
 
 "Times received" for a candidate is `count(application_messages)` across all applications, cached in `candidates.times_received`. "Jobs aimed" is the distinct `job_id` values across the candidate's applications, shown as tags.
