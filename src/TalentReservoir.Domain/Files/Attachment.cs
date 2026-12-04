@@ -9,6 +9,7 @@ public enum AttachmentStatus
     Downloaded,  // bytes in cv-quarantine, type allowed
     Scanned,     // ClamAV said clean
     Extracted,   // sanitized PDF in cv-clean, cv_documents row exists
+    Resolved,    // linked to a candidate and an application (doc 03 §5)
     Rejected,    // a definite refusal: see RejectReason (terminal)
     Infected,    // ClamAV found malware; bytes stay in quarantine, never served (terminal)
     Failed,      // retries exhausted; an admin can retry

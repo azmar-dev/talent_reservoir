@@ -20,14 +20,19 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.AttachmentFetch => FetchWorkers,
         PipelineKinds.AttachmentScan => ScanWorkers,
         PipelineKinds.AttachmentExtract => ExtractWorkers,
+        PipelineKinds.AttachmentResolve => 1,   // serialized per org anyway (ADR 0011)
+        PipelineKinds.DocumentLlmExtract => 2,  // Phase 6: provider rate limits decide
         _ => 0,
     };
 }
 
 /// <summary>What a stage did with its entity.</summary>
-public sealed record StageOutcome(bool Completed, string? Error)
+public sealed record StageOutcome(bool Completed, string? Error, TimeSpan? Wait = null)
 {
     public static readonly StageOutcome Done = new(true, null);
+
+    /// <summary>Not ready yet (e.g. no AI provider configured): run again later without using up an attempt.</summary>
+    public static StageOutcome Later(TimeSpan wait, string safeReason) => new(false, safeReason, wait);
 
     /// <param name="safeError">Shown to admins: no file content, no personal data, no secrets.</param>
     public static StageOutcome Retry(string safeError) => new(false, safeError);
@@ -101,6 +106,18 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
         }
 
         var error = Truncate(outcome.Error ?? "Failed.");
+        if (outcome.Wait is { } wait)
+        {
+            var later = now + wait;
+            await mine.ExecuteUpdateAsync(u => u
+                .SetProperty(j => j.Status, PipelineJobStatus.Pending)
+                .SetProperty(j => j.RunAfter, later)
+                .SetProperty(j => j.Attempts, j => j.Attempts - 1)
+                .SetProperty(j => j.LockedBy, (string?)null)
+                .SetProperty(j => j.LockedAt, (DateTimeOffset?)null)
+                .SetProperty(j => j.LastError, error), CancellationToken.None);
+            return true;
+        }
         if (job.Attempts >= PipelineJob.MaxAttempts || giveUpNow)
         {
             var updated = await mine.ExecuteUpdateAsync(u => u

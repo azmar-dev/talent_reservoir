@@ -1,3 +1,6 @@
+using TalentReservoir.Application.Llm;
+using TalentReservoir.Infrastructure.Candidates;
+using TalentReservoir.Infrastructure.Llm;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TalentReservoir.Application.Abstractions;
@@ -28,6 +31,10 @@ public static class PipelineSetup
         services.AddScoped<IPipelineStage, AttachmentFetchStage>();
         services.AddScoped<IPipelineStage, AttachmentScanStage>();
         services.AddScoped<IPipelineStage, AttachmentExtractStage>();
+        services.AddScoped<IPipelineStage, AttachmentResolveStage>();
+        services.AddScoped<IPipelineStage, DocumentLlmExtractStage>();
+        services.AddCandidates();
+        services.TryAddSingleton<ILlmProviderRouter, UnconfiguredLlmProviderRouter>();
         services.AddSingleton<PipelineRunner>();
         return services;
     }

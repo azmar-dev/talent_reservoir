@@ -6,10 +6,17 @@ export type PipelineAttachmentRow = Schemas["PipelineAttachmentRow"];
 export type FailedJobRow = Schemas["FailedJobRow"];
 
 /** Attachment states shown on Admin → Pipeline, in pipeline order (doc 01 §3). */
-export const ATTACHMENT_STATUSES = ["Pending", "Downloaded", "Scanned", "Extracted", "Rejected", "Infected", "Failed"] as const;
+export const ATTACHMENT_STATUSES = ["Pending", "Downloaded", "Scanned", "Extracted", "Resolved", "Rejected", "Infected", "Failed"] as const;
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
-export const PIPELINE_STAGES = ["message.attachments", "attachment.fetch", "attachment.scan", "attachment.extract"] as const;
+export const PIPELINE_STAGES = [
+  "message.attachments",
+  "attachment.fetch",
+  "attachment.scan",
+  "attachment.extract",
+  "attachment.resolve",
+  "document.llm_extract",
+] as const;
 
 export const pipelineSummaryQuery = () =>
   queryOptions({
@@ -46,6 +53,7 @@ export function busy(summary: Pick<PipelineSummary, "stages"> | undefined): bool
 export function statusVariant(status: string): "healthy" | "degraded" | "unhealthy" | "neutral" {
   switch (status) {
     case "Extracted":
+    case "Resolved":
       return "healthy";
     case "Infected":
     case "Failed":

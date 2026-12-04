@@ -1,0 +1,18 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TalentReservoir.Infrastructure.Security;
+
+namespace TalentReservoir.Infrastructure.Candidates;
+
+public static class CandidateSetup
+{
+    public static IServiceCollection AddCandidates(this IServiceCollection services)
+    {
+        services.TryAddScoped<AuditLog>();
+        services.TryAddScoped<CandidateLocks>();
+        services.TryAddScoped<CandidateRecords>();
+        services.TryAddScoped<CandidateResolver>();
+        services.TryAddScoped<CandidateMergeService>();
+        return services;
+    }
+}

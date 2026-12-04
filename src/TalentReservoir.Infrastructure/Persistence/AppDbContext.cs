@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Common;
 using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Candidates;
 using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Mail;
 using TalentReservoir.Domain.Pipeline;
@@ -54,6 +55,14 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<CvDocument> CvDocuments => Set<CvDocument>();
     public DbSet<PipelineJob> PipelineJobs => Set<PipelineJob>();
+    public DbSet<CvDocumentFile> CvDocumentFiles => Set<CvDocumentFile>();
+    public DbSet<Candidate> Candidates => Set<Candidate>();
+    public DbSet<CandidateIdentifier> CandidateIdentifiers => Set<CandidateIdentifier>();
+    public DbSet<CandidateConflict> CandidateConflicts => Set<CandidateConflict>();
+    public DbSet<CandidateCodeSequence> CandidateCodeSequences => Set<CandidateCodeSequence>();
+    public DbSet<JobApplication> Applications => Set<JobApplication>();
+    public DbSet<ApplicationMessage> ApplicationMessages => Set<ApplicationMessage>();
+    public DbSet<SearchOutboxEntry> SearchOutbox => Set<SearchOutboxEntry>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

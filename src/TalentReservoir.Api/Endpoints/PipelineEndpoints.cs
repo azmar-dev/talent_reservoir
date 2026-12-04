@@ -173,6 +173,7 @@ public static class PipelineEndpoints
         PipelineKinds.AttachmentFetch => AttachmentStatus.Pending,
         PipelineKinds.AttachmentScan => AttachmentStatus.Downloaded,
         PipelineKinds.AttachmentExtract => AttachmentStatus.Scanned,
+        PipelineKinds.AttachmentResolve => AttachmentStatus.Extracted,
         _ => null,
     };
 

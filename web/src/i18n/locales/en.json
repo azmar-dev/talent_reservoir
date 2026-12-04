@@ -424,7 +424,9 @@
         "message.attachments": "List attachments",
         "attachment.fetch": "Download to quarantine",
         "attachment.scan": "Virus scan",
-        "attachment.extract": "Extract text and safe PDF"
+        "attachment.extract": "Extract text and safe PDF",
+        "attachment.resolve": "Match candidate and application",
+        "document.llm_extract": "AI extraction"
       },
       "failuresTitle": "Failed steps",
       "failuresIntro": "These steps failed 6 times in a row. Fix the cause (for example a stopped scanner or an expired mailbox credential), then retry.",
@@ -452,6 +454,7 @@
         "Downloaded": "In quarantine",
         "Scanned": "Scanned clean",
         "Extracted": "Extracted",
+        "Resolved": "Added to the reservoir",
         "Rejected": "Rejected",
         "Infected": "Infected",
         "Failed": "Failed",

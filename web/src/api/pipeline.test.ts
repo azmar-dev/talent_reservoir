@@ -11,6 +11,7 @@ describe("pipeline", () => {
 
   it("colours attachment states", () => {
     expect(statusVariant("Extracted")).toBe("healthy");
+    expect(statusVariant("Resolved")).toBe("healthy");
     expect(statusVariant("Infected")).toBe("unhealthy");
     expect(statusVariant("Failed")).toBe("unhealthy");
     expect(statusVariant("Rejected")).toBe("degraded");

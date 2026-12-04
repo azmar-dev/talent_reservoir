@@ -2103,6 +2103,165 @@
           }
         }
       }
+    },
+    "/api/admin/candidates/conflicts": {
+      "get": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "ListCandidateConflicts",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConflictRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/conflicts/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "DismissCandidateConflict",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/{id}/merge": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "MergeCandidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/documents/{id}/split": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "SplitCandidateDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/{id}": {
+      "get": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "GetCandidateSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateSummary"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2191,6 +2350,62 @@
           },
           "headerName": {
             "type": "string"
+          }
+        }
+      },
+      "ApplicationRow": {
+        "required": [
+          "id",
+          "jobId",
+          "documentId",
+          "attribution",
+          "stage",
+          "receivedAt",
+          "messages",
+          "thirdPartyMessages"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "thirdPartyMessages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2491,6 +2706,91 @@
           }
         }
       },
+      "CandidateSummary": {
+        "required": [
+          "id",
+          "code",
+          "fullName",
+          "status",
+          "timesReceived",
+          "jobIds",
+          "primaryDocumentId",
+          "documents",
+          "applications",
+          "mergedIntoId",
+          "firstSeenAt",
+          "lastSeenAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "timesReceived": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "jobIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "primaryDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationRow"
+            }
+          },
+          "mergedIntoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "required": [
           "currentPassword",
@@ -2534,6 +2834,76 @@
           },
           "token": {
             "type": "string"
+          }
+        }
+      },
+      "ConflictRow": {
+        "required": [
+          "id",
+          "documentId",
+          "reason",
+          "status",
+          "candidateAId",
+          "candidateACode",
+          "candidateAName",
+          "candidateBId",
+          "candidateBCode",
+          "candidateBName",
+          "createdAt",
+          "resolvedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "candidateAId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidateACode": {
+            "type": "string"
+          },
+          "candidateAName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "candidateBId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidateBCode": {
+            "type": "string"
+          },
+          "candidateBName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3666,6 +4036,18 @@
           }
         }
       },
+      "MergeRequest": {
+        "required": [
+          "intoId"
+        ],
+        "type": "object",
+        "properties": {
+          "intoId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "OrganizationRequest": {
         "required": [
           "name",
@@ -4493,6 +4875,9 @@
     },
     {
       "name": "Pipeline"
+    },
+    {
+      "name": "Candidates"
     }
   ]
 }

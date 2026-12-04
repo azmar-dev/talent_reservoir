@@ -269,7 +269,7 @@ public sealed partial class AttachmentScanStage(
 /// </summary>
 public sealed partial class AttachmentExtractStage(
     AppDbContext db, IObjectStore store, IDocumentExtractor extractor, AttachmentTransitions transitions, PipelineSettings settings,
-    IIdGenerator ids, IClock clock, ILogger<AttachmentExtractStage> logger) : IPipelineStage
+    PipelineScheduler scheduler, IIdGenerator ids, IClock clock, ILogger<AttachmentExtractStage> logger) : IPipelineStage
 {
     public string Kind => PipelineKinds.AttachmentExtract;
 
@@ -281,10 +281,11 @@ public sealed partial class AttachmentExtractStage(
         if (file.AvStatus != AvStatus.Clean)
             throw new InvalidOperationException("Only files ClamAV passed as clean go to the extractor."); // defence in depth
 
-        var existing = await db.CvDocuments.Where(d => d.FileSha256 == file.Sha256).Select(d => (Guid?)d.Id).SingleOrDefaultAsync(ct);
+        var existing = await db.CvDocuments.Where(d => d.FileSha256 == file.Sha256).Select(d => (Guid?)d.Id).SingleOrDefaultAsync(ct)
+                       ?? await db.CvDocumentFiles.Where(f => f.FileSha256 == file.Sha256).Select(f => (Guid?)f.DocumentId).SingleOrDefaultAsync(ct);
         if (existing is { } documentId)
         {
-            await LinkAsync(attachment, documentId, ct); // same bytes extracted before: no second extraction (doc 03 §5.1)
+            await LinkAsync(attachment, documentId, priority, ct); // same bytes seen before: no extraction, no LLM call (doc 03 §5.1)
             return StageOutcome.Done;
         }
 
@@ -300,6 +301,29 @@ public sealed partial class AttachmentExtractStage(
             }
             await transitions.RejectAsync(attachment, result.RejectReason!, result.RejectMessage ?? "The file was refused.", ct);
             Log.Rejected(logger, attachment.Id, result.RejectReason!);
+            return StageOutcome.Done;
+        }
+
+        var normalizedSha = SHA256.HashData(Encoding.UTF8.GetBytes(result.TextNormalized));
+        if (result.TextNormalized.Length >= CvDocument.MinDedupTextLength
+            && await db.CvDocuments.Where(d => d.TextNormalizedSha256 == normalizedSha && d.TextNormalizedLength >= CvDocument.MinDedupTextLength)
+                .OrderBy(d => d.CreatedAt).Select(d => (Guid?)d.Id).FirstOrDefaultAsync(ct) is { } sameText)
+        {
+            // Same text in another file (e.g. re-exported): the same document, no LLM call (doc 03 §5.2).
+            await using var linkTx = await db.Database.BeginTransactionAsync(ct);
+            db.CvDocumentFiles.Add(new CvDocumentFile { DocumentId = sameText, FileSha256 = file.Sha256, LinkedAt = clock.UtcNow });
+            file.OriginalExt ??= StoredFile.ExtensionForKind(result.Kind);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                await linkTx.RollbackAsync(ct); // linked by a concurrent worker: retry finds it
+                return StageOutcome.Retry("The file was being linked by another worker.");
+            }
+            await LinkAsync(attachment, sameText, priority, ct);
+            await linkTx.CommitAsync(ct);
             return StageOutcome.Done;
         }
 
@@ -329,17 +353,18 @@ public sealed partial class AttachmentExtractStage(
             FileSha256 = file.Sha256,
             SanitizedPdfSha256 = pdfSha,
             TextSha256 = SHA256.HashData(Encoding.UTF8.GetBytes(result.Text)),
-            TextNormalizedSha256 = SHA256.HashData(Encoding.UTF8.GetBytes(result.TextNormalized)),
+            TextNormalizedSha256 = normalizedSha,
+            TextNormalizedLength = result.TextNormalized.Length,
             Kind = result.Kind,
             PageCount = result.Pages,
             PagesProcessed = result.PagesProcessed,
             Language = result.Language,
             OcrUsed = result.OcrUsed,
-            Simhash = SimHash.Compute(result.TextNormalized),
             TextContent = result.Text,
             ExtractWarnings = [.. result.Warnings],
             CreatedAt = now,
         };
+        document.SetSimhash(SimHash.Compute(result.TextNormalized));
         db.CvDocuments.Add(document);
         try
         {
@@ -352,11 +377,13 @@ public sealed partial class AttachmentExtractStage(
             db.ChangeTracker.Clear();
             var winner = await db.CvDocuments.Where(d => d.FileSha256 == file.Sha256).Select(d => d.Id).SingleAsync(ct);
             var fresh = await db.Attachments.SingleAsync(a => a.Id == entityId, ct);
-            await LinkAsync(fresh, winner, ct);
+            await LinkAsync(fresh, winner, priority, ct);
             return StageOutcome.Done;
         }
         attachment.DocumentId = document.Id;
         await transitions.MoveAsync(attachment, AttachmentStatus.Extracted, ct);
+        await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, attachment.Id, priority, ct);
+        await scheduler.EnqueueAsync(PipelineKinds.DocumentLlmExtract, document.Id, priority, ct); // a new document: the only LLM call
         await tx.CommitAsync(ct);
         Log.Extracted(logger, attachment.Id, document.Id, result.Pages, result.OcrUsed);
         return StageOutcome.Done;
@@ -364,10 +391,17 @@ public sealed partial class AttachmentExtractStage(
 
     public Task GiveUpAsync(Guid entityId, string reason, CancellationToken ct) => transitions.FailAsync(entityId, reason, ct);
 
-    private async Task LinkAsync(Attachment attachment, Guid documentId, CancellationToken ct)
+    private async Task LinkAsync(Attachment attachment, Guid documentId, short priority, CancellationToken ct)
     {
-        attachment.DocumentId = documentId;
-        await transitions.MoveAsync(attachment, AttachmentStatus.Extracted, ct);
+        // State change and next step together, so a crash in between cannot strand the attachment.
+        var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await using (own)
+        {
+            attachment.DocumentId = documentId;
+            await transitions.MoveAsync(attachment, AttachmentStatus.Extracted, ct);
+            await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, attachment.Id, priority, ct);
+            if (own is not null) await own.CommitAsync(ct);
+        }
     }
 
     private static partial class Log

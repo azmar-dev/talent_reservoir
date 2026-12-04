@@ -72,4 +72,7 @@ public static class AuditActions
     public const string FileInfected = "file.infected";
     public const string FileInfectedAcknowledged = "file.infected_acknowledged";
     public const string PipelineRetried = "pipeline.retried";
+    public const string CandidateMerged = "candidate.merged";
+    public const string CandidateSplit = "candidate.split";
+    public const string CandidateConflictDismissed = "candidate.conflict_dismissed";
 }

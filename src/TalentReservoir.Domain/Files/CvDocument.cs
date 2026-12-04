@@ -26,7 +26,36 @@ public sealed class CvDocument : IOrgScoped
     public string? Language { get; set; }
     public bool OcrUsed { get; set; }
     public long Simhash { get; set; }
+
+    /// <summary>The four 16-bit bands of <see cref="Simhash"/>: two hashes within 3 bits share at least one band
+    /// exactly (pigeonhole), so near-duplicates are found by indexed band lookups (doc 03 §5.3).</summary>
+    public int SimhashBand0 { get; set; }
+    public int SimhashBand1 { get; set; }
+    public int SimhashBand2 { get; set; }
+    public int SimhashBand3 { get; set; }
+
+    /// <summary>Normalized text shorter than this is never used for same-text or near-duplicate matching: empty and
+    /// near-empty texts (an image with no readable text) would otherwise all look alike (ADR 0011).</summary>
+    public const int MinDedupTextLength = 300;
+    public int TextNormalizedLength { get; set; }
     public required string TextContent { get; set; }
     public string[] ExtractWarnings { get; set; } = [];
+
+    /// <summary>LLM extraction (doc 04 §4): stored with model, prompt and schema version (rule 5). Phase 6 validates it.</summary>
+    public string? ExtractionJson { get; set; }
+    public string? ExtractionModel { get; set; }
+    public string? ExtractionPromptVersion { get; set; }
+    public string? ExtractionSchemaVersion { get; set; }
+    public DateTimeOffset? ExtractedAt { get; set; }
+
+    public void SetSimhash(long simhash)
+    {
+        Simhash = simhash;
+        var bits = unchecked((ulong)simhash);
+        SimhashBand0 = (int)(bits & 0xFFFF);
+        SimhashBand1 = (int)((bits >> 16) & 0xFFFF);
+        SimhashBand2 = (int)((bits >> 32) & 0xFFFF);
+        SimhashBand3 = (int)((bits >> 48) & 0xFFFF);
+    }
     public DateTimeOffset CreatedAt { get; set; }
 }

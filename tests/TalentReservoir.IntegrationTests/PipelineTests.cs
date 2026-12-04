@@ -143,7 +143,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         await DrainAsync();
 
         var attachment = await SingleAsync(org, message);
-        Assert.Equal(AttachmentStatus.Extracted, attachment.Status);
+        Assert.Equal(AttachmentStatus.Resolved, attachment.Status);
         Assert.Equal("pdf", StoredFile.ExtensionOf(attachment.FileName));
         var document = await InOrgAsync(org.Id, db => db.CvDocuments.AsNoTracking().SingleAsync(d => d.Id == attachment.DocumentId));
         Assert.Contains("Senior Accountant", document.TextContent, StringComparison.Ordinal);
@@ -209,7 +209,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         await DrainAsync();
 
         var attachment = await SingleAsync(org, message);
-        Assert.Equal(AttachmentStatus.Extracted, attachment.Status);
+        Assert.Equal(AttachmentStatus.Resolved, attachment.Status);
         var document = await InOrgAsync(org.Id, db => db.CvDocuments.AsNoTracking().SingleAsync(d => d.Id == attachment.DocumentId));
         Assert.True(document.OcrUsed);
         Assert.Contains("accountant", document.TextContent, StringComparison.OrdinalIgnoreCase);
@@ -225,7 +225,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         await DrainAsync();
 
         var attachment = await SingleAsync(org, message);
-        Assert.Equal(AttachmentStatus.Extracted, attachment.Status);
+        Assert.Equal(AttachmentStatus.Resolved, attachment.Status);
         var document = await InOrgAsync(org.Id, db => db.CvDocuments.AsNoTracking().SingleAsync(d => d.Id == attachment.DocumentId));
         var sanitized = Encoding.Latin1.GetString(_store.Get(Buckets.Clean, StoredFile.KeyFor(org.Id, document.SanitizedPdfSha256)));
         foreach (var marker in new[] { "/JavaScript", "/JS", "/OpenAction", "/EmbeddedFile", "/URI", "/Launch", "/AcroForm", "payload.bin" })
@@ -261,7 +261,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         var attachments = await AttachmentsAsync(org, message);
         Assert.Equal(AttachmentStatus.Rejected, attachments[0].Status);
         Assert.Equal(RejectReasons.Encrypted, attachments[0].RejectReason);
-        Assert.Equal(AttachmentStatus.Extracted, attachments[1].Status); // opens without a password: an ordinary CV
+        Assert.Equal(AttachmentStatus.Resolved, attachments[1].Status); // opens without a password: an ordinary CV
         // ClamAV could not see inside the locked one: it must never count as scanned clean (review M3).
         var locked = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == attachments[0].FileSha256));
         Assert.Equal(AvStatus.Error, locked.AvStatus);
@@ -317,8 +317,8 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
 
         var a1 = await SingleAsync(org, first);
         var a2 = await SingleAsync(org, second);
-        Assert.Equal(AttachmentStatus.Extracted, a1.Status);
-        Assert.Equal(AttachmentStatus.Extracted, a2.Status);
+        Assert.Equal(AttachmentStatus.Resolved, a1.Status);
+        Assert.Equal(AttachmentStatus.Resolved, a2.Status);
         Assert.Equal(a1.DocumentId, a2.DocumentId);
         Assert.Equal(1, _extractor.Seen.Count(b => b.AsSpan().SequenceEqual(docx)));
         Assert.Equal(1, _scanner.Seen.Count(b => b.AsSpan().SequenceEqual(docx)));
@@ -326,6 +326,10 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Equal("docx", document.Kind);
         var file = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == a1.FileSha256));
         Assert.Equal("docx", file.OriginalExt); // from what is inside, not from the sender's name
+        // Phase 5: one person, one application to the same (no) job, delivered twice.
+        var candidate = Assert.Single(await InOrgAsync(org.Id, db => db.Candidates.AsNoTracking().ToListAsync()));
+        Assert.Equal(2, candidate.TimesReceived);
+        Assert.Single(await InOrgAsync(org.Id, db => db.Applications.AsNoTracking().ToListAsync()));
 
         // Listing the message again (a re-run) adds no rows and queues nothing new.
         await _api.InScopeAsync(async sp =>
@@ -399,7 +403,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
             Assert.Equal(AttachmentStatus.Downloaded, (await SingleAsync(org, message)).Status);
             await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/pipeline/jobs/{job.Id}/retry"), System.Net.HttpStatusCode.Conflict);
             await DrainAsync();
-            Assert.Equal(AttachmentStatus.Extracted, (await SingleAsync(org, message)).Status);
+            Assert.Equal(AttachmentStatus.Resolved, (await SingleAsync(org, message)).Status);
             Assert.True(await InOrgAsync(org.Id, db => db.AuditLog.AnyAsync(a => a.Action == AuditActions.PipelineRetried && a.EntityId == job.Id.ToString())));
         }
         finally

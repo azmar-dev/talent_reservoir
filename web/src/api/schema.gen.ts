@@ -952,6 +952,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/candidates/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCandidateConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/conflicts/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DismissCandidateConflict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MergeCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/documents/{id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SplitCandidateDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCandidateSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -975,6 +1055,22 @@ export interface components {
         AntiforgeryToken: {
             token: string;
             headerName: string;
+        };
+        ApplicationRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            jobId: null | string;
+            /** Format: uuid */
+            documentId: string;
+            attribution: string;
+            stage: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int32 */
+            messages: number | string;
+            /** Format: int32 */
+            thirdPartyMessages: number | string;
         };
         AuditPage: {
             items: components["schemas"]["AuditRow"][];
@@ -1039,6 +1135,26 @@ export interface components {
             headerStyle?: string;
             defaultMode?: string;
         };
+        CandidateSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            fullName: null | string;
+            status: string;
+            /** Format: int32 */
+            timesReceived: number | string;
+            jobIds: string[];
+            /** Format: uuid */
+            primaryDocumentId: null | string;
+            documents: string[];
+            applications: components["schemas"]["ApplicationRow"][];
+            /** Format: uuid */
+            mergedIntoId: null | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
@@ -1051,6 +1167,26 @@ export interface components {
             userId: string;
             newEmail: string;
             token: string;
+        };
+        ConflictRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            documentId: string;
+            reason: string;
+            status: string;
+            /** Format: uuid */
+            candidateAId: string;
+            candidateACode: string;
+            candidateAName: null | string;
+            /** Format: uuid */
+            candidateBId: string;
+            candidateBCode: string;
+            candidateBName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: null | string;
         };
         CreateJobRequest: {
             legacy: boolean;
@@ -1308,6 +1444,10 @@ export interface components {
             stepUpValidUntil: null | string;
             timeZone: string;
             organization: components["schemas"]["OrgInfo"];
+        };
+        MergeRequest: {
+            /** Format: uuid */
+            intoId: string;
         };
         OrganizationRequest: {
             name: string;
@@ -3139,6 +3279,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineAttachmentRow"];
+                };
+            };
+        };
+    };
+    ListCandidateConflicts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictRow"][];
+                };
+            };
+        };
+    };
+    DismissCandidateConflict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MergeCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSummary"];
+                };
+            };
+        };
+    };
+    SplitCandidateDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSummary"];
+                };
+            };
+        };
+    };
+    GetCandidateSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSummary"];
                 };
             };
         };

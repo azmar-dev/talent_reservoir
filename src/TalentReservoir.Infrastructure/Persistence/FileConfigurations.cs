@@ -68,8 +68,19 @@ internal sealed class CvDocumentConfiguration : IEntityTypeConfiguration<CvDocum
             .OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.OrgId, x.FileSha256 }).IsUnique(); // doc 03 §5.1: one document per file
         b.HasIndex(x => new { x.OrgId, x.TextNormalizedSha256 });
-        b.HasIndex(x => new { x.OrgId, x.Simhash });
-        b.HasIndex(x => x.CandidateId);
+        // Near-duplicate lookup: one index per band, only over texts long enough to compare (ADR 0011).
+        const string comparable = "text_normalized_length >= 300";
+        b.HasIndex(x => new { x.OrgId, x.SimhashBand0 }).HasFilter(comparable);
+        b.HasIndex(x => new { x.OrgId, x.SimhashBand1 }).HasFilter(comparable);
+        b.HasIndex(x => new { x.OrgId, x.SimhashBand2 }).HasFilter(comparable);
+        b.HasIndex(x => new { x.OrgId, x.SimhashBand3 }).HasFilter(comparable);
+        b.HasIndex(x => new { x.OrgId, x.CandidateId });
+        b.HasOne<TalentReservoir.Domain.Candidates.Candidate>().WithMany().HasForeignKey(x => new { x.OrgId, x.CandidateId })
+            .HasPrincipalKey(c => new { c.OrgId, c.Id }).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.ExtractionJson).HasColumnType("jsonb");
+        b.Property(x => x.ExtractionModel).HasMaxLength(100);
+        b.Property(x => x.ExtractionPromptVersion).HasMaxLength(40);
+        b.Property(x => x.ExtractionSchemaVersion).HasMaxLength(40);
         b.Property(x => x.Kind).IsRequired().HasMaxLength(CvDocument.MaxKindLength);
         b.Property(x => x.Language).HasMaxLength(CvDocument.MaxLanguageLength);
         b.Property(x => x.TextContent).IsRequired();

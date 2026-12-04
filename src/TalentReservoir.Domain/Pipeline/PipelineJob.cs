@@ -19,7 +19,14 @@ public static class PipelineKinds
     /// <summary>Extractor sandbox: text and sanitized PDF, then cv_documents (entity: attachment).</summary>
     public const string AttachmentExtract = "attachment.extract";
 
-    public static readonly IReadOnlyList<string> All = [MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract];
+    /// <summary>Dedup and candidate resolution, then the application (entity: attachment, doc 03 §5).</summary>
+    public const string AttachmentResolve = "attachment.resolve";
+
+    /// <summary>LLM extraction of a new document (entity: cv document, doc 04 §4). Waits while no provider is configured.</summary>
+    public const string DocumentLlmExtract = "document.llm_extract";
+
+    public static readonly IReadOnlyList<string> All =
+        [MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract];
 }
 
 /// <summary>Live mail before backlog import, so historical CVs never delay new ones (doc 03 §7).</summary>
