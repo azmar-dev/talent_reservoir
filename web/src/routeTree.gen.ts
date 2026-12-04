@@ -22,6 +22,7 @@ import { Route as PublicResetPasswordRouteImport } from './routes/_public/reset-
 import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
+import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
 import { Route as AppAdminSourcesRouteImport } from './routes/_app/admin/sources'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
@@ -93,6 +94,11 @@ const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
   path: '/organization',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminPipelineRoute = AppAdminPipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminSourcesRoute = AppAdminSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
+  '/_app/admin/pipeline': typeof AppAdminPipelineRoute
   '/_app/admin/sources': typeof AppAdminSourcesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/audit'
     | '/admin/organization'
+    | '/admin/pipeline'
     | '/admin/sources'
     | '/admin/users'
     | '/jobs/$jobId'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/audit'
     | '/admin/organization'
+    | '/admin/pipeline'
     | '/admin/sources'
     | '/admin/users'
     | '/jobs/$jobId'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/admin/audit'
     | '/_app/admin/organization'
+    | '/_app/admin/pipeline'
     | '/_app/admin/sources'
     | '/_app/admin/users'
     | '/_app/jobs/$jobId'
@@ -355,6 +367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminOrganizationRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/pipeline': {
+      id: '/_app/admin/pipeline'
+      path: '/pipeline'
+      fullPath: '/admin/pipeline'
+      preLoaderRoute: typeof AppAdminPipelineRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/sources': {
       id: '/_app/admin/sources'
       path: '/sources'
@@ -410,6 +429,7 @@ declare module '@tanstack/react-router' {
 interface AppAdminRouteChildren {
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
+  AppAdminPipelineRoute: typeof AppAdminPipelineRoute
   AppAdminSourcesRoute: typeof AppAdminSourcesRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
 }
@@ -417,6 +437,7 @@ interface AppAdminRouteChildren {
 const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
+  AppAdminPipelineRoute: AppAdminPipelineRoute,
   AppAdminSourcesRoute: AppAdminSourcesRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
 }

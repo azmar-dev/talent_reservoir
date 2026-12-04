@@ -1931,6 +1931,178 @@
           }
         }
       }
+    },
+    "/api/admin/pipeline/summary": {
+      "get": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "GetPipelineSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/attachments": {
+      "get": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "ListPipelineAttachments",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "unacknowledged",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PipelineAttachmentRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/jobs/failed": {
+      "get": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "ListFailedPipelineJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FailedJobRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/jobs/{id}/retry": {
+      "post": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "RetryPipelineJob",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/jobs/retry-failed": {
+      "post": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "RetryFailedPipelineJobs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/attachments/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "AcknowledgeInfectedAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineAttachmentRow"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2514,6 +2686,56 @@
           "Internship",
           null
         ]
+      },
+      "FailedJobRow": {
+        "required": [
+          "id",
+          "kind",
+          "entityId",
+          "attempts",
+          "lastError",
+          "finishedAt",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attempts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "ForgotPasswordRequest": {
         "required": [
@@ -3537,6 +3759,160 @@
           }
         }
       },
+      "PipelineAttachmentRow": {
+        "required": [
+          "id",
+          "messageId",
+          "sourceId",
+          "fileName",
+          "declaredSize",
+          "status",
+          "rejectReason",
+          "error",
+          "documentId",
+          "receivedAt",
+          "subject",
+          "from",
+          "alertAcknowledgedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "declaredSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alertAcknowledgedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PipelineSummary": {
+        "required": [
+          "stages",
+          "attachments",
+          "documents",
+          "failedLastHour",
+          "infectedUnacknowledged"
+        ],
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageCounters"
+            }
+          },
+          "attachments": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "documents": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failedLastHour": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "infectedUnacknowledged": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ProfileRequest": {
         "required": [
           "displayName",
@@ -3607,6 +3983,22 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RetryResult": {
+        "required": [
+          "requeued"
+        ],
+        "type": "object",
+        "properties": {
+          "requeued": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -3843,6 +4235,44 @@
           }
         }
       },
+      "StageCounters": {
+        "required": [
+          "kind",
+          "pending",
+          "running",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "pending": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "running": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "StatusRequest": {
         "required": [
           "status"
@@ -4060,6 +4490,9 @@
     },
     {
       "name": "Mail sources"
+    },
+    {
+      "name": "Pipeline"
     }
   ]
 }

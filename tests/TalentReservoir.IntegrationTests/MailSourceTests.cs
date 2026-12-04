@@ -7,6 +7,7 @@ using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Application.Mail;
 using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Mail;
+using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Persistence;
@@ -121,6 +122,15 @@ public sealed class MailSourceTests : IDisposable
         Assert.Equal("applicant@example.test", applied.FromAddress);
         Assert.False(applied.IsBacklog);
         Assert.Equal(JobMatch.None, messages[1].JobMatch);
+
+        // The message with attachments is handed to the threat pipeline (Phase 4), in the same transaction.
+        var jobs = await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return sp.GetRequiredService<AppDbContext>().PipelineJobs.AsNoTracking().ToListAsync();
+        });
+        var queued = Assert.Single(jobs);
+        Assert.Equal((PipelineKinds.MessageAttachments, applied.Id, PipelinePriority.Live), (queued.Kind, queued.EntityId, queued.Priority));
 
         var state = GraphSyncState.Parse((await SourceAsync(org, source)).SyncState);
         Assert.Equal(_graph.DeltaLink("d1"), state.DeltaLink);

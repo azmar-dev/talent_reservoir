@@ -376,11 +376,61 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
             attachment = await SingleAsync(org, message);
             Assert.Equal(AttachmentStatus.Failed, attachment.Status);
             Assert.DoesNotContain(_extractor.Seen, b => b.AsSpan().SequenceEqual(pdf));
+
+            // Admin → Pipeline shows the failure; a retry (once clamd is back) finishes the file.
+            _scanner.Down = false;
+            var admin = await _api.CreateUserAsync(org.Id, Roles.Admin);
+            var failed = await admin.Client.GetJsonAsync("/api/admin/pipeline/jobs/failed");
+            Assert.Contains(failed.EnumerateArray(), j => j.GetProperty("id").GetGuid() == job.Id);
+            var summary = await admin.Client.GetJsonAsync("/api/admin/pipeline/summary");
+            Assert.True(summary.GetProperty("failedLastHour").GetInt32() >= 1);
+
+            var retried = await admin.Client.PostJsonAsync($"/api/admin/pipeline/jobs/{job.Id}/retry");
+            Assert.Equal(1, retried.GetProperty("requeued").GetInt32());
+            Assert.Equal(AttachmentStatus.Downloaded, (await SingleAsync(org, message)).Status);
+            await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/pipeline/jobs/{job.Id}/retry"), System.Net.HttpStatusCode.Conflict);
+            await DrainAsync();
+            Assert.Equal(AttachmentStatus.Extracted, (await SingleAsync(org, message)).Status);
+            Assert.True(await InOrgAsync(org.Id, db => db.AuditLog.AnyAsync(a => a.Action == AuditActions.PipelineRetried && a.EntityId == job.Id.ToString())));
         }
         finally
         {
             _scanner.Down = false;
         }
+    }
+
+    [Fact]
+    public async Task Admins_see_and_acknowledge_infected_file_alerts_and_other_roles_cannot()
+    {
+        var org = await OrgAsync();
+        var message = await ReceiveAsync(org, ("cv.txt", Eicar()));
+        await DrainAsync();
+        var attachment = await SingleAsync(org, message);
+
+        var admin = await _api.CreateUserAsync(org.Id, Roles.Admin);
+        var summary = await admin.Client.GetJsonAsync("/api/admin/pipeline/summary");
+        Assert.Equal(1, summary.GetProperty("infectedUnacknowledged").GetInt32());
+        Assert.Equal(1, summary.GetProperty("attachments").GetProperty("Infected").GetInt32());
+        var alerts = await admin.Client.GetJsonAsync("/api/admin/pipeline/attachments?unacknowledged=true");
+        var alert = Assert.Single(alerts.EnumerateArray());
+        Assert.Equal(attachment.Id, alert.GetProperty("id").GetGuid());
+        Assert.Equal("cv.txt", alert.GetProperty("fileName").GetString());
+
+        var acknowledged = await admin.Client.PostJsonAsync($"/api/admin/pipeline/attachments/{attachment.Id}/acknowledge");
+        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, acknowledged.GetProperty("alertAcknowledgedAt").ValueKind);
+        summary = await admin.Client.GetJsonAsync("/api/admin/pipeline/summary");
+        Assert.Equal(0, summary.GetProperty("infectedUnacknowledged").GetInt32());
+        Assert.True(await InOrgAsync(org.Id, db => db.AuditLog.AnyAsync(a => a.Action == AuditActions.FileInfectedAcknowledged)));
+
+        var recruiter = await _api.CreateUserAsync(org.Id, Roles.Recruiter);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await recruiter.Client.GetAsync("/api/admin/pipeline/summary")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await recruiter.Client.PostAsync($"/api/admin/pipeline/attachments/{attachment.Id}/acknowledge")).StatusCode);
+
+        // Another org's admin sees none of it.
+        var otherOrg = await _api.CreateOrgAsync();
+        var otherAdmin = await _api.CreateUserAsync(otherOrg, Roles.Admin);
+        Assert.Empty((await otherAdmin.Client.GetJsonAsync("/api/admin/pipeline/attachments")).EnumerateArray());
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await otherAdmin.Client.PostAsync($"/api/admin/pipeline/attachments/{attachment.Id}/acknowledge")).StatusCode);
     }
 
     // ---- sandbox network -----------------------------------------------------------------------------

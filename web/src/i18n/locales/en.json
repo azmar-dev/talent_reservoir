@@ -71,7 +71,8 @@
     "signOut": "Sign out",
     "skip": "Skip to content",
     "jobs": "Jobs",
-    "sources": "Mail sources"
+    "sources": "Mail sources",
+    "pipeline": "Pipeline"
   },
   "auth": {
     "login": {
@@ -403,6 +404,68 @@
       "secretHint": "Stored encrypted and never shown again.",
       "keepHint": "Leave empty to keep the stored credential.",
       "retestNote": "Changing the mailbox, folder or credentials disables the source until a new connection test passes."
+    },
+    "pipeline": {
+      "title": "Pipeline",
+      "intro": "Every CV attachment is downloaded into quarantine, scanned for viruses, and turned into text and a safe PDF in an isolated sandbox. Steps that keep failing stop here until you retry them.",
+      "alertsTitle": "Infected files",
+      "alertsIntro": "The virus scanner flagged these attachments. Their files stay in quarantine and are never shown to anyone. Check where they came from, then acknowledge the alert.",
+      "alertCount_one": "{{count}} infected file needs your attention.",
+      "alertCount_other": "{{count}} infected files need your attention.",
+      "acknowledge": "Acknowledge",
+      "acknowledged": "Acknowledged {{at}}",
+      "stagesTitle": "Stages",
+      "documents": "Documents extracted: {{count}}",
+      "failedLastHour": "Failures in the last hour: {{count}}",
+      "pending": "Waiting",
+      "running": "Running",
+      "failed": "Failed",
+      "stage": {
+        "message.attachments": "List attachments",
+        "attachment.fetch": "Download to quarantine",
+        "attachment.scan": "Virus scan",
+        "attachment.extract": "Extract text and safe PDF"
+      },
+      "failuresTitle": "Failed steps",
+      "failuresIntro": "These steps failed 6 times in a row. Fix the cause (for example a stopped scanner or an expired mailbox credential), then retry.",
+      "noFailures": "No failed steps.",
+      "retry": "Retry",
+      "retryAll": "Retry all",
+      "requeued_one": "{{count}} step queued again.",
+      "requeued_other": "{{count}} steps queued again.",
+      "attempts": "Attempts",
+      "lastError": "Last error",
+      "finishedAt": "Failed at",
+      "attachmentsTitle": "Attachments",
+      "filter": "Show",
+      "noAttachments": "No attachments in this state.",
+      "file": "File",
+      "size": "Size",
+      "statusCol": "Status",
+      "reason": "Reason",
+      "message": "Email",
+      "received": "Received",
+      "unnamed": "(no name)",
+      "noSubject": "(no subject)",
+      "status": {
+        "Pending": "Waiting",
+        "Downloaded": "In quarantine",
+        "Scanned": "Scanned clean",
+        "Extracted": "Extracted",
+        "Rejected": "Rejected",
+        "Infected": "Infected",
+        "Failed": "Failed",
+        "alerts": "Infected, not acknowledged"
+      },
+      "rejectReason": {
+        "UnsupportedType": "File type not accepted",
+        "MacroEnabled": "Contains macros",
+        "Encrypted": "Password-protected (manual review)",
+        "Corrupt": "Damaged file",
+        "TooLarge": "Larger than 25 MB",
+        "Empty": "Empty file"
+      },
+      "stageCol": "Stage"
     }
   },
   "home": {

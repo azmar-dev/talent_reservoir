@@ -856,6 +856,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/pipeline/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPipelineSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPipelineAttachments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/jobs/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFailedPipelineJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RetryPipelineJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/jobs/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RetryFailedPipelineJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/attachments/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcknowledgeInfectedAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -984,6 +1080,20 @@ export interface components {
         };
         /** @enum {unknown} */
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
+        FailedJobRow: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: int32 */
+            attempts: number | string;
+            lastError: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ForgotPasswordRequest: {
             email: string;
         };
@@ -1224,6 +1334,44 @@ export interface components {
             uiLanguages?: string[];
             cvLanguages?: string[];
         };
+        PipelineAttachmentRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            messageId: string;
+            /** Format: uuid */
+            sourceId: string;
+            fileName: null | string;
+            /** Format: int64 */
+            declaredSize: number | string;
+            status: string;
+            rejectReason: null | string;
+            error: null | string;
+            /** Format: uuid */
+            documentId: null | string;
+            /** Format: date-time */
+            receivedAt: string;
+            subject: null | string;
+            from: null | string;
+            /** Format: date-time */
+            alertAcknowledgedAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PipelineSummary: {
+            stages: components["schemas"]["StageCounters"][];
+            attachments: {
+                [key: string]: number | string;
+            };
+            /** Format: int32 */
+            documents: number | string;
+            /** Format: int32 */
+            failedLastHour: number | string;
+            /** Format: int32 */
+            infectedUnacknowledged: number | string;
+        };
         ProfileRequest: {
             displayName: string;
             phone: null | string;
@@ -1239,6 +1387,10 @@ export interface components {
             password: string;
             code: null | string;
             recoveryCode: null | string;
+        };
+        RetryResult: {
+            /** Format: int32 */
+            requeued: number | string;
         };
         RevokedCount: {
             /** Format: int32 */
@@ -1294,6 +1446,15 @@ export interface components {
             qrCodeDataUrl: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        StageCounters: {
+            kind: string;
+            /** Format: int32 */
+            pending: number | string;
+            /** Format: int32 */
+            running: number | string;
+            /** Format: int32 */
+            failed: number | string;
         };
         StatusRequest: {
             status: components["schemas"]["JobStatus"];
@@ -2850,6 +3011,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailMessageRow"][];
+                };
+            };
+        };
+    };
+    GetPipelineSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineSummary"];
+                };
+            };
+        };
+    };
+    ListPipelineAttachments: {
+        parameters: {
+            query?: {
+                status?: string;
+                before?: string;
+                unacknowledged?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAttachmentRow"][];
+                };
+            };
+        };
+    };
+    ListFailedPipelineJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedJobRow"][];
+                };
+            };
+        };
+    };
+    RetryPipelineJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryResult"];
+                };
+            };
+        };
+    };
+    RetryFailedPipelineJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryResult"];
+                };
+            };
+        };
+    };
+    AcknowledgeInfectedAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAttachmentRow"];
                 };
             };
         };
