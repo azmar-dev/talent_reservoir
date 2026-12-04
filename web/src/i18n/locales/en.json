@@ -940,6 +940,7 @@
       "placeholder": "Write a note for your team…",
       "add": "Add note",
       "none": "No notes yet.",
+      "ownOnly": "You see your own notes. Recruiters see every note on this candidate.",
       "delete": "Delete note"
     },
     "activity": {

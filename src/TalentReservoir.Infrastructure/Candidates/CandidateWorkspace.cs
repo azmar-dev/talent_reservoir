@@ -57,7 +57,8 @@ public enum WorkspaceError { None, NotFound, Forbidden, Conflict, NoDocument, Fi
 /// a HiringManager sees a candidate only through an application to one of their jobs, and only those applications.
 /// </summary>
 public sealed class CandidateWorkspace(
-    AppDbContext db, IClock clock, IIdGenerator ids, AuditLog audit, CandidateRecords records, SkillCatalog skills, PipelineScheduler scheduler)
+    AppDbContext db, IClock clock, IIdGenerator ids, AuditLog audit, CandidateRecords records, SkillCatalog skills, PipelineScheduler scheduler,
+    CandidateLocks locks, ITenantContext tenant)
 {
     public const int MaxInbox = 200;
     public const int MaxApplicants = 1000;
@@ -103,8 +104,18 @@ public sealed class CandidateWorkspace(
             .SelectMany(x => x.f.DefaultIfEmpty(), (x, f) => new { x.d.Id, x.d.CreatedAt, x.d.Kind, x.d.PageCount, x.d.OcrUsed, x.d.ExtractionStatus, Tier = f == null ? (StorageTier?)null : f.Tier })
             .OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
 
+        // A HiringManager sees how often the person applied to their jobs only, and no staff tags (ADR 0014).
+        var (tags, times, firstSeen, lastSeen) = (c.Tags, c.TimesReceived, c.FirstSeenAt, c.LastSeenAt);
+        if (scope is not null)
+        {
+            var seen = await VisibleApplications(id, scope).Join(db.ApplicationMessages, a => a.Id, m => m.ApplicationId, (a, m) => m.MessageId)
+                .Join(db.MailMessages, m => m, x => x.Id, (m, x) => new { x.Id, x.ReceivedAt }).Distinct().ToListAsync(ct);
+            (tags, times) = ([], seen.Count);
+            if (seen.Count > 0) (firstSeen, lastSeen) = (seen.Min(x => x.ReceivedAt), seen.Max(x => x.ReceivedAt));
+        }
+
         return new CandidateDetail(c.Id, c.Code, c.FullName, c.Headline, c.LocationCity, c.LocationCountry, c.YearsExperience,
-            c.HighestEducationLevel?.ToString(), c.Status.ToString(), c.Tags, c.TimesReceived, c.FirstSeenAt, c.LastSeenAt,
+            c.HighestEducationLevel?.ToString(), c.Status.ToString(), tags, times, firstSeen, lastSeen,
             scope is null ? c.GeneralQualityScore : null, c.MergedIntoId, c.ManualFields, CanEdit: scope is null && c.MergedIntoId is null,
             contacts, [.. skillRows.Select(s => new CandidateSkillRow(s.SkillId, s.Name, s.Years, s.Source.ToString()))], experience, education, languages, certifications,
             [.. documents.Select(d => new DocumentRow(d.Id, d.CreatedAt, d.Kind, d.PageCount, d.OcrUsed, d.Id == c.PrimaryDocumentId, FileState(d.Tier), d.ExtractionStatus.ToString()))]);
@@ -167,8 +178,9 @@ public sealed class CandidateWorkspace(
             .Select(r => new EmailRow(r.x.MessageId, r.x.ReceivedAt, r.x.Source, r.x.Subject, r.x.FromCandidate, r.Code))];
     }
 
-    public async Task<List<NoteRow>> NotesAsync(Guid candidateId, Guid userId, bool isAdmin, CancellationToken ct) =>
-        await db.CandidateNotes.AsNoTracking().Where(n => n.CandidateId == candidateId).OrderByDescending(n => n.CreatedAt)
+    /// <summary>Notes, newest first. A HiringManager (<paramref name="ownOnly"/>) sees only their own: staff notes may be about other jobs (ADR 0014).</summary>
+    public async Task<List<NoteRow>> NotesAsync(Guid candidateId, Guid userId, bool isAdmin, bool ownOnly, CancellationToken ct) =>
+        await db.CandidateNotes.AsNoTracking().Where(n => n.CandidateId == candidateId && (!ownOnly || n.AuthorId == userId)).OrderByDescending(n => n.CreatedAt)
             .Join(db.Users, n => n.AuthorId, u => u.Id, (n, u) => new NoteRow(n.Id, n.AuthorId, u.DisplayName, n.Body, n.CreatedAt, isAdmin || n.AuthorId == userId))
             .ToListAsync(ct);
 
@@ -199,7 +211,9 @@ public sealed class CandidateWorkspace(
     {
         var key = candidateId.ToString();
         var applicationIds = await db.Applications.Where(a => a.CandidateId == candidateId).Select(a => a.Id.ToString()).ToListAsync(ct);
+        var orgId = tenant.OrgId;
         return await db.AuditLog.AsNoTracking()
+            .Where(e => e.OrgId == orgId) // the audit log is not tenant-filtered (ADR 0002)
             .Where(e => (e.EntityType == "candidate" && e.EntityId == key) || (e.EntityType == "application" && applicationIds.Contains(e.EntityId!)))
             .OrderByDescending(e => e.At).Take(MaxActivity)
             .GroupJoin(db.Users, e => e.UserId, u => u.Id, (e, u) => new { e, u })
@@ -210,6 +224,7 @@ public sealed class CandidateWorkspace(
     /// <summary>Saves hand edits. A changed header field becomes Manual, so re-extraction keeps it (ADR 0014).</summary>
     public async Task<WorkspaceError> UpdateAsync(Guid candidateId, CandidateEdit edit, CancellationToken ct)
     {
+        await using var tx = await LockAsync(ct);
         var c = await db.Candidates.SingleOrDefaultAsync(x => x.Id == candidateId, ct);
         if (c is null) return WorkspaceError.NotFound;
         if (c.MergedIntoId is not null) return WorkspaceError.Conflict;
@@ -236,12 +251,25 @@ public sealed class CandidateWorkspace(
         audit.Record(AuditActions.CandidateUpdated, "candidate", c.Id.ToString(), new { fields = changed, status = c.Status.ToString() }); // names only, no values
         records.Outbox(c.Id, SearchOp.Upsert);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return WorkspaceError.None;
+    }
+
+    /// <summary>
+    /// Opens a transaction holding the org's candidate lock, which ProfileBuilder and merges also take: a hand edit
+    /// and a re-extraction never interleave, so an edit is never overwritten by a profile read before it (ADR 0014).
+    /// </summary>
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAsync(CancellationToken ct)
+    {
+        var tx = await db.Database.BeginTransactionAsync(ct);
+        await locks.LockOrgAsync(ct);
+        return tx;
     }
 
     /// <summary>Returns a field to the AI extraction: it is filled again from the primary CV.</summary>
     public async Task<WorkspaceError> ResetFieldAsync(Guid candidateId, string field, CancellationToken ct)
     {
+        await using var tx = await LockAsync(ct);
         var c = await db.Candidates.SingleOrDefaultAsync(x => x.Id == candidateId, ct);
         if (c is null) return WorkspaceError.NotFound;
         if (!c.ManualFields.Contains(field)) return WorkspaceError.None;
@@ -249,6 +277,7 @@ public sealed class CandidateWorkspace(
         audit.Record(AuditActions.CandidateUpdated, "candidate", c.Id.ToString(), new { reset = field });
         await db.SaveChangesAsync(ct);
         await scheduler.EnqueueAsync(PipelineKinds.CandidateProfile, c.Id, PipelinePriority.Live, ct);
+        await tx.CommitAsync(ct);
         return WorkspaceError.None;
     }
 
@@ -259,6 +288,7 @@ public sealed class CandidateWorkspace(
 
     public async Task<WorkspaceError> AddSkillAsync(Guid candidateId, string name, CancellationToken ct)
     {
+        await using var tx = await LockAsync(ct);
         if (!await db.Candidates.AnyAsync(c => c.Id == candidateId && c.MergedIntoId == null, ct)) return WorkspaceError.NotFound;
         if (SkillCatalog.Clean(name) is not { } clean) return WorkspaceError.Conflict;
         var resolved = await skills.ResolveAsync([clean], ct);
@@ -269,12 +299,14 @@ public sealed class CandidateWorkspace(
         audit.Record(AuditActions.CandidateUpdated, "candidate", candidateId.ToString(), new { skillAdded = skillId });
         records.Outbox(candidateId, SearchOp.Upsert);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return WorkspaceError.None;
     }
 
     /// <summary>Removes a skill added by hand. AI skills come back with the next extraction, so only Manual ones are removed.</summary>
     public async Task<WorkspaceError> RemoveSkillAsync(Guid candidateId, Guid skillId, CancellationToken ct)
     {
+        await using var tx = await LockAsync(ct);
         var row = await db.CandidateSkills.SingleOrDefaultAsync(s => s.CandidateId == candidateId && s.SkillId == skillId, ct);
         if (row is null) return WorkspaceError.NotFound;
         if (row.Source != ProfileSource.Manual) return WorkspaceError.Conflict;
@@ -282,6 +314,7 @@ public sealed class CandidateWorkspace(
         audit.Record(AuditActions.CandidateUpdated, "candidate", candidateId.ToString(), new { skillRemoved = skillId });
         records.Outbox(candidateId, SearchOp.Upsert);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return WorkspaceError.None;
     }
 
@@ -329,8 +362,10 @@ public sealed class CandidateWorkspace(
     /// </summary>
     public async Task<(WorkspaceError, Guid?)> AddToJobAsync(Guid candidateId, Guid jobId, CancellationToken ct)
     {
+        await using var tx = await LockAsync(ct);
         var c = await db.Candidates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == candidateId && x.MergedIntoId == null, ct);
         if (c is null || !await db.Jobs.AnyAsync(j => j.Id == jobId, ct)) return (WorkspaceError.NotFound, null);
+        if (!await AcceptsApplicationsAsync(jobId, ct)) return (WorkspaceError.Conflict, null);
         if (c.PrimaryDocumentId is not { } documentId) return (WorkspaceError.NoDocument, null);
         if (await db.Applications.AnyAsync(a => a.CandidateId == candidateId && a.JobId == jobId && a.DocumentId == documentId, ct))
             return (WorkspaceError.Conflict, null);
@@ -338,6 +373,7 @@ public sealed class CandidateWorkspace(
         if (unassigned != Guid.Empty)
         {
             var assigned = await AssignAsync(unassigned, jobId, ct);
+            if (assigned.Item1 == WorkspaceError.None) await tx.CommitAsync(ct);
             return (assigned.Item1, assigned.Item2);
         }
 
@@ -347,7 +383,6 @@ public sealed class CandidateWorkspace(
             .OrderByDescending(x => x.ReceivedAt).FirstOrDefaultAsync(ct);
         if (latest is null) return (WorkspaceError.NoDocument, null);
         var now = clock.UtcNow;
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var app = new JobApplication
         {
             Id = ids.NewId(), CandidateId = candidateId, JobId = jobId, DocumentId = documentId, MessageId = latest.MessageId, SourceId = latest.SourceId,
@@ -376,11 +411,12 @@ public sealed class CandidateWorkspace(
     public async Task<(WorkspaceError, Guid?)> AssignAsync(Guid applicationId, Guid jobId, CancellationToken ct)
     {
         if (!await db.Jobs.AnyAsync(j => j.Id == jobId, ct)) return (WorkspaceError.NotFound, null);
-        var ownTx = db.Database.CurrentTransaction is null;
-        await using var tx = ownTx ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (!await AcceptsApplicationsAsync(jobId, ct)) return (WorkspaceError.Conflict, null);
+        await using var tx = db.Database.CurrentTransaction is null ? await LockAsync(ct) : null; // AddToJob already holds it
         var app = await db.Applications.SingleOrDefaultAsync(a => a.Id == applicationId, ct);
         if (app is null) return (WorkspaceError.NotFound, null);
         if (app.JobId is not null) return (WorkspaceError.Conflict, null);
+        if (await db.Candidates.AnyAsync(c => c.Id == app.CandidateId && c.MergedIntoId != null, ct)) return (WorkspaceError.Conflict, null);
         var now = clock.UtcNow;
         var twin = await db.Applications.SingleOrDefaultAsync(a => a.CandidateId == app.CandidateId && a.JobId == jobId && a.DocumentId == app.DocumentId, ct);
         Guid resultId;
@@ -404,11 +440,22 @@ public sealed class CandidateWorkspace(
             resultId = twin.Id;
         }
         audit.Record(AuditActions.ApplicationAssigned, "application", resultId.ToString(), new { candidate = app.CandidateId, job = jobId, combinedFrom = twin is null ? (Guid?)null : app.Id });
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e is DbUpdateConcurrencyException || e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return (WorkspaceError.Conflict, null); // assigned or scored at the same moment: reload and try again
+        }
         await FinishAsync(app.CandidateId, resultId, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return (WorkspaceError.None, resultId);
     }
+
+    /// <summary>Archived jobs take no new applications. Drafts, open, closed and legacy jobs do (late CVs, the backlog import).</summary>
+    private Task<bool> AcceptsApplicationsAsync(Guid jobId, CancellationToken ct) =>
+        db.Jobs.AnyAsync(j => j.Id == jobId && j.Status != JobStatus.Archived, ct);
 
     private async Task FinishAsync(Guid candidateId, Guid applicationId, CancellationToken ct)
     {

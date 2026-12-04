@@ -663,6 +663,7 @@ function EmailsTab({ id }: { id: string }) {
 
 function NotesTab({ id }: { id: string }) {
   const { t } = useTranslation();
+  const { data: me } = useMe();
   const notes = useQuery(candidateNotesQuery(id));
   const [body, setBody] = useState("");
   const add = useCandidateMutation(id, (text: string) => call(() => api.POST("/api/candidates/{id}/notes", { params: { path: { id } }, body: { body: text } })));
@@ -682,6 +683,7 @@ function NotesTab({ id }: { id: string }) {
         </Button>
         {add.isError && <Alert>{add.error.message}</Alert>}
       </form>
+      {me?.role === "HiringManager" && <p className="text-xs text-muted-foreground">{t("candidates.notes.ownOnly")}</p>}
       {notes.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("candidates.notes.none")}</p>}
       <ul className="flex flex-col gap-3">
         {notes.data?.map((n) => (

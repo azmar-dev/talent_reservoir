@@ -90,8 +90,9 @@ public static class CandidateEndpoints
 
     private static async Task<IResult> NotesAsync(Guid id, HttpContext http, ICurrentRequest current, CandidateWorkspace w, CancellationToken ct)
     {
-        if (!await w.CanSeeAsync(id, await ScopeAsync(http, current, w, ct), ct)) return TypedResults.NotFound();
-        return TypedResults.Ok(await w.NotesAsync(id, current.UserId!.Value, http.User.IsInRole(Roles.Admin), ct));
+        var scope = await ScopeAsync(http, current, w, ct);
+        if (!await w.CanSeeAsync(id, scope, ct)) return TypedResults.NotFound();
+        return TypedResults.Ok(await w.NotesAsync(id, current.UserId!.Value, http.User.IsInRole(Roles.Admin), ownOnly: scope is not null, ct));
     }
 
     private static async Task<IResult> AddNoteAsync(Guid id, NoteRequest req, HttpContext http, ICurrentRequest current, CandidateWorkspace w, CancellationToken ct)

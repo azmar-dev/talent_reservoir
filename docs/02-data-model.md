@@ -190,6 +190,11 @@ As built (ADR 0011):
 - `applications.source_id` is the first delivering message's source.
 - `search_outbox(id, org_id, entity, entity_id, op, created_at)` is created here and consumed in Phase 7.
 
+As built (Phase 8, ADR 0014):
+- `candidates.manual_fields text[]` lists the header fields edited by hand (`full_name`, `headline`, `location`, `years_experience`, `education_level`). Re-extraction keeps them.
+- `candidate_notes(id, org_id, candidate_id, author_id, body ≤ 4000, created_at)` replaces `candidates.notes_md` for new notes. `notes_md` is kept for existing text, and merges still append it.
+- `applications` gains `suggested_stage`, `suggested_by` and `suggested_at` (a HiringManager's stage suggestion).
+
 As built (Phase 7, ADR 0013): `cv_documents.search_vector` is a stored generated `tsvector` (english, first 100,000 characters of `text_content`) with a GIN index, plus a trigram GIN index on `text_content` (deep text search, doc 05 §5). `applications` uses Postgres' `xmin` as its row version (ADR 0012).
 
 As built (Phase 6, ADR 0012):

@@ -62,3 +62,31 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 - Playwright e2e covers login with TOTP, searching with filters, opening a CV, creating a job and posting (ManualOnly path), and the email change flow.
 - Theming (ADR 0007): colours, fonts, corners, header style and light/dark come from `GET /api/branding` and are applied as CSS variables by `ThemeProvider`; components use only theme tokens (`bg-primary`, `text-muted-foreground`, …), never fixed colours, and contrast is enforced in `lib/theme.ts`. Each user can choose light or dark for their browser.
 - RTL readiness: use logical CSS properties (`ms-*`/`me-*`, `start`/`end`) so Arabic or Kurdish UI can be added later. Strings go through an i18n layer (`i18next`) from day one, English only for now.
+
+## As built (Phase 8, ADR 0014)
+
+- **Pages:**
+  - `/` dashboard;
+  - `/candidates` search;
+  - `/candidates/:id` profile, with `?tab=cv|applications|emails|notes|activity` and `&doc=<version>` for the CV;
+  - `/jobs/:id?tab=applicants` kanban;
+  - `/inbox/unassigned`;
+  - `/admin/settings` skills & synonyms.
+- **Highlights:** the server returns them as text segments, rendered with `<mark>`. There is no `dangerouslySetInnerHTML` anywhere.
+- **Search screen:**
+  - State is kept in the URL with short keys, parsed defensively in `lib/search-params.ts`.
+  - The results are virtualized with `@tanstack/react-virtual`.
+  - The "Exact phrase in CV text" toggle uses `POST /api/search/text`.
+- **CV viewer:** pdf.js paints the sanitized PDF on canvases. pdf.js is in its own chunk, loaded only with the CV tab, and its worker is a same-origin file.
+- **Profile:** fields edited by hand show "Edited" and keep their value on re-extraction. "Use AI value" undoes an edit.
+- **HiringManagers:**
+  - On a profile, they suggest a stage instead of setting it.
+  - On the applicants board, moving a card is a suggestion.
+- **Applicants board:** cards move with buttons or a menu instead of drag-and-drop.
+- **Not built yet:**
+  - "Export" (CSV, Phase 12);
+  - "Find similar" (Phase 7b);
+  - merge and split buttons (the Admin API exists);
+  - file lifecycle and allowed networks in settings (Phase 11);
+  - Playwright for the email change flow and ManualOnly posting (Phases 1 and 10 specs).
+

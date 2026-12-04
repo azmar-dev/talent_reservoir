@@ -118,6 +118,25 @@ public sealed class CandidateWorkspaceTests : IDisposable
         Assert.All(apps.EnumerateArray(), a => Assert.Equal(w.Jobs[0], a.GetProperty("jobId").GetGuid()));
         Assert.NotEmpty((await w.Manager.Client.GetJsonAsync($"/api/candidates/{mine.CandidateId}/emails")).EnumerateArray());
 
+        // Candidate-wide history stays with staff: the manager sees only their jobs' deliveries and no tags.
+        await InOrgAsync(w.Org, async (db, _) =>
+        {
+            var c = await db.Candidates.SingleAsync(x => x.Id == mine.CandidateId);
+            c.Tags = ["salary-high"];
+            c.TimesReceived = 7;
+            c.FirstSeenAt = new DateTimeOffset(2019, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            return await db.SaveChangesAsync();
+        });
+        seen = await w.Manager.Client.GetJsonAsync($"/api/candidates/{mine.CandidateId}");
+        Assert.Empty(seen.GetProperty("tags").EnumerateArray());
+        var deliveries = await InOrgAsync(w.Org, (db, _) => db.Applications.Where(a => a.CandidateId == mine.CandidateId && a.JobId == w.Jobs[0])
+            .Join(db.ApplicationMessages, a => a.Id, m => m.ApplicationId, (a, m) => m.MessageId).Distinct().CountAsync());
+        Assert.Equal(deliveries, seen.GetProperty("timesReceived").GetInt32());
+        Assert.True(seen.GetProperty("firstSeenAt").GetDateTimeOffset().Year > 2019);
+        var staffView = await w.Recruiter.Client.GetJsonAsync($"/api/candidates/{mine.CandidateId}");
+        Assert.Equal("salary-high", staffView.GetProperty("tags")[0].GetString());
+        Assert.Equal(7, staffView.GetProperty("timesReceived").GetInt32());
+
         foreach (var path in new[] { "", "/applications", "/emails", "/notes", $"/documents/{other.DocumentId}/pdf" })
             Assert.Equal(HttpStatusCode.NotFound, (await w.Manager.Client.GetAsync($"/api/candidates/{other.CandidateId}{path}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await w.Manager.Client.GetAsync($"/api/candidates/{mine.CandidateId}/activity")).StatusCode);
@@ -240,6 +259,13 @@ public sealed class CandidateWorkspaceTests : IDisposable
         var audit = await InOrgAsync(w.Org, (db, _) => db.AuditLog.Where(e => e.Action == AuditActions.CandidateNoteAdded).Select(e => e.DetailsJson).ToListAsync());
         Assert.DoesNotContain(audit, d => d!.Contains("portfolio", StringComparison.Ordinal));
 
+        // A manager reads only their own notes: staff notes may be about other jobs.
+        await TestClient.EnsureAsync(await w.Recruiter.Client.PostAsync($"/api/candidates/{id}/notes", new { body = "Declined for another job." }), HttpStatusCode.Created);
+        await TestClient.EnsureAsync(await w.Manager.Client.PostAsync($"/api/candidates/{id}/notes", new { body = "Good interview." }), HttpStatusCode.Created);
+        var managerNotes = await w.Manager.Client.GetJsonAsync($"/api/candidates/{id}/notes");
+        Assert.Equal("Good interview.", Assert.Single(managerNotes.EnumerateArray()).GetProperty("body").GetString());
+        Assert.Equal(2, (await w.Recruiter.Client.GetJsonAsync($"/api/candidates/{id}/notes")).GetArrayLength());
+
         var activity = await w.Recruiter.Client.GetJsonAsync($"/api/candidates/{id}/activity");
         Assert.Contains(activity.EnumerateArray(), a => a.GetProperty("action").GetString() == AuditActions.CandidateNoteDeleted);
     }
@@ -294,6 +320,21 @@ public sealed class CandidateWorkspaceTests : IDisposable
         Assert.Contains(w.Jobs[1], await InOrgAsync(w.Org, (db, _) => db.Candidates.Where(c => c.Id == assigned.CandidateId).Select(c => c.JobIds).SingleAsync()));
         Assert.Equal(HttpStatusCode.Conflict, (await w.Recruiter.Client.PostAsync($"/api/applications/{id}/assign", new { jobId = w.Jobs[2] })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await w.Recruiter.Client.PostAsync($"/api/applications/{inbox[1].GetProperty("applicationId").GetGuid()}/assign", new { jobId = Guid.NewGuid() })).StatusCode);
+
+        // An archived job takes no new applications.
+        await InOrgAsync(w.Org, async (db, _) =>
+        {
+            (await db.Jobs.SingleAsync(j => j.Id == w.Jobs[2])).Status = JobStatus.Archived;
+            return await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.Conflict, (await w.Recruiter.Client.PostAsync($"/api/applications/{inbox[1].GetProperty("applicationId").GetGuid()}/assign", new { jobId = w.Jobs[2] })).StatusCode);
+
+        // Two people assigning the same CV at once: one wins, the other gets 409, never 500.
+        var race = inbox[2].GetProperty("applicationId").GetGuid();
+        var results = await Task.WhenAll(
+            w.Recruiter.Client.PostAsync($"/api/applications/{race}/assign", new { jobId = w.Jobs[0] }),
+            w.Admin.Client.PostAsync($"/api/applications/{race}/assign", new { jobId = w.Jobs[1] }));
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
     }
 
     [Fact]

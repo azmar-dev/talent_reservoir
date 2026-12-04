@@ -447,7 +447,7 @@ public sealed partial class CandidateTests : IDisposable
         Assert.Equal(2, merged.GetProperty("timesReceived").GetInt32());
         Assert.Equal(("Interview", "Manual"), (application.GetProperty("stage").GetString(), application.GetProperty("attribution").GetString()));
         Assert.Equal("DoNotContact", merged.GetProperty("status").GetString()); // never contactable again by merging
-        var entry = await InOrgAsync(org.Id, (db, _) => db.AuditLog.AsNoTracking().SingleAsync(e => e.Action == AuditActions.CandidateMerged));
+        var entry = await InOrgAsync(org.Id, (db, _) => db.AuditLog.AsNoTracking().SingleAsync(e => e.OrgId == org.Id && e.Action == AuditActions.CandidateMerged));
         Assert.Contains("combinedApplications", entry.DetailsJson, StringComparison.Ordinal);
     }
 

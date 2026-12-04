@@ -16,6 +16,8 @@ const MAX_PAGES = 40;
  * Shows the sanitized PDF the extractor made (rule 2: never the original) on canvases with pdf.js. Scripts, forms
  * and links in the file are not used: pages are only painted.
  */
+const MAX_PDF_BYTES = 64 * 1024 * 1024;
+
 export default function CvViewer({ candidateId, documentId }: { candidateId: string; documentId: string }) {
   const { t } = useTranslation();
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -30,6 +32,8 @@ export default function CvViewer({ candidateId, documentId }: { candidateId: str
     fetchCvPdf(candidateId, documentId, abort.signal)
       .then((bytes) => {
         if (abort.signal.aborted) return null;
+        if (bytes.byteLength > MAX_PDF_BYTES) throw new Error("too large");
+        // The sanitized PDF only (rule 2). No XFA (pdf.js 6 has no eval path): it paints pages, nothing in the file runs.
         task = getDocument({ data: new Uint8Array(bytes), enableXfa: false, useSystemFonts: true });
         return task.promise;
       })

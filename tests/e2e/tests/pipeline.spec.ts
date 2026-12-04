@@ -10,7 +10,7 @@ test("admin sees the pipeline stages, failures and attachment states", async ({ 
   const email = `e2e-pipe-${Date.now().toString(36)}@example.test`;
   await onboardAdmin(page, email, "Amber-Harbor-Willow-38");
 
-  await page.getByRole("link", { name: "Pipeline" }).click();
+  await page.getByRole("link", { name: "Pipeline", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
   const stages = page.getByTestId("pipeline-stage");
   await expect(stages).toHaveCount(11);
