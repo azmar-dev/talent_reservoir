@@ -111,3 +111,22 @@ Response: hits (with `_formatted` highlights), facet distribution, total estimat
 
 - Integration tests (Testcontainers Meili) for filter correctness, org isolation (a candidate from org B is never returned to org A), and HiringManager job scoping.
 - Benchmark tool `tools/SearchBench`: generates 100k synthetic candidates, runs 1,000 random queries and reports p50/p95/p99. Must meet §1.
+
+## 9. As built (Phase 7, ADR 0013)
+
+- **Keys:** the API holds a search-only Meili key (`meili_search_key`, derived from the master key). Only the Worker holds the master key.
+- **`talent-reservoir reindex`:** queues a full rebuild (into `candidates_tmp`, then a swap) that the Worker runs. The CLI waits for it.
+- **The Admin button** (Admin → Pipeline) rewrites only the admin's own org in the live index.
+- **One writer at a time:** indexing and rebuilds share a Postgres advisory lock, so changes made during a rebuild are applied after it.
+- **Settings and synonyms:** applied on Worker start and re-checked every minute by hash.
+- **Extra document fields:** `indexed_at` and `applied_jobs` (`{id, label}`). `id` and `code` are filterable.
+- **Code queries:** a query shaped like a candidate code is an exact code lookup.
+- **Highlights:** returned as text segments, never HTML.
+- **HiringManagers:** see only applicants to their jobs. Job filters are intersected with their jobs, and `best_fit_score` is hidden from them and not filterable or sortable.
+- **Deep text search** (`POST /api/search/text`):
+  - `phrase` mode (english tsvector of the first 100,000 characters) or `contains` mode (trigram, at least 4 characters);
+  - 3 s per command, then 422 `search_too_broad`;
+  - 30 searches a minute per user.
+- **Saved searches:** `GET`, `POST`, `PUT` and `DELETE` on `/api/search/saved`, private to their owner, up to 100 per user.
+- **Not built yet:** Phase 7b (§6) and the benchmark (Phase 11).
+

@@ -190,6 +190,8 @@ As built (ADR 0011):
 - `applications.source_id` is the first delivering message's source.
 - `search_outbox(id, org_id, entity, entity_id, op, created_at)` is created here and consumed in Phase 7.
 
+As built (Phase 7, ADR 0013): `cv_documents.search_vector` is a stored generated `tsvector` (english, first 100,000 characters of `text_content`) with a GIN index, plus a trigram GIN index on `text_content` (deep text search, doc 05 §5). `applications` uses Postgres' `xmin` as its row version (ADR 0012).
+
 As built (Phase 6, ADR 0012):
 - `cv_documents` gains `extraction_status` (Pending | Done | Failed), `extraction_error` and `general_quality_score`; `candidates` gains `general_quality_score` (cached from the primary document).
 - The profile tables carry `org_id` and `source` (Llm | Manual); `candidate_experience` also has `ordinal`, `industry` and `seniority`; dates are `YYYY-MM` or `YYYY` text as extracted.
@@ -214,6 +216,7 @@ llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cos
   -- as built: provider_id, provider_key, repair, valid, backlog, prompt_hash, schema_hash (ADR 0012)
 settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, etc. (the AI budget cap lives in organizations.settings, ADR 0012)
 saved_searches(id, org_id, user_id, name, query jsonb, created_at)   -- doc 05 §7
+  -- as built (ADR 0013): name citext unique per (org_id, user_id), updated_at; FK (org_id, user_id) → users
 service_health(name pk, status, description, checked_at, reported_by)  -- system table, no org_id; written by the Worker (ADR 0004)
 ```
 
