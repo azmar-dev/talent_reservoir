@@ -1,13 +1,14 @@
-"""FastAPI app: health, branding image normalization (ADR 0007). Phase 4 adds POST /extract (doc 03 §4)."""
+"""FastAPI app: health, branding image normalization (ADR 0007) and CV extraction (doc 03 §4, ADR 0010)."""
 
 import asyncio
+import os
 import shutil
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
-from . import __version__, images
+from . import __version__, extract, images, isolate
 
 app = FastAPI(title="talent-reservoir-extractor", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -58,3 +59,33 @@ async def normalize_image(request: Request, kind: str) -> Response:
         media_type="image/png",
         headers={"X-Image-Width": str(result.width), "X-Image-Height": str(result.height)},
     )
+
+
+# Extraction is CPU-bound and runs in child processes; this bounds how many run at once.
+_extract_slots = asyncio.Semaphore(max(1, int(os.environ.get("TALENT_RESERVOIR_EXTRACT_CONCURRENCY", "2"))))
+
+
+@app.post("/extract")
+async def extract_document(request: Request, max_pages: int = extract.DEFAULT_MAX_PAGES) -> Response:
+    """Raw file bytes in (already scanned clean by ClamAV); JSON out with the text and the sanitized PDF (base64).
+
+    200 {status: ok, ...} or {status: rejected, reason, message}: a definite verdict. 503: a transient failure
+    (timeout, crash), the Worker retries.
+    """
+    if not 1 <= max_pages <= 500:
+        return JSONResponse(status_code=400, content={"detail": "max_pages must be between 1 and 500."})
+    too_large = {"status": "rejected", "reason": extract.TOO_LARGE, "message": "The file is larger than 25 MB."}
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > extract.MAX_INPUT_BYTES):
+        return JSONResponse(status_code=200, content=too_large)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > extract.MAX_INPUT_BYTES:
+            return JSONResponse(status_code=200, content=too_large)
+    try:
+        async with _extract_slots:
+            result = await run_in_threadpool(isolate.run, bytes(body), max_pages)
+    except isolate.ExtractionFailed as e:
+        return JSONResponse(status_code=503, content={"detail": str(e)})
+    return JSONResponse(status_code=200, content=result)

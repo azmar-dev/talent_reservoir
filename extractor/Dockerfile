@@ -11,7 +11,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
-FROM ${PYTHON_IMAGE}
+FROM ${PYTHON_IMAGE} AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui \
@@ -31,3 +31,17 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
 CMD ["uvicorn", "talent_reservoir_extractor.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+
+# Test image: the runtime plus pytest, so tests that need LibreOffice and Tesseract run against the real tools.
+#   docker build --target test -t talent-reservoir/extractor-test extractor && docker run --rm --network none talent-reservoir/extractor-test
+FROM runtime AS test
+USER root
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+RUN uv sync --frozen && rm /usr/local/bin/uv
+COPY tests ./tests
+USER 10002:10002
+CMD ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+
+# Default target (last stage): the runtime image.
+FROM runtime
