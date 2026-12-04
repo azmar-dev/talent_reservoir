@@ -116,8 +116,18 @@ Work strictly in order. Each phase ends with its acceptance criteria passing, a 
 **Accept:** all targets met. The restore test passes. No high or critical findings open.
 
 ## Phase 12 — Extra mail sources & polish
-- Gmail API source and generic IMAP source (MailKit, XOAUTH2 and app password, IDLE).
+- Gmail API source. (The generic IMAP source moved to Phase 13.)
 - Passkeys (WebAuthn) as an additional sign-in method.
 - CSV export, saved-search alerts.
 
-**Accept:** a Gmail test mailbox and an IMAP test mailbox (GreenMail container) ingest correctly with no duplicates.
+**Accept:** a Gmail test mailbox ingests correctly with no duplicates.
+
+## Phase 13 — Generic IMAP mail source (user request, 2026-12-04)
+**Read:** 03 §1.3, ADR 0009
+- `ImapMailSource` (MailKit) behind `IMailSource`: TLS only (993 or STARTTLS), app password or XOAUTH2 where offered, `UIDVALIDITY` + last `UID` state, optional IDLE with polling fallback.
+- Read-only (rule 6): `EXAMINE`, `BODY.PEEK[...]` only; never `STORE`, `COPY`, `MOVE` or `EXPUNGE`.
+- Admin → Sources: an IMAP form (host, port, security, username, app password, folder) with presets for common providers (Gmail, Outlook.com, Yahoo, Zoho, Fastmail) and a "Test connection" that runs in the Worker.
+- Proton Mail through Proton Mail Bridge (paid plan) running beside the stack; document the setup. SMTP is not needed (reading only).
+
+**Accept:** an IMAP test mailbox (GreenMail container) ingests correctly with no duplicates, and its flags are unchanged after a sync.
+
