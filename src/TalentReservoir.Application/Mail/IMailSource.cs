@@ -33,8 +33,9 @@ public sealed record MailSourceConfig(Guid SourceId, MailSourceKind Kind, string
 }
 
 /// <summary>
-/// Credentials for any source kind, stored encrypted as JSON (Data Protection). Graph uses TenantId, ClientId and
-/// either a client secret or a PKCS#12 certificate (preferred, doc 03 §1.1).
+/// Credentials for any source kind. Graph uses TenantId, ClientId and either a client secret or a PKCS#12
+/// certificate (preferred, doc 03 §1.1). Only the secret fields are stored encrypted (<see cref="MailSecret"/>);
+/// the ids are plain columns.
 /// </summary>
 public sealed record MailCredentials
 {
@@ -45,6 +46,16 @@ public sealed record MailCredentials
     public string? CertificatePassword { get; init; }
 
     public override string ToString() => "MailCredentials { *** }";
+}
+
+/// <summary>The encrypted part of a source's credentials.</summary>
+public sealed record MailSecret
+{
+    public string? ClientSecret { get; init; }
+    public string? CertificatePfxBase64 { get; init; }
+    public string? CertificatePassword { get; init; }
+
+    public override string ToString() => "MailSecret { *** }";
 }
 
 public sealed record SyncBatch(IReadOnlyList<RemoteMessage> Messages, string? NextState, bool HasMore);

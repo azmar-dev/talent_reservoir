@@ -39,9 +39,9 @@ public sealed class MailSourceTests : IDisposable
         {
             Id = Guid.CreateVersion7(), OrgId = org, Name = name, Kind = MailSourceKind.Graph, Address = "cv@example.test", Mode = mode,
             Enabled = true, BackfillBefore = backfillBefore ?? Now.AddDays(-30), TestStatus = MailSourceTestStatus.Succeeded,
+            TenantId = FakeGraph.Tenant, ClientId = FakeGraph.ClientId,
         };
-        source.ConfigEncrypted = sp.GetRequiredService<MailSourceSecrets>().Protect(org, source.Id,
-            new MailCredentials { TenantId = FakeGraph.Tenant, ClientId = FakeGraph.ClientId, ClientSecret = secret });
+        source.ConfigEncrypted = sp.GetRequiredService<MailSourceSecrets>().Protect(org, source.Id, new MailSecret { ClientSecret = secret });
         db.MailSources.Add(source);
         await db.SaveChangesAsync();
         return source.Id;

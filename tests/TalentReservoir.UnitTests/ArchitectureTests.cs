@@ -85,6 +85,21 @@ public class ArchitectureTests
             .Where(rel => !allowList.Contains(rel))
             .ToList();
 
+    /// <summary>
+    /// ADR 0003: the API never contacts a mail provider and never decrypts mail credentials; both happen in the Worker.
+    /// </summary>
+    [Fact]
+    public void Api_never_decrypts_mail_credentials_or_calls_a_mail_provider()
+    {
+        var forbidden = new Regex(@"\b(ConfigOf|Unprotect)\s*\(|\b(IMailSource|GraphMailSource|AddMailIngestion|MailSyncer|MailSourceTester)\b", RegexOptions.Compiled);
+        var offenders = SourceFiles()
+            .Where(f => f.Contains($"{Path.DirectorySeparatorChar}TalentReservoir.Api{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(f => forbidden.IsMatch(File.ReadAllText(f)))
+            .Select(f => Path.GetRelativePath(RepoRoot(), f))
+            .ToList();
+        Assert.True(offenders.Count == 0, "Mail provider or credential decryption in the API: " + string.Join(", ", offenders));
+    }
+
     /// <summary>CLAUDE.md rule 15: the product name appears only in ProductInfo (server side).</summary>
     [Fact]
     public void Product_name_is_only_in_ProductInfo()

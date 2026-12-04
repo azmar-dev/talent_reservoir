@@ -20,6 +20,8 @@ internal sealed class MailSourceConfiguration : IEntityTypeConfiguration<MailSou
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(8);
         b.Property(x => x.Address).IsRequired().HasColumnType("citext").HasMaxLength(320);
         b.Property(x => x.Folder).IsRequired().HasMaxLength(MailSource.MaxFolderLength).HasDefaultValue("Inbox");
+        b.Property(x => x.TenantId).HasMaxLength(253);
+        b.Property(x => x.ClientId).HasMaxLength(64);
         b.Property(x => x.ConfigEncrypted).IsRequired();
         b.Property(x => x.ConfigVersion).HasDefaultValue(1).IsConcurrencyToken();
         b.Property(x => x.CredentialSummary).HasMaxLength(200);

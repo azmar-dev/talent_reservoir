@@ -20,7 +20,15 @@ public sealed class MailSource : IOrgScoped, IAuditedEntity
     public string Folder { get; set; } = "Inbox";
     public bool Enabled { get; set; }
 
-    /// <summary>Provider credentials, Data Protection ciphertext (never returned by the API).</summary>
+    /// <summary>
+    /// Non-secret provider settings (Graph: directory/tenant id and application/client id). Kept apart from the
+    /// secret so the API can show and change them without decrypting anything (ADR 0003).
+    /// </summary>
+    public string? TenantId { get; set; }
+    public string? ClientId { get; set; }
+
+    /// <summary>The secret part of the credentials (client secret or certificate), Data Protection ciphertext.
+    /// Never returned by the API and only decrypted in the Worker.</summary>
     public byte[] ConfigEncrypted { get; set; } = [];
 
     /// <summary>

@@ -22,6 +22,8 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     address = table.Column<string>(type: "citext", maxLength: 320, nullable: false),
                     folder = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false, defaultValue: "Inbox"),
                     enabled = table.Column<bool>(type: "boolean", nullable: false),
+                    tenant_id = table.Column<string>(type: "character varying(253)", maxLength: 253, nullable: true),
+                    client_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     config_encrypted = table.Column<byte[]>(type: "bytea", nullable: false),
                     config_version = table.Column<int>(type: "integer", nullable: false, defaultValue: 1),
                     credential_summary = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),

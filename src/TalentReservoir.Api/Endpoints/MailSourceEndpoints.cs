@@ -60,9 +60,8 @@ public static partial class MailSourceEndpoints
     {
         if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         if (await NameTakenAsync(db, req.Name, null, ct)) return Invalid("name", "Another mail source has this name.");
-        var built = Credentials(req.Credentials, null);
-        if (built.Error is { } error) return Invalid(error.Field, error.Message);
-        var (credentials, summary) = built.Value!.Value;
+        var secret = Secret(req.Credentials!, required: true, clock.UtcNow);
+        if (secret.Error is { } error) return Invalid(error.Field, error.Message);
 
         var source = new MailSource
         {
@@ -73,9 +72,11 @@ public static partial class MailSourceEndpoints
             Address = req.Address.Trim(),
             Folder = req.Folder.Trim(),
             Mode = req.Mode,
-            CredentialSummary = summary(clock.UtcNow),
+            TenantId = req.Credentials!.TenantId.Trim(),
+            ClientId = req.Credentials.ClientId.Trim(),
+            CredentialSummary = secret.Summary,
         };
-        source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, credentials);
+        source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value!);
         db.MailSources.Add(source);
         audit.Record(AuditActions.MailSourceCreated, "mail_source", source.Id.ToString(), new { kind = source.Kind.ToString(), mode = source.Mode.ToString() });
         await db.SaveChangesAsync(ct);
@@ -92,20 +93,31 @@ public static partial class MailSourceEndpoints
 
         var mailboxChanged = !string.Equals(source.Address, req.Address.Trim(), StringComparison.OrdinalIgnoreCase)
                              || !string.Equals(source.Folder, req.Folder.Trim(), StringComparison.Ordinal);
-        if (req.Credentials is not null)
+        var credentialsChanged = false;
+        if (req.Credentials is { } c)
         {
-            var existing = secrets.Unprotect(source.OrgId, source.Id, source.ConfigEncrypted);
-            var built = Credentials(req.Credentials, existing);
-            if (built.Error is { } error) return Invalid(error.Field, error.Message);
-            var (credentials, summary) = built.Value!.Value;
-            source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, credentials);
-            source.CredentialSummary = summary(clock.UtcNow);
-            audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString());
+            // An empty secret and certificate keep the stored one: the API never decrypts it (ADR 0003).
+            var secret = Secret(c, required: false, clock.UtcNow);
+            if (secret.Error is { } error) return Invalid(error.Field, error.Message);
+            if (secret.Value is not null)
+            {
+                source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value);
+                source.CredentialSummary = secret.Summary;
+                credentialsChanged = true;
+            }
+            if (!string.Equals(source.TenantId, c.TenantId.Trim(), StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(source.ClientId, c.ClientId.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                source.TenantId = c.TenantId.Trim();
+                source.ClientId = c.ClientId.Trim();
+                credentialsChanged = true;
+            }
+            if (credentialsChanged) audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString());
         }
 
         source.Name = req.Name.Trim();
         source.Mode = req.Mode;
-        if (mailboxChanged || req.Credentials is not null)
+        if (mailboxChanged || credentialsChanged)
         {
             // New settings must be tested again before the source runs; another mailbox starts from scratch.
             source.ConfigVersion++;
@@ -123,7 +135,7 @@ public static partial class MailSourceEndpoints
             source.BackfillBefore = null;
         }
         audit.Record(AuditActions.MailSourceUpdated, "mail_source", source.Id.ToString(),
-            new { mailboxChanged, credentialsChanged = req.Credentials is not null, mode = source.Mode.ToString() });
+            new { mailboxChanged, credentialsChanged, mode = source.Mode.ToString() });
         try
         {
             await db.SaveChangesAsync(ct);
@@ -214,7 +226,7 @@ public static partial class MailSourceEndpoints
         View(s, (await StatsAsync(db, [s.Id], ct)).GetValueOrDefault(s.Id));
 
     private static MailSourceView View(MailSource s, Stats? stats) => new(
-        s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.CredentialSummary, s.BackfillBefore,
+        s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.TenantId, s.ClientId, s.CredentialSummary, s.BackfillBefore,
         s.LastSyncAt, s.LastSuccessAt, s.LastError, s.ConsecutiveFailures, s.NextSyncAt,
         s.TestStatus, s.TestMessage, s.TestRequestedAt, s.TestCompletedAt,
         stats?.Messages ?? 0, stats?.LastReceivedAt, s.CreatedAt, s.UpdatedAt);
@@ -225,47 +237,31 @@ public static partial class MailSourceEndpoints
         return db.MailSources.AnyAsync(s => s.Name == n && s.Id != except, ct);
     }
 
-    private readonly record struct CredentialResult((MailCredentials, Func<DateTimeOffset, string>)? Value, (string Field, string Message)? Error);
+    private sealed record SecretResult(MailSecret? Value, string? Summary, (string Field, string Message)? Error);
 
-    /// <summary>
-    /// Graph credentials from the request. On update, an empty secret or certificate keeps the stored one, so an
-    /// admin can fix the tenant or client id without re-entering it.
-    /// </summary>
-    private static CredentialResult Credentials(GraphCredentialsRequest? req, MailCredentials? existing)
+    /// <summary>The new secret from the request (null Value: none given), checked and described for the UI.</summary>
+    private static SecretResult Secret(GraphCredentialsRequest req, bool required, DateTimeOffset now)
     {
-        if (req is null) return new(null, ("credentials", "Credentials are required."));
         var certificate = Blank(req.CertificatePfxBase64);
-        var secret = Blank(req.ClientSecret);
-        if (certificate is not null && secret is not null)
-            return new(null, ("credentials", "Give either a certificate or a client secret, not both."));
-        if (certificate is null && secret is null && existing is null)
-            return new(null, ("credentials.certificatePfxBase64", "A certificate (preferred) or a client secret is required."));
-
-        var credentials = new MailCredentials
+        var clientSecret = Blank(req.ClientSecret);
+        if (certificate is not null && clientSecret is not null)
+            return new(null, null, ("credentials", "Give either a certificate or a client secret, not both."));
+        if (certificate is null && clientSecret is null)
+            return required ? new(null, null, ("credentials.certificatePfxBase64", "A certificate (preferred) or a client secret is required.")) : new(null, null, null);
+        if (clientSecret is not null)
+            return new(new MailSecret { ClientSecret = clientSecret }, $"Client secret, saved {now:yyyy-MM-dd}", null);
+        try
         {
-            TenantId = req.TenantId.Trim(),
-            ClientId = req.ClientId.Trim(),
-            ClientSecret = certificate is not null ? null : secret ?? existing?.ClientSecret,
-            CertificatePfxBase64 = secret is not null ? null : certificate ?? existing?.CertificatePfxBase64,
-            CertificatePassword = secret is not null ? null : certificate is not null ? Blank(req.CertificatePassword) : existing?.CertificatePassword,
-        };
-        if (credentials.CertificatePfxBase64 is { } pfx)
-        {
-            try
-            {
-                var (thumbprint, notAfter) = GraphTokenProvider.DescribeCertificate(pfx, credentials.CertificatePassword);
-                return new((credentials, now => notAfter < now
-                    ? $"Certificate {thumbprint[..8]}…, EXPIRED {notAfter:yyyy-MM-dd}"
-                    : $"Certificate {thumbprint[..8]}…, expires {notAfter:yyyy-MM-dd}"), null);
-            }
-            catch (MailSourceException e)
-            {
-                return new(null, ("credentials.certificatePfxBase64", e.Message));
-            }
+            var password = Blank(req.CertificatePassword);
+            var (thumbprint, notAfter) = GraphTokenProvider.DescribeCertificate(certificate!, password);
+            if (notAfter < now) return new(null, null, ("credentials.certificatePfxBase64", "The certificate has expired."));
+            return new(new MailSecret { CertificatePfxBase64 = certificate, CertificatePassword = password },
+                $"Certificate {thumbprint[..8]}…, expires {notAfter:yyyy-MM-dd}", null);
         }
-        if (credentials.ClientSecret is null)
-            return new(null, ("credentials.clientSecret", "A certificate (preferred) or a client secret is required."));
-        return new((credentials, now => $"Client secret, saved {now:yyyy-MM-dd}"), null);
+        catch (MailSourceException e)
+        {
+            return new(null, null, ("credentials.certificatePfxBase64", e.Message));
+        }
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -274,7 +270,7 @@ public static partial class MailSourceEndpoints
 
     public sealed record MailSourceView(
         Guid Id, string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode, bool Enabled, bool CanEnable,
-        string? CredentialSummary, DateTimeOffset? BackfillBefore,
+        string? TenantId, string? ClientId, string? CredentialSummary, DateTimeOffset? BackfillBefore,
         DateTimeOffset? LastSyncAt, DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures, DateTimeOffset? NextSyncAt,
         MailSourceTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt,
         int MessageCount, DateTimeOffset? LastMessageAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
@@ -283,7 +279,7 @@ public static partial class MailSourceEndpoints
         Guid Id, DateTimeOffset ReceivedAt, string? FromAddress, string? FromName, string? Subject, Guid? JobId, string? JobCode,
         JobMatch JobMatch, bool IsBacklog, int AttachmentCount, Guid? DuplicateOfId);
 
-    /// <param name="ClientSecret">Write-only. On update, leave empty to keep the stored credential.</param>
+    /// <param name="ClientSecret">Write-only. On update, leave it and the certificate empty to keep the stored secret.</param>
     /// <param name="CertificatePfxBase64">Write-only: a PKCS#12 (.pfx) file with the private key, base64-encoded.</param>
     public sealed record GraphCredentialsRequest(string TenantId, string ClientId, string? ClientSecret, string? CertificatePfxBase64, string? CertificatePassword)
     {

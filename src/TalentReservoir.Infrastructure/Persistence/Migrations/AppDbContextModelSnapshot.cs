@@ -505,6 +505,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("backfill_before");
 
+                    b.Property<string>("ClientId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_id");
+
                     b.Property<byte[]>("ConfigEncrypted")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -588,6 +593,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.Property<string>("SyncState")
                         .HasColumnType("jsonb")
                         .HasColumnName("sync_state");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("tenant_id");
 
                     b.Property<DateTimeOffset?>("TestCompletedAt")
                         .HasColumnType("timestamp with time zone")
