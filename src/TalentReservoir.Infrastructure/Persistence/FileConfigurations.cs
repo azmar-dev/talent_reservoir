@@ -1,0 +1,100 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TalentReservoir.Domain.Files;
+using TalentReservoir.Domain.Mail;
+using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Domain.Pipeline;
+
+namespace TalentReservoir.Infrastructure.Persistence;
+
+internal sealed class StoredFileConfiguration : IEntityTypeConfiguration<StoredFile>
+{
+    public void Configure(EntityTypeBuilder<StoredFile> b)
+    {
+        b.ToTable("stored_files", t => t.HasCheckConstraint("ck_stored_files_sha256_len", "octet_length(sha256) = 32"));
+        b.HasKey(x => new { x.OrgId, x.Sha256 });
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.MimeDetected).HasMaxLength(127);
+        b.Property(x => x.OriginalExt).HasMaxLength(10);
+        b.Property(x => x.Tier).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.ObjectKey).HasMaxLength(200);
+        b.Property(x => x.AvStatus).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.AvSignature).HasMaxLength(StoredFile.MaxSignatureLength);
+        b.HasIndex(x => new { x.OrgId, x.AvStatus });
+    }
+}
+
+internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachment>
+{
+    public void Configure(EntityTypeBuilder<Attachment> b)
+    {
+        b.ToTable("attachments");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.HasAlternateKey(x => new { x.OrgId, x.Id });
+        // Same-org composite keys: an attachment can only point at its own org's message, file and document.
+        b.HasOne<MailMessage>().WithMany().HasForeignKey(x => new { x.OrgId, x.MessageId }).HasPrincipalKey(m => new { m.OrgId, m.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StoredFile>().WithMany().HasForeignKey(x => new { x.OrgId, x.FileSha256 }).HasPrincipalKey(f => new { f.OrgId, f.Sha256 })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<CvDocument>().WithMany().HasForeignKey(x => new { x.OrgId, x.DocumentId }).HasPrincipalKey(d => new { d.OrgId, d.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.ProviderAttachmentId).IsRequired().HasMaxLength(Attachment.MaxProviderIdLength);
+        b.HasIndex(x => new { x.MessageId, x.ProviderAttachmentId }).IsUnique(); // re-listing is a no-op (rule 10)
+        b.Property(x => x.FileName).HasMaxLength(Attachment.MaxFileNameLength);
+        b.Property(x => x.DeclaredMime).HasMaxLength(Attachment.MaxMimeLength);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.RejectReason).HasMaxLength(20);
+        b.Property(x => x.Error).HasMaxLength(Attachment.MaxErrorLength);
+        b.HasIndex(x => new { x.OrgId, x.Status, x.UpdatedAt }).IsDescending(false, false, true);
+        b.HasIndex(x => new { x.OrgId, x.FileSha256 });
+        b.HasIndex(x => x.DocumentId);
+    }
+}
+
+internal sealed class CvDocumentConfiguration : IEntityTypeConfiguration<CvDocument>
+{
+    public void Configure(EntityTypeBuilder<CvDocument> b)
+    {
+        b.ToTable("cv_documents");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.HasAlternateKey(x => new { x.OrgId, x.Id });
+        b.HasOne<StoredFile>().WithMany().HasForeignKey(x => new { x.OrgId, x.FileSha256 }).HasPrincipalKey(f => new { f.OrgId, f.Sha256 })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StoredFile>().WithMany().HasForeignKey(x => new { x.OrgId, x.SanitizedPdfSha256 }).HasPrincipalKey(f => new { f.OrgId, f.Sha256 })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.OrgId, x.FileSha256 }).IsUnique(); // doc 03 §5.1: one document per file
+        b.HasIndex(x => new { x.OrgId, x.TextNormalizedSha256 });
+        b.HasIndex(x => new { x.OrgId, x.Simhash });
+        b.HasIndex(x => x.CandidateId);
+        b.Property(x => x.Kind).IsRequired().HasMaxLength(CvDocument.MaxKindLength);
+        b.Property(x => x.Language).HasMaxLength(CvDocument.MaxLanguageLength);
+        b.Property(x => x.TextContent).IsRequired();
+    }
+}
+
+internal sealed class PipelineJobConfiguration : IEntityTypeConfiguration<PipelineJob>
+{
+    public void Configure(EntityTypeBuilder<PipelineJob> b)
+    {
+        b.ToTable("pipeline_jobs");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Kind).IsRequired().HasMaxLength(40);
+        b.Property(x => x.Payload).HasColumnType("jsonb");
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.LockedBy).HasMaxLength(PipelineJob.MaxLockedByLength);
+        b.Property(x => x.LastError).HasMaxLength(PipelineJob.MaxErrorLength);
+        // Idempotency: one live job per (kind, entity); a finished one can be queued again (retry, re-run).
+        b.HasIndex(x => new { x.Kind, x.EntityId }).IsUnique().HasFilter("status IN ('Pending', 'Running')")
+            .HasDatabaseName("ux_pipeline_jobs_live");
+        // The claim query: due pending jobs per kind, live before backlog.
+        b.HasIndex(x => new { x.Kind, x.Priority, x.RunAfter }).HasFilter("status = 'Pending'");
+        b.HasIndex(x => new { x.Kind, x.LockedAt }).HasFilter("status = 'Running'");
+        b.HasIndex(x => new { x.OrgId, x.Status, x.Kind });
+    }
+}

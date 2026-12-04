@@ -92,7 +92,10 @@ services:
   extractor:
     <<: *hardening
     image: talent-reservoir/extractor:${TALENT_RESERVOIR_TAG:-latest}
-    networks: [sandbox-extract]       # internal only, no egress; cannot reach clamd
+    networks: [sandbox-extract]       # internal only: no egress, cannot reach clamd, garage or postgres
+    environment:
+      TALENT_RESERVOIR_EXTRACT_CONCURRENCY: "${TALENT_RESERVOIR_PIPELINE_EXTRACT_WORKERS:-2}"
+      TALENT_RESERVOIR_OCR_LANGUAGES: "eng"
     read_only: true
     tmpfs: ["/tmp:size=1g"]
     cap_drop: [ALL]
@@ -106,7 +109,9 @@ services:
     # Bypass the image's /init: it chowns the (read-only) signature volume and would try to download
     # signatures itself. clamd has no egress; the freshclam service provides the signatures.
     entrypoint: ["/sbin/tini", "--", "clamd", "--foreground"]
-    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/clamav:/var/lib/clamav:ro"]
+    volumes:
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/clamav:/var/lib/clamav:ro"
+      - "./clamav/clamd.conf:/etc/clamav/clamd.conf:ro"   # ScanPDF/OLE2, AlertEncrypted/OLE2Macros/... (doc 03 §3)
     networks: [sandbox-av]            # only the worker can reach it (not the extractor)
     user: "100:101"                   # clamav: parses attacker-supplied bytes, so never root
     read_only: true
@@ -194,7 +199,7 @@ services:
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/meta:/var/lib/garage/meta"
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/data:/var/lib/garage/data"
       - "./garage.toml:/etc/garage.toml:ro"
-    networks: [backend, sandbox-extract]   # extractor reaches it via presigned URLs only
+    networks: [backend]               # not on sandbox-extract: the extractor gets bytes from the worker (ADR 0010)
     read_only: true
     cap_drop: [ALL]
     healthcheck:
@@ -211,7 +216,7 @@ networks:
     ipam: { config: [{ subnet: "${TALENT_RESERVOIR_EDGE_SUBNET:-172.30.10.0/24}" }] }
   backend: { internal: true }
   sandbox-av: { internal: true }       # worker <-> clamd
-  sandbox-extract: { internal: true }  # worker, extractor, garage
+  sandbox-extract: { internal: true }  # worker <-> extractor only (ADR 0010)
   egress: {}
 
 secrets:

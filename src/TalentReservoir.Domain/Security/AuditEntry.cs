@@ -69,4 +69,7 @@ public static class AuditActions
     public const string MailSourceEnabled = "mail_source.enabled";
     public const string MailSourceDisabled = "mail_source.disabled";
     public const string MailSourceResynced = "mail_source.resync_requested";
+    public const string FileInfected = "file.infected";
+    public const string FileInfectedAcknowledged = "file.infected_acknowledged";
+    public const string PipelineRetried = "pipeline.retried";
 }

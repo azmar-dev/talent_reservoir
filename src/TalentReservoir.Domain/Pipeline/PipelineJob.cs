@@ -1,0 +1,60 @@
+using TalentReservoir.Domain.Common;
+
+namespace TalentReservoir.Domain.Pipeline;
+
+public enum PipelineJobStatus { Pending, Running, Done, Failed }
+
+/// <summary>Job kinds; each is a stage with its own worker count (doc 01 §3).</summary>
+public static class PipelineKinds
+{
+    /// <summary>List a message's attachments and create attachment rows (entity: mail message).</summary>
+    public const string MessageAttachments = "message.attachments";
+
+    /// <summary>Stream one attachment into cv-quarantine, hash it, check its type (entity: attachment).</summary>
+    public const string AttachmentFetch = "attachment.fetch";
+
+    /// <summary>ClamAV INSTREAM (entity: attachment).</summary>
+    public const string AttachmentScan = "attachment.scan";
+
+    /// <summary>Extractor sandbox: text and sanitized PDF, then cv_documents (entity: attachment).</summary>
+    public const string AttachmentExtract = "attachment.extract";
+
+    public static readonly IReadOnlyList<string> All = [MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract];
+}
+
+/// <summary>Live mail before backlog import, so historical CVs never delay new ones (doc 03 §7).</summary>
+public static class PipelinePriority
+{
+    public const short Live = 0;
+    public const short Backlog = 1;
+}
+
+/// <summary>
+/// A queued stage for one entity (doc 02 §Pipeline). Claimed with FOR UPDATE SKIP LOCKED; at most one Pending or
+/// Running job per (kind, entity), so enqueueing twice is a no-op (rule 10).
+/// </summary>
+public sealed class PipelineJob : IOrgScoped
+{
+    public const int MaxAttempts = 6;
+    public const int MaxErrorLength = 500;
+    public const int MaxLockedByLength = 100;
+
+    public Guid Id { get; set; }
+    public Guid OrgId { get; set; }
+    public required string Kind { get; set; }
+    public Guid EntityId { get; set; }
+    public string? Payload { get; set; }
+    public short Priority { get; set; }
+    public PipelineJobStatus Status { get; set; } = PipelineJobStatus.Pending;
+    public int Attempts { get; set; }
+    public DateTimeOffset RunAfter { get; set; }
+    public string? LockedBy { get; set; }
+    public DateTimeOffset? LockedAt { get; set; }
+    public string? LastError { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+
+    /// <summary>Exponential backoff after a failed attempt: 1, 2, 4, 8, 16 minutes, at most 30.</summary>
+    public static TimeSpan RetryDelay(int attempts) =>
+        TimeSpan.FromMinutes(Math.Min(30, Math.Pow(2, Math.Max(0, attempts - 1))));
+}

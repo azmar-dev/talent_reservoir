@@ -1,0 +1,56 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Domain.Pipeline;
+using TalentReservoir.Infrastructure.Persistence;
+
+namespace TalentReservoir.Infrastructure.Pipeline;
+
+/// <summary>
+/// The pipeline_jobs queue (doc 01 §3, doc 02 §Pipeline). Raw SQL is allow-listed in SystemJobs: claiming runs
+/// across orgs and returns routing columns only (ADR 0002); enqueueing takes org_id from the tenant context.
+/// </summary>
+public sealed class PipelineScheduler(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IClock clock)
+{
+    /// <summary>A Running job whose worker has not finished within this time is claimed again (crash recovery).</summary>
+    public static readonly TimeSpan Lease = TimeSpan.FromMinutes(10);
+
+    public sealed record Claimed(Guid Id, Guid OrgId, string Kind, Guid EntityId, int Attempts, DateTimeOffset LockedAt);
+
+    /// <summary>Claims due jobs of one kind, live mail before backlog (FOR UPDATE SKIP LOCKED: safe with several workers).</summary>
+    public Task<List<Claimed>> ClaimAsync(string kind, int max, string workerId, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var stale = now - Lease;
+        return db.Database.SqlQuery<Claimed>($"""
+            UPDATE pipeline_jobs SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = attempts + 1
+            WHERE id IN (
+                SELECT id FROM pipeline_jobs
+                WHERE kind = {kind}
+                  AND ((status = 'Pending' AND run_after <= {now}) OR (status = 'Running' AND locked_at < {stale}))
+                ORDER BY priority, run_after
+                LIMIT {max}
+                FOR UPDATE SKIP LOCKED)
+            RETURNING id, org_id, kind, entity_id, attempts, locked_at
+            """).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Queues a stage for an entity of the current org, inside the caller's transaction if there is one. A job of the
+    /// same kind already pending or running for the entity makes this a no-op (rule 10).
+    /// </summary>
+    public Task EnqueueAsync(string kind, Guid entityId, short priority, CancellationToken ct, TimeSpan? delay = null)
+    {
+        if (!PipelineKinds.All.Contains(kind)) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown pipeline job kind.");
+        var now = clock.UtcNow;
+        var runAfter = now + (delay ?? TimeSpan.Zero);
+        return db.Database.ExecuteSqlAsync($"""
+            INSERT INTO pipeline_jobs (id, org_id, kind, entity_id, priority, status, attempts, run_after, created_at)
+            VALUES ({ids.NewId()}, {tenant.OrgId}, {kind}, {entityId}, {priority}, 'Pending', 0, {runAfter}, {now})
+            ON CONFLICT (kind, entity_id) WHERE status IN ('Pending', 'Running') DO NOTHING
+            """, ct);
+    }
+
+    public static string WorkerId() =>
+        string.Create(CultureInfo.InvariantCulture, $"{Environment.MachineName}:{Environment.ProcessId}");
+}

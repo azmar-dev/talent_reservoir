@@ -26,5 +26,6 @@ public static class SystemJobs
         "src/TalentReservoir.Infrastructure/Media/MediaAssetProcessor.cs", // claims due media_assets: returns id + org_id only
         "src/TalentReservoir.Infrastructure/Jobs/JobCodeAllocator.cs", // job_code_sequences upsert: org_id comes from the tenant context
         "src/TalentReservoir.Infrastructure/Mail/MailSourceClaimer.cs", // claims due mail_sources: returns id + org_id only
+        "src/TalentReservoir.Infrastructure/Pipeline/PipelineScheduler.cs", // claims due pipeline_jobs (routing columns only); enqueue uses the tenant's org_id
     };
 }

@@ -4,6 +4,7 @@ using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Application.Mail;
 using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Mail;
+using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Persistence;
 
@@ -121,6 +122,7 @@ public sealed partial class MailSyncer(
 
         var now = clock.UtcNow;
         var added = new List<MailMessage>();
+        var jobs = new Dictionary<Guid, PipelineJob>();
         foreach (var m in fresh)
         {
             var (_, backlog) = MailSource.Classify(source.Mode, source.BackfillBefore, m.ReceivedAt);
@@ -164,10 +166,13 @@ public sealed partial class MailSyncer(
                         message.AttachmentsListed = false;
                         Log.AttachmentsSkipped(logger, source.Id, message.Id, e.Message);
                     }
+                    if (message.AttachmentCount > 0 || !message.AttachmentsListed)
+                        jobs[message.Id] = NewAttachmentsJob(message, now); // the threat pipeline takes it from here (Phase 4)
                 }
             }
             added.Add(message);
             db.MailMessages.Add(message);
+            if (jobs.TryGetValue(message.Id, out var attachmentsJob)) db.PipelineJobs.Add(attachmentsJob);
         }
         source.SyncState = batch.NextState;
         try
@@ -178,17 +183,19 @@ public sealed partial class MailSyncer(
         catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
         {
             // Something in one message was refused: store the rest one by one, then move on (review H1).
-            return await StoreOneByOneAsync(source, batch.NextState, added, ct);
+            return await StoreOneByOneAsync(source, batch.NextState, added, jobs, ct);
         }
     }
 
-    private async Task<int> StoreOneByOneAsync(MailSource source, string? nextState, List<MailMessage> messages, CancellationToken ct)
+    private async Task<int> StoreOneByOneAsync(
+        MailSource source, string? nextState, List<MailMessage> messages, Dictionary<Guid, PipelineJob> jobs, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
         var stored = 0;
         foreach (var message in messages)
         {
             db.MailMessages.Add(message);
+            if (jobs.TryGetValue(message.Id, out var job)) db.PipelineJobs.Add(job);
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -206,6 +213,16 @@ public sealed partial class MailSyncer(
         await db.SaveChangesAsync(ct);
         return stored;
     }
+
+    private PipelineJob NewAttachmentsJob(MailMessage message, DateTimeOffset now) => new()
+    {
+        Id = ids.NewId(),
+        Kind = PipelineKinds.MessageAttachments,
+        EntityId = message.Id,
+        Priority = message.IsBacklog ? PipelinePriority.Backlog : PipelinePriority.Live,
+        RunAfter = now,
+        CreatedAt = now,
+    };
 
     private static string CopyKey(string internetMessageId, string? from) => internetMessageId + "\n" + (from ?? "").ToUpperInvariant();
 

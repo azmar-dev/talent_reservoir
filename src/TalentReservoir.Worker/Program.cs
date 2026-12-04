@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Pipeline;
 using TalentReservoir.Infrastructure;
 using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Media;
@@ -24,6 +25,8 @@ builder.Services.AddHostedService<DependencyReporter>();
 builder.Services.AddHostedService<EmailOutboxService>();
 builder.Services.AddMediaProcessing();
 builder.Services.AddHostedService<MediaAssetService>();
+builder.Services.AddThreatPipeline(settings.Pipeline);
+builder.Services.AddHostedService<PipelineService>();
 
 await builder.Build().RunAsync();
 return 0;

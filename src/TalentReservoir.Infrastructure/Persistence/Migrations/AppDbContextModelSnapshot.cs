@@ -156,6 +156,300 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Files.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AlertAcknowledgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alert_acknowledged_at");
+
+                    b.Property<Guid?>("AlertAcknowledgedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("alert_acknowledged_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DeclaredMime")
+                        .HasMaxLength(127)
+                        .HasColumnType("character varying(127)")
+                        .HasColumnName("declared_mime");
+
+                    b.Property<long>("DeclaredSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("declared_size");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<byte[]>("FileSha256")
+                        .HasColumnType("bytea")
+                        .HasColumnName("file_sha256");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<bool>("Nested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("nested");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("ProviderAttachmentId")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("provider_attachment_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("reject_reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attachments");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_attachments_org_id_id");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_attachments_document_id");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_attachments_org_id");
+
+                    b.HasIndex("MessageId", "ProviderAttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_attachments_message_id_provider_attachment_id");
+
+                    b.HasIndex("OrgId", "DocumentId")
+                        .HasDatabaseName("ix_attachments_org_id_document_id");
+
+                    b.HasIndex("OrgId", "FileSha256")
+                        .HasDatabaseName("ix_attachments_org_id_file_sha256");
+
+                    b.HasIndex("OrgId", "MessageId")
+                        .HasDatabaseName("ix_attachments_org_id_message_id");
+
+                    b.HasIndex("OrgId", "Status", "UpdatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_attachments_org_id_status_updated_at");
+
+                    b.ToTable("attachments", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Files.CvDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.PrimitiveCollection<string[]>("ExtractWarnings")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("extract_warnings");
+
+                    b.Property<byte[]>("FileSha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("file_sha256");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("language");
+
+                    b.Property<bool>("OcrUsed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ocr_used");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<int>("PageCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_count");
+
+                    b.Property<int>("PagesProcessed")
+                        .HasColumnType("integer")
+                        .HasColumnName("pages_processed");
+
+                    b.Property<byte[]>("SanitizedPdfSha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sanitized_pdf_sha256");
+
+                    b.Property<long>("Simhash")
+                        .HasColumnType("bigint")
+                        .HasColumnName("simhash");
+
+                    b.Property<string>("TextContent")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text_content");
+
+                    b.Property<byte[]>("TextNormalizedSha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("text_normalized_sha256");
+
+                    b.Property<byte[]>("TextSha256")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("text_sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cv_documents");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_cv_documents_org_id_id");
+
+                    b.HasIndex("CandidateId")
+                        .HasDatabaseName("ix_cv_documents_candidate_id");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_cv_documents_org_id");
+
+                    b.HasIndex("OrgId", "FileSha256")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cv_documents_org_id_file_sha256");
+
+                    b.HasIndex("OrgId", "SanitizedPdfSha256")
+                        .HasDatabaseName("ix_cv_documents_org_id_sanitized_pdf_sha256");
+
+                    b.HasIndex("OrgId", "Simhash")
+                        .HasDatabaseName("ix_cv_documents_org_id_simhash");
+
+                    b.HasIndex("OrgId", "TextNormalizedSha256")
+                        .HasDatabaseName("ix_cv_documents_org_id_text_normalized_sha256");
+
+                    b.ToTable("cv_documents", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Files.StoredFile", b =>
+                {
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<byte[]>("Sha256")
+                        .HasColumnType("bytea")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
+                    b.Property<DateTimeOffset?>("AvScannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("av_scanned_at");
+
+                    b.Property<string>("AvSignature")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("av_signature");
+
+                    b.Property<string>("AvStatus")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("av_status");
+
+                    b.Property<long?>("CompressedSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("compressed_size_bytes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("MimeDetected")
+                        .HasMaxLength(127)
+                        .HasColumnType("character varying(127)")
+                        .HasColumnName("mime_detected");
+
+                    b.Property<string>("ObjectKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("object_key");
+
+                    b.Property<string>("OriginalExt")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("original_ext");
+
+                    b.Property<DateTimeOffset?>("PurgedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("purged_at");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tier");
+
+                    b.HasKey("OrgId", "Sha256")
+                        .HasName("ak_stored_files_org_id_sha256");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_stored_files_org_id");
+
+                    b.HasIndex("OrgId", "AvStatus")
+                        .HasDatabaseName("ix_stored_files_org_id_av_status");
+
+                    b.ToTable("stored_files", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stored_files_sha256_len", "octet_length(sha256) = 32");
+                        });
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Jobs.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -912,6 +1206,95 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("organizations", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Pipeline.PipelineJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<string>("LockedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("locked_by");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<short>("Priority")
+                        .HasColumnType("smallint")
+                        .HasColumnName("priority");
+
+                    b.Property<DateTimeOffset>("RunAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_after");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pipeline_jobs");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_pipeline_jobs_org_id");
+
+                    b.HasIndex("Kind", "EntityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pipeline_jobs_live")
+                        .HasFilter("status IN ('Pending', 'Running')");
+
+                    b.HasIndex("Kind", "LockedAt")
+                        .HasDatabaseName("ix_pipeline_jobs_kind_locked_at")
+                        .HasFilter("status = 'Running'");
+
+                    b.HasIndex("Kind", "Priority", "RunAfter")
+                        .HasDatabaseName("ix_pipeline_jobs_kind_priority_run_after")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("OrgId", "Status", "Kind")
+                        .HasDatabaseName("ix_pipeline_jobs_org_id_status_kind");
+
+                    b.ToTable("pipeline_jobs", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Security.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1321,6 +1704,71 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Files.Attachment", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachments_organizations_org_id");
+
+                    b.HasOne("TalentReservoir.Domain.Files.CvDocument", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "DocumentId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachments_cv_documents_org_id_document_id");
+
+                    b.HasOne("TalentReservoir.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "FileSha256")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_attachments_stored_files_org_id_file_sha256");
+
+                    b.HasOne("TalentReservoir.Domain.Mail.MailMessage", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "MessageId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachments_mail_messages_org_id_message_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Files.CvDocument", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cv_documents_organizations_org_id");
+
+                    b.HasOne("TalentReservoir.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "FileSha256")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cv_documents_stored_files_org_id_file_sha256");
+
+                    b.HasOne("TalentReservoir.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "SanitizedPdfSha256")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cv_documents_stored_files_org_id_sanitized_pdf_sha256");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Files.StoredFile", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stored_files_organizations_org_id");
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Jobs.Job", b =>
                 {
                     b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
@@ -1400,6 +1848,16 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mail_sources_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Pipeline.PipelineJob", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pipeline_jobs_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Security.UserInvite", b =>

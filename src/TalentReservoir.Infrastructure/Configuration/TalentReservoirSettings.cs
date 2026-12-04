@@ -48,6 +48,9 @@ public sealed class TalentReservoirSettings
 
     /// <summary>How often each enabled mail source is polled (doc 03 §1.1; default 60 s).</summary>
     public TimeSpan MailPollInterval { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Threat pipeline stage workers and the page limit (doc 01 §3, doc 03 §2).</summary>
+    public Pipeline.PipelineSettings Pipeline { get; init; } = Infrastructure.Pipeline.PipelineSettings.Default;
     public string EmailTransport { get; init; } = "none";
     public TimeSpan HealthStaleAfter { get; init; } = TimeSpan.FromSeconds(90);
 
@@ -57,6 +60,9 @@ public sealed class TalentReservoirSettings
     public static readonly string[] Buckets = ["cv-quarantine", "cv-clean", "cv-archive", "media"];
 
     /// <param name="allowPlainSecrets">Only Development may take secrets from plain variables (review L5).</param>
+    private static int Workers(string? value, int fallback) =>
+        int.TryParse(value, out var n) && n is >= 1 and <= 32 ? n : fallback;
+
     public static TalentReservoirSettings From(IConfiguration configuration, bool allowPlainSecrets = true)
     {
         string? Get(string key) => configuration[Prefix + key];
@@ -84,6 +90,12 @@ public sealed class TalentReservoirSettings
             GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),
             GraphLoginUrl = Get("GRAPH_LOGIN_URL") is { Length: > 0 } loginUrl ? new Uri(loginUrl.TrimEnd('/') + "/") : new Uri("https://login.microsoftonline.com/"),
             MailPollInterval = int.TryParse(Get("MAIL_POLL_SECONDS"), out var poll) && poll >= 15 ? TimeSpan.FromSeconds(poll) : TimeSpan.FromSeconds(60),
+            Pipeline = new Pipeline.PipelineSettings(
+                Workers(Get("PIPELINE_LIST_WORKERS"), Infrastructure.Pipeline.PipelineSettings.Default.ListWorkers),
+                Workers(Get("PIPELINE_FETCH_WORKERS"), Infrastructure.Pipeline.PipelineSettings.Default.FetchWorkers),
+                Workers(Get("PIPELINE_SCAN_WORKERS"), Infrastructure.Pipeline.PipelineSettings.Default.ScanWorkers),
+                Workers(Get("PIPELINE_EXTRACT_WORKERS"), Infrastructure.Pipeline.PipelineSettings.Default.ExtractWorkers),
+                int.TryParse(Get("MAX_PAGES"), out var pages) && pages is >= 1 and <= 500 ? pages : Infrastructure.Pipeline.PipelineSettings.Default.MaxPages),
             PublicOrgSlug = Get("PUBLIC_ORG") is { Length: > 0 } slug ? slug : null,
             PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
             PublicUrlConfigured = !string.IsNullOrWhiteSpace(Get("PUBLIC_URL")),
