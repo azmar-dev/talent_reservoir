@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Media;
 using System.Security.Claims;
@@ -33,6 +34,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>(ServiceLifetime.Si
 builder.Services.AddScoped<UserAdmin>();
 builder.Services.AddBrandingImages();
 builder.Services.AddJobs();
+builder.Services.AddMailSourceAdmin();
 builder.Services.AddMemoryCache();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -105,6 +107,7 @@ app.MapAccountEndpoints();
 app.MapAdminEndpoints();
 app.MapBrandingEndpoints();
 app.MapJobEndpoints();
+app.MapMailSourceEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

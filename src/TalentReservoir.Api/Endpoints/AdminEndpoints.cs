@@ -200,7 +200,7 @@ public static class AdminEndpoints
     }
 
     /// <summary>Granting Admin creates access that outlives a stolen session: it needs step-up (review L4).</summary>
-    private static IResult? StepUpMissing(HttpContext http, IClock clock) =>
+    internal static IResult? StepUpMissing(HttpContext http, IClock clock) =>
         SessionBinding.Current(http)?.HasStepUpAt(clock.UtcNow) == true ? null
             : Problem(StatusCodes.Status403Forbidden, "step_up_required", "Confirm your password and authenticator code to continue.");
 

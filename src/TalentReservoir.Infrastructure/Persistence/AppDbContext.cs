@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Common;
 using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Mail;
 using TalentReservoir.Domain.Media;
 using TalentReservoir.Domain.Messaging;
 using TalentReservoir.Domain.Security;
@@ -45,6 +46,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<JobCodeSequence> JobCodeSequences => Set<JobCodeSequence>();
     public DbSet<UserJobAccess> UserJobAccess => Set<UserJobAccess>();
+    public DbSet<MailSource> MailSources => Set<MailSource>();
+    public DbSet<MailMessage> MailMessages => Set<MailMessage>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

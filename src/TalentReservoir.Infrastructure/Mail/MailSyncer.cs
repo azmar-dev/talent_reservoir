@@ -1,0 +1,232 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Application.Mail;
+using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Mail;
+using TalentReservoir.Infrastructure.Jobs;
+using TalentReservoir.Infrastructure.Persistence;
+
+namespace TalentReservoir.Infrastructure.Mail;
+
+public sealed record MailSyncSettings(TimeSpan PollInterval)
+{
+    public static readonly MailSyncSettings Default = new(TimeSpan.FromSeconds(60));
+}
+
+/// <summary>
+/// One sync pass for one source, under that source's tenant (doc 03 §1.4). Each page of messages is stored
+/// together with the sync position in one transaction, so an interrupted pass resumes where it stopped and a
+/// re-run stores nothing twice (rule 10). Logs ids and counts only (rule 9).
+/// </summary>
+public sealed partial class MailSyncer(
+    AppDbContext db, IEnumerable<IMailSource> sources, MailSourceSecrets secrets, JobCodeResolver resolver, IClock clock,
+    IIdGenerator ids, MailSyncSettings settings, ILogger<MailSyncer> logger)
+{
+    /// <summary>Pages per pass (100 messages each), so a pass ends well inside its lease; a backlog continues next pass.</summary>
+    public const int MaxPagesPerPass = 10;
+
+    public sealed record Result(int Stored, int Seen, bool HasMore);
+
+    public async Task<Result?> SyncAsync(Guid sourceId, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == sourceId, ct);
+        if (source is null || !source.Enabled) return null;
+        var stored = 0;
+        var seen = 0;
+        var more = false;
+        try
+        {
+            var provider = sources.FirstOrDefault(p => p.Kind == source.Kind)
+                           ?? throw new MailSourceException($"{source.Kind} sources are not available.", permanent: true);
+            var config = secrets.ConfigOf(source);
+            for (var page = 0; page < MaxPagesPerPass; page++)
+            {
+                var batch = await provider.FetchChangesAsync(config, source.SyncState, ct);
+                seen += batch.Messages.Count;
+                stored += await StorePageAsync(source, provider, config, batch, ct);
+                more = batch.HasMore;
+                if (!more) break;
+            }
+
+            var now = clock.UtcNow;
+            source.LastSyncAt = now;
+            source.LastSuccessAt = now;
+            source.LastError = null;
+            source.ConsecutiveFailures = 0;
+            source.NextSyncAt = more ? now : now + settings.PollInterval;
+            source.SyncLeaseUntil = null;
+            await db.SaveChangesAsync(ct);
+            Log.Synced(logger, source.Id, seen, stored, more);
+            return new Result(stored, seen, more);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The settings changed during the pass: drop this page; the next pass starts from the new settings.
+            Log.SettingsChanged(logger, sourceId);
+            return new Result(stored, seen, false);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            var message = e is MailSourceException m ? m.Message : $"Unexpected error ({e.GetType().Name}).";
+            if (e is not MailSourceException) Log.Unexpected(logger, e, source.Id);
+            else Log.Failed(logger, source.Id, message);
+            db.ChangeTracker.Clear(); // drop a half-built page; stored pages are already committed
+            var now = clock.UtcNow;
+            var failures = source.ConsecutiveFailures + 1;
+            var error = message.Length <= MailSource.MaxErrorLength ? message : message[..MailSource.MaxErrorLength];
+            var version = source.ConfigVersion;
+            await db.MailSources.Where(s => s.Id == sourceId && s.ConfigVersion == version).ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.LastSyncAt, now)
+                .SetProperty(s => s.LastError, error)
+                .SetProperty(s => s.ConsecutiveFailures, failures)
+                .SetProperty(s => s.NextSyncAt, now + MailSource.RetryDelay(failures, settings.PollInterval))
+                .SetProperty(s => s.SyncLeaseUntil, (DateTimeOffset?)null), CancellationToken.None);
+            return new Result(stored, seen, false);
+        }
+    }
+
+    private async Task<int> StorePageAsync(MailSource source, IMailSource provider, MailSourceConfig config, SyncBatch batch, CancellationToken ct)
+    {
+        var candidates = batch.Messages
+            .Where(m => MailSource.Classify(source.Mode, source.BackfillBefore, m.ReceivedAt).Keep)
+            .DistinctBy(m => m.ProviderMessageId, StringComparer.Ordinal)
+            .ToList();
+        var providerIds = candidates.Select(m => m.ProviderMessageId).ToList();
+        var known = providerIds.Count == 0 ? [] : await db.MailMessages.AsNoTracking()
+            .Where(m => m.SourceId == source.Id && providerIds.Contains(m.ProviderMessageId)).Select(m => m.ProviderMessageId).ToListAsync(ct);
+        var fresh = candidates.Where(m => !known.Contains(m.ProviderMessageId, StringComparer.Ordinal)).ToList();
+
+        // Copies of the same email already stored from another mailbox (doc 03 §1.4).
+        var internetIds = fresh.Select(m => m.InternetMessageId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var firstCopies = internetIds.Count == 0 ? new Dictionary<string, Guid>(StringComparer.Ordinal) : (await db.MailMessages.AsNoTracking()
+                .Where(m => m.InternetMessageId != null && internetIds.Contains(m.InternetMessageId) && m.DuplicateOfId == null && m.SourceId != source.Id)
+                .Select(m => new { m.InternetMessageId, m.Id, m.CreatedAt }).ToListAsync(ct))
+            .GroupBy(m => m.InternetMessageId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).First().Id, StringComparer.Ordinal);
+
+        var now = clock.UtcNow;
+        foreach (var m in fresh)
+        {
+            var (_, backlog) = MailSource.Classify(source.Mode, source.BackfillBefore, m.ReceivedAt);
+            var message = new MailMessage
+            {
+                Id = ids.NewId(),
+                SourceId = source.Id,
+                ProviderMessageId = m.ProviderMessageId,
+                InternetMessageId = m.InternetMessageId,
+                ReceivedAt = m.ReceivedAt,
+                FromAddress = Clean(m.FromAddress),
+                FromName = Clean(m.FromName),
+                Subject = Clean(m.Subject),
+                BodyTextSnippet = Clean(m.BodyPreview),
+                IsBacklog = backlog,
+                CreatedAt = now,
+            };
+            if (m.InternetMessageId is { } imid && firstCopies.TryGetValue(imid, out var first))
+            {
+                message.DuplicateOfId = first; // the first copy carries attribution and attachments
+            }
+            else
+            {
+                if (m.InternetMessageId is { } id) firstCopies[id] = message.Id;
+                if (!backlog && await resolver.AttributeAsync(message.Subject, message.BodyTextSnippet, ct) is { } job)
+                {
+                    message.JobId = job.JobId;
+                    message.JobMatch = job.Match;
+                }
+                // Backlog messages are attributed by the backlog import (doc 03 §7).
+                if (m.HasAttachments)
+                {
+                    var attachments = await provider.ListAttachmentsAsync(config, m.ProviderMessageId, ct);
+                    message.AttachmentCount = AttachmentSelection.Select(attachments, a => a.IsInline, a => a.ContentType).Count;
+                }
+            }
+            db.MailMessages.Add(message);
+        }
+        source.SyncState = batch.NextState;
+        await db.SaveChangesAsync(ct);
+        return fresh.Count;
+    }
+
+    /// <summary>Removes control characters (and NULs, which Postgres rejects) from provider text.</summary>
+    private static string? Clean(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var chars = value.Where(c => !char.IsControl(c) || c is '\n' or '\r' or '\t').ToArray();
+        var s = new string(chars).Trim();
+        return s.Length == 0 ? null : s;
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId}: {Seen} message(s) seen, {Stored} new, more pending: {More}.")]
+        public static partial void Synced(ILogger logger, Guid sourceId, int seen, int stored, bool more);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Mail source {SourceId} sync failed: {Reason}")]
+        public static partial void Failed(ILogger logger, Guid sourceId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId}: settings changed during the sync; the page was dropped.")]
+        public static partial void SettingsChanged(ILogger logger, Guid sourceId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Mail source {SourceId} sync failed unexpectedly.")]
+        public static partial void Unexpected(ILogger logger, Exception e, Guid sourceId);
+    }
+}
+
+/// <summary>Runs a requested connection test in the Worker and stores the outcome (ADR 0003, ADR 0009).</summary>
+public sealed partial class MailSourceTester(
+    AppDbContext db, IEnumerable<IMailSource> sources, MailSourceSecrets secrets, IClock clock, ILogger<MailSourceTester> logger)
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+    public async Task TestAsync(Guid sourceId, CancellationToken ct)
+    {
+        var source = await db.MailSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == sourceId && s.TestStatus == MailSourceTestStatus.Pending, ct);
+        if (source is null) return;
+        var requestedAt = source.TestRequestedAt;
+        ConnectionTestResult result;
+        try
+        {
+            var provider = sources.FirstOrDefault(p => p.Kind == source.Kind)
+                           ?? throw new MailSourceException($"{source.Kind} sources are not available.", permanent: true);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(Timeout);
+            result = await provider.TestAsync(secrets.ConfigOf(source), cts.Token);
+        }
+        catch (MailSourceException e)
+        {
+            result = new ConnectionTestResult(false, e.Message);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            result = new ConnectionTestResult(false, "The test timed out.");
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            Log.Unexpected(logger, e, sourceId);
+            result = new ConnectionTestResult(false, $"Unexpected error ({e.GetType().Name}).");
+        }
+
+        var status = result.Ok ? MailSourceTestStatus.Succeeded : MailSourceTestStatus.Failed;
+        var message = result.Message.Length <= MailSource.MaxErrorLength ? result.Message : result.Message[..MailSource.MaxErrorLength];
+        var now = clock.UtcNow;
+        // Only if the settings did not change meanwhile (a new request resets test_requested_at).
+        await db.MailSources.Where(s => s.Id == sourceId && s.TestStatus == MailSourceTestStatus.Pending && s.TestRequestedAt == requestedAt)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.TestStatus, status)
+                .SetProperty(s => s.TestMessage, message)
+                .SetProperty(s => s.TestCompletedAt, now)
+                .SetProperty(s => s.TestLeaseUntil, (DateTimeOffset?)null), CancellationToken.None);
+        Log.Tested(logger, sourceId, result.Ok);
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId} connection test: ok = {Ok}.")]
+        public static partial void Tested(ILogger logger, Guid sourceId, bool ok);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Mail source {SourceId} connection test failed unexpectedly.")]
+        public static partial void Unexpected(ILogger logger, Exception e, Guid sourceId);
+    }
+}

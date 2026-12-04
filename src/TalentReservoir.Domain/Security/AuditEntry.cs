@@ -62,4 +62,11 @@ public static class AuditActions
     public const string JobRubricChanged = "job.rubric_changed";
     public const string JobAccessChanged = "job.access_changed";
     public const string JobAccessRevoked = "user.job_access.revoked";
+    public const string MailSourceCreated = "mail_source.created";
+    public const string MailSourceUpdated = "mail_source.updated";
+    public const string MailSourceCredentialsChanged = "mail_source.credentials_changed";
+    public const string MailSourceTestRequested = "mail_source.test_requested";
+    public const string MailSourceEnabled = "mail_source.enabled";
+    public const string MailSourceDisabled = "mail_source.disabled";
+    public const string MailSourceResynced = "mail_source.resync_requested";
 }

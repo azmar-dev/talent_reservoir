@@ -1,0 +1,352 @@
+using System.Text.RegularExpressions;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using TalentReservoir.Api.Security;
+using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Application.Mail;
+using TalentReservoir.Domain.Jobs;
+using TalentReservoir.Domain.Mail;
+using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Mail;
+using TalentReservoir.Infrastructure.Persistence;
+using TalentReservoir.Infrastructure.Security;
+using static TalentReservoir.Api.Endpoints.EndpointHelpers;
+
+namespace TalentReservoir.Api.Endpoints;
+
+/// <summary>
+/// Admin → Mail sources (doc 03 §1, doc 08 /admin/sources, ADR 0009). Credentials are encrypted here and never
+/// returned. The API never contacts the provider: connection tests run in the Worker (ADR 0003).
+/// </summary>
+public static partial class MailSourceEndpoints
+{
+    public const long MaxBodyBytes = 128 * 1024; // a PKCS#12 certificate in base64 is a few KB
+
+    public static IEndpointRouteBuilder MapMailSourceEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/admin/mail-sources").WithTags("Mail sources").RequireAuthorization(Policies.Admin)
+            .WithMetadata(new BodySizeLimit(MaxBodyBytes));
+        g.MapGet("/", ListAsync).Produces<List<MailSourceView>>().WithName("ListMailSources");
+        g.MapGet("/{id:guid}", GetAsync).Produces<MailSourceView>().WithName("GetMailSource");
+        g.MapPost("/", CreateAsync).Validate<CreateMailSourceRequest>().Produces<MailSourceView>().WithName("CreateMailSource");
+        g.MapPut("/{id:guid}", UpdateAsync).Validate<UpdateMailSourceRequest>().Produces<MailSourceView>().WithName("UpdateMailSource");
+        g.MapPost("/{id:guid}/test", RequestTestAsync).Produces<MailSourceView>(StatusCodes.Status202Accepted).WithName("TestMailSource");
+        g.MapPost("/{id:guid}/enable", (Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct) => SetEnabledAsync(id, true, db, clock, audit, ct))
+            .Produces<MailSourceView>().WithName("EnableMailSource");
+        g.MapPost("/{id:guid}/disable", (Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct) => SetEnabledAsync(id, false, db, clock, audit, ct))
+            .Produces<MailSourceView>().WithName("DisableMailSource");
+        g.MapPost("/{id:guid}/resync", ResyncAsync).Produces<MailSourceView>().WithName("ResyncMailSource");
+        g.MapGet("/{id:guid}/messages", ListMessagesAsync).Produces<List<MailMessageRow>>().WithName("ListMailSourceMessages");
+        return app;
+    }
+
+    // ---- handlers --------------------------------------------------------------------------------
+
+    private static async Task<IResult> ListAsync(AppDbContext db, CancellationToken ct)
+    {
+        var sources = await db.MailSources.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
+        var stats = await StatsAsync(db, sources.Select(s => s.Id).ToList(), ct);
+        return TypedResults.Ok(sources.Select(s => View(s, stats.GetValueOrDefault(s.Id))).ToList());
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, AppDbContext db, CancellationToken ct)
+    {
+        var source = await db.MailSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, ct);
+        return source is null ? TypedResults.NotFound() : TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    private static async Task<IResult> CreateAsync(CreateMailSourceRequest req, AppDbContext db, ITenantContext tenant, IIdGenerator ids,
+        IClock clock, AuditLog audit, MailSourceSecrets secrets, HttpContext http, CancellationToken ct)
+    {
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        if (await NameTakenAsync(db, req.Name, null, ct)) return Invalid("name", "Another mail source has this name.");
+        var built = Credentials(req.Credentials, null);
+        if (built.Error is { } error) return Invalid(error.Field, error.Message);
+        var (credentials, summary) = built.Value!.Value;
+
+        var source = new MailSource
+        {
+            Id = ids.NewId(),
+            OrgId = tenant.OrgId,
+            Name = req.Name.Trim(),
+            Kind = req.Kind,
+            Address = req.Address.Trim(),
+            Folder = req.Folder.Trim(),
+            Mode = req.Mode,
+            CredentialSummary = summary(clock.UtcNow),
+        };
+        source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, credentials);
+        db.MailSources.Add(source);
+        audit.Record(AuditActions.MailSourceCreated, "mail_source", source.Id.ToString(), new { kind = source.Kind.ToString(), mode = source.Mode.ToString() });
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    private static async Task<IResult> UpdateAsync(Guid id, UpdateMailSourceRequest req, AppDbContext db, IClock clock, AuditLog audit,
+        MailSourceSecrets secrets, HttpContext http, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        if (req.Credentials is not null && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        if (await NameTakenAsync(db, req.Name, id, ct)) return Invalid("name", "Another mail source has this name.");
+
+        var mailboxChanged = !string.Equals(source.Address, req.Address.Trim(), StringComparison.OrdinalIgnoreCase)
+                             || !string.Equals(source.Folder, req.Folder.Trim(), StringComparison.Ordinal);
+        if (req.Credentials is not null)
+        {
+            var existing = secrets.Unprotect(source.OrgId, source.Id, source.ConfigEncrypted);
+            var built = Credentials(req.Credentials, existing);
+            if (built.Error is { } error) return Invalid(error.Field, error.Message);
+            var (credentials, summary) = built.Value!.Value;
+            source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, credentials);
+            source.CredentialSummary = summary(clock.UtcNow);
+            audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString());
+        }
+
+        source.Name = req.Name.Trim();
+        source.Mode = req.Mode;
+        if (mailboxChanged || req.Credentials is not null)
+        {
+            // New settings must be tested again before the source runs; another mailbox starts from scratch.
+            source.ConfigVersion++;
+            source.Enabled = false;
+            source.TestStatus = MailSourceTestStatus.None;
+            source.TestMessage = null;
+            source.LastError = null;
+            source.ConsecutiveFailures = 0;
+        }
+        if (mailboxChanged)
+        {
+            source.Address = req.Address.Trim();
+            source.Folder = req.Folder.Trim();
+            source.SyncState = null;
+            source.BackfillBefore = null;
+        }
+        audit.Record(AuditActions.MailSourceUpdated, "mail_source", source.Id.ToString(),
+            new { mailboxChanged, credentialsChanged = req.Credentials is not null, mode = source.Mode.ToString() });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problem(StatusCodes.Status409Conflict, "changed", "The mail source was changed meanwhile. Reload and try again.");
+        }
+        return TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    private static async Task<IResult> RequestTestAsync(Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        source.TestStatus = MailSourceTestStatus.Pending;
+        source.TestRequestedAt = clock.UtcNow;
+        source.TestCompletedAt = null;
+        source.TestMessage = null;
+        source.TestLeaseUntil = null;
+        audit.Record(AuditActions.MailSourceTestRequested, "mail_source", source.Id.ToString());
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Json(await ViewAsync(db, source, ct), statusCode: StatusCodes.Status202Accepted);
+    }
+
+    private static async Task<IResult> SetEnabledAsync(Guid id, bool enabled, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        if (source.Enabled != enabled)
+        {
+            if (enabled && !source.CanEnable)
+                return Problem(StatusCodes.Status409Conflict, "test_required", "Run a successful connection test before enabling the source.");
+            if (enabled && source.Kind != MailSourceKind.Graph)
+                return Problem(StatusCodes.Status409Conflict, "kind_unavailable", $"{source.Kind} sources are not available yet.");
+            var now = clock.UtcNow;
+            source.Enabled = enabled;
+            if (enabled)
+            {
+                source.BackfillBefore ??= now; // the moment it was first connected (doc 03 §1.1)
+                source.NextSyncAt = now;
+                source.ConsecutiveFailures = 0;
+            }
+            audit.Record(enabled ? AuditActions.MailSourceEnabled : AuditActions.MailSourceDisabled, "mail_source", source.Id.ToString());
+            await db.SaveChangesAsync(ct);
+        }
+        return TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    /// <summary>Reads the whole folder again; messages already stored are skipped (unique keys), so nothing is duplicated.</summary>
+    private static async Task<IResult> ResyncAsync(Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        source.SyncState = null;
+        source.ConfigVersion++; // a pass that is running now must not write its old position back
+        source.NextSyncAt = clock.UtcNow;
+        audit.Record(AuditActions.MailSourceResynced, "mail_source", source.Id.ToString());
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    private static async Task<IResult> ListMessagesAsync(Guid id, AppDbContext db, int? limit, CancellationToken ct)
+    {
+        if (!await db.MailSources.AnyAsync(s => s.Id == id, ct)) return TypedResults.NotFound();
+        var take = Math.Clamp(limit ?? 50, 1, 200);
+        var rows = await db.MailMessages.AsNoTracking().Where(m => m.SourceId == id)
+            .OrderByDescending(m => m.ReceivedAt).ThenByDescending(m => m.Id).Take(take)
+            .Select(m => new MailMessageRow(m.Id, m.ReceivedAt, m.FromAddress, m.FromName, m.Subject, m.JobId,
+                db.Jobs.Where(j => j.Id == m.JobId).Select(j => j.Code).FirstOrDefault(), m.JobMatch, m.IsBacklog, m.AttachmentCount,
+                m.DuplicateOfId))
+            .ToListAsync(ct);
+        return TypedResults.Ok(rows);
+    }
+
+    // ---- helpers ---------------------------------------------------------------------------------
+
+    private sealed record Stats(int Messages, DateTimeOffset? LastReceivedAt);
+
+    private static async Task<Dictionary<Guid, Stats>> StatsAsync(AppDbContext db, List<Guid> ids, CancellationToken ct) =>
+        (await db.MailMessages.AsNoTracking().Where(m => ids.Contains(m.SourceId))
+            .GroupBy(m => m.SourceId)
+            .Select(g => new { g.Key, Count = g.Count(), Last = g.Max(m => (DateTimeOffset?)m.ReceivedAt) })
+            .ToListAsync(ct))
+        .ToDictionary(x => x.Key, x => new Stats(x.Count, x.Last));
+
+    private static async Task<MailSourceView> ViewAsync(AppDbContext db, MailSource s, CancellationToken ct) =>
+        View(s, (await StatsAsync(db, [s.Id], ct)).GetValueOrDefault(s.Id));
+
+    private static MailSourceView View(MailSource s, Stats? stats) => new(
+        s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.CredentialSummary, s.BackfillBefore,
+        s.LastSyncAt, s.LastSuccessAt, s.LastError, s.ConsecutiveFailures, s.NextSyncAt,
+        s.TestStatus, s.TestMessage, s.TestRequestedAt, s.TestCompletedAt,
+        stats?.Messages ?? 0, stats?.LastReceivedAt, s.CreatedAt, s.UpdatedAt);
+
+    private static Task<bool> NameTakenAsync(AppDbContext db, string name, Guid? except, CancellationToken ct)
+    {
+        var n = name.Trim();
+        return db.MailSources.AnyAsync(s => s.Name == n && s.Id != except, ct);
+    }
+
+    private readonly record struct CredentialResult((MailCredentials, Func<DateTimeOffset, string>)? Value, (string Field, string Message)? Error);
+
+    /// <summary>
+    /// Graph credentials from the request. On update, an empty secret or certificate keeps the stored one, so an
+    /// admin can fix the tenant or client id without re-entering it.
+    /// </summary>
+    private static CredentialResult Credentials(GraphCredentialsRequest? req, MailCredentials? existing)
+    {
+        if (req is null) return new(null, ("credentials", "Credentials are required."));
+        var certificate = Blank(req.CertificatePfxBase64);
+        var secret = Blank(req.ClientSecret);
+        if (certificate is not null && secret is not null)
+            return new(null, ("credentials", "Give either a certificate or a client secret, not both."));
+        if (certificate is null && secret is null && existing is null)
+            return new(null, ("credentials.certificatePfxBase64", "A certificate (preferred) or a client secret is required."));
+
+        var credentials = new MailCredentials
+        {
+            TenantId = req.TenantId.Trim(),
+            ClientId = req.ClientId.Trim(),
+            ClientSecret = certificate is not null ? null : secret ?? existing?.ClientSecret,
+            CertificatePfxBase64 = secret is not null ? null : certificate ?? existing?.CertificatePfxBase64,
+            CertificatePassword = secret is not null ? null : certificate is not null ? Blank(req.CertificatePassword) : existing?.CertificatePassword,
+        };
+        if (credentials.CertificatePfxBase64 is { } pfx)
+        {
+            try
+            {
+                var (thumbprint, notAfter) = GraphTokenProvider.DescribeCertificate(pfx, credentials.CertificatePassword);
+                return new((credentials, now => notAfter < now
+                    ? $"Certificate {thumbprint[..8]}…, EXPIRED {notAfter:yyyy-MM-dd}"
+                    : $"Certificate {thumbprint[..8]}…, expires {notAfter:yyyy-MM-dd}"), null);
+            }
+            catch (MailSourceException e)
+            {
+                return new(null, ("credentials.certificatePfxBase64", e.Message));
+            }
+        }
+        if (credentials.ClientSecret is null)
+            return new(null, ("credentials.clientSecret", "A certificate (preferred) or a client secret is required."));
+        return new((credentials, now => $"Client secret, saved {now:yyyy-MM-dd}"), null);
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    // ---- contracts -------------------------------------------------------------------------------
+
+    public sealed record MailSourceView(
+        Guid Id, string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode, bool Enabled, bool CanEnable,
+        string? CredentialSummary, DateTimeOffset? BackfillBefore,
+        DateTimeOffset? LastSyncAt, DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures, DateTimeOffset? NextSyncAt,
+        MailSourceTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt,
+        int MessageCount, DateTimeOffset? LastMessageAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+
+    public sealed record MailMessageRow(
+        Guid Id, DateTimeOffset ReceivedAt, string? FromAddress, string? FromName, string? Subject, Guid? JobId, string? JobCode,
+        JobMatch JobMatch, bool IsBacklog, int AttachmentCount, Guid? DuplicateOfId);
+
+    /// <param name="ClientSecret">Write-only. On update, leave empty to keep the stored credential.</param>
+    /// <param name="CertificatePfxBase64">Write-only: a PKCS#12 (.pfx) file with the private key, base64-encoded.</param>
+    public sealed record GraphCredentialsRequest(string TenantId, string ClientId, string? ClientSecret, string? CertificatePfxBase64, string? CertificatePassword)
+    {
+        public override string ToString() => $"GraphCredentialsRequest {{ TenantId = {TenantId}, ClientId = {ClientId} }}";
+    }
+
+    public sealed record CreateMailSourceRequest(string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode, GraphCredentialsRequest? Credentials);
+
+    /// <param name="Credentials">Null keeps the stored credentials. Changing them needs step-up.</param>
+    public sealed record UpdateMailSourceRequest(string Name, string Address, string Folder, MailSourceMode Mode, GraphCredentialsRequest? Credentials);
+
+    // ---- validation ------------------------------------------------------------------------------
+
+    [GeneratedRegex(@"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
+    private static partial Regex GuidPattern();
+
+    [GeneratedRegex(@"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+$")]
+    private static partial Regex DomainPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9+/]+={0,2}$")]
+    private static partial Regex Base64Pattern();
+
+    private static bool NoControlChars(string? s) => s is null || !s.Any(char.IsControl);
+
+    public sealed class GraphCredentialsValidator : AbstractValidator<GraphCredentialsRequest>
+    {
+        public GraphCredentialsValidator()
+        {
+            RuleFor(x => x.TenantId).NotEmpty().Must(t => GuidPattern().IsMatch(t.Trim()) || DomainPattern().IsMatch(t.Trim()))
+                .WithMessage("Enter the directory (tenant) ID or the tenant's domain name.");
+            RuleFor(x => x.ClientId).NotEmpty().Must(c => GuidPattern().IsMatch(c.Trim())).WithMessage("Enter the application (client) ID.");
+            RuleFor(x => x.ClientSecret).MaximumLength(1024).Must(NoControlChars).WithMessage("The client secret contains invalid characters.");
+            RuleFor(x => x.CertificatePfxBase64).MaximumLength(64 * 1024)
+                .Must(c => string.IsNullOrWhiteSpace(c) || Base64Pattern().IsMatch(c.Trim())).WithMessage("The certificate must be a base64-encoded .pfx file.");
+            RuleFor(x => x.CertificatePassword).MaximumLength(256);
+        }
+    }
+
+    private static void Common<T>(AbstractValidator<T> v, Func<T, string> name, Func<T, string> address, Func<T, string> folder, Func<T, MailSourceMode> mode)
+    {
+        v.RuleFor(x => name(x)).NotEmpty().MaximumLength(MailSource.MaxNameLength).Must(NoControlChars).OverridePropertyName("name");
+        v.RuleFor(x => address(x)).NotEmpty().ValidEmail().OverridePropertyName("address");
+        v.RuleFor(x => folder(x)).NotEmpty().MaximumLength(MailSource.MaxFolderLength).Must(NoControlChars).OverridePropertyName("folder");
+        v.RuleFor(x => mode(x)).IsInEnum().OverridePropertyName("mode");
+    }
+
+    public sealed class CreateMailSourceValidator : AbstractValidator<CreateMailSourceRequest>
+    {
+        public CreateMailSourceValidator()
+        {
+            Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
+            RuleFor(x => x.Kind).Equal(MailSourceKind.Graph).WithErrorCode("kind_unavailable")
+                .WithMessage("Only Microsoft 365 (Graph) sources are available in this version.");
+            RuleFor(x => x.Credentials).NotNull().SetValidator(new GraphCredentialsValidator()!);
+        }
+    }
+
+    public sealed class UpdateMailSourceValidator : AbstractValidator<UpdateMailSourceRequest>
+    {
+        public UpdateMailSourceValidator()
+        {
+            Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
+            RuleFor(x => x.Credentials).SetValidator(new GraphCredentialsValidator()!).When(x => x.Credentials is not null);
+        }
+    }
+}

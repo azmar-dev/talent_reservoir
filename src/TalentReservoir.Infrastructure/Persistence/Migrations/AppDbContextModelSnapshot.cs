@@ -371,6 +371,275 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("user_job_access", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.MailMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttachmentCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attachment_count");
+
+                    b.Property<string>("BodyTextSnippet")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("body_text_snippet");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DuplicateOfId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("duplicate_of_id");
+
+                    b.Property<string>("FromAddress")
+                        .HasMaxLength(320)
+                        .HasColumnType("citext")
+                        .HasColumnName("from_address");
+
+                    b.Property<string>("FromName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("from_name");
+
+                    b.Property<string>("InternetMessageId")
+                        .HasMaxLength(998)
+                        .HasColumnType("character varying(998)")
+                        .HasColumnName("internet_message_id");
+
+                    b.Property<bool>("IsBacklog")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_backlog");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("JobMatch")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("job_match");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("ProviderMessageId")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("provider_message_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_id");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mail_messages");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_mail_messages_org_id_id");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_mail_messages_job_id");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_mail_messages_org_id");
+
+                    b.HasIndex("OrgId", "DuplicateOfId")
+                        .HasDatabaseName("ix_mail_messages_org_id_duplicate_of_id");
+
+                    b.HasIndex("OrgId", "InternetMessageId")
+                        .HasDatabaseName("ix_mail_messages_org_id_internet_message_id");
+
+                    b.HasIndex("OrgId", "JobId")
+                        .HasDatabaseName("ix_mail_messages_org_id_job_id");
+
+                    b.HasIndex("OrgId", "ReceivedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_mail_messages_org_id_received_at");
+
+                    b.HasIndex("OrgId", "SourceId")
+                        .HasDatabaseName("ix_mail_messages_org_id_source_id");
+
+                    b.HasIndex("SourceId", "ProviderMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mail_messages_source_id_provider_message_id");
+
+                    b.HasIndex("SourceId", "ReceivedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_mail_messages_source_id_received_at");
+
+                    b.ToTable("mail_messages", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.MailSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("citext")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset?>("BackfillBefore")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("backfill_before");
+
+                    b.Property<byte[]>("ConfigEncrypted")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("config_encrypted");
+
+                    b.Property<int>("ConfigVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("config_version");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("integer")
+                        .HasColumnName("consecutive_failures");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CredentialSummary")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("credential_summary");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("Folder")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasDefaultValue("Inbox")
+                        .HasColumnName("folder");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LastSuccessAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_success_at");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("NextSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_sync_at");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<DateTimeOffset?>("SyncLeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sync_lease_until");
+
+                    b.Property<string>("SyncState")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sync_state");
+
+                    b.Property<DateTimeOffset?>("TestCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_completed_at");
+
+                    b.Property<DateTimeOffset?>("TestLeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_lease_until");
+
+                    b.Property<string>("TestMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("test_message");
+
+                    b.Property<DateTimeOffset?>("TestRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_requested_at");
+
+                    b.Property<string>("TestStatus")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("test_status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mail_sources");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_mail_sources_org_id_id");
+
+                    b.HasIndex("NextSyncAt")
+                        .HasDatabaseName("ix_mail_sources_next_sync_at")
+                        .HasFilter("enabled");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_mail_sources_org_id");
+
+                    b.HasIndex("TestRequestedAt")
+                        .HasDatabaseName("ix_mail_sources_test_requested_at")
+                        .HasFilter("test_status = 'Pending'");
+
+                    b.HasIndex("OrgId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mail_sources_org_id_name");
+
+                    b.ToTable("mail_sources", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Media.MediaAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1073,6 +1342,48 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_job_access_users_org_id_user_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.MailMessage", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mail_messages_organizations_org_id");
+
+                    b.HasOne("TalentReservoir.Domain.Mail.MailMessage", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "DuplicateOfId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mail_messages_mail_messages_org_id_duplicate_of_id");
+
+                    b.HasOne("TalentReservoir.Domain.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "JobId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mail_messages_jobs_org_id_job_id");
+
+                    b.HasOne("TalentReservoir.Domain.Mail.MailSource", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "SourceId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mail_messages_mail_sources_org_id_source_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.MailSource", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mail_sources_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Security.UserInvite", b =>

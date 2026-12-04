@@ -3,6 +3,7 @@ using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Media;
 using TalentReservoir.Infrastructure.Messaging;
 using TalentReservoir.Infrastructure.Logging;
+using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Worker;
 
 // Container health probe: the heartbeat file must have been written in the last 60 s.
@@ -15,8 +16,10 @@ if (args is ["healthcheck"])
 var builder = Host.CreateApplicationBuilder(args);
 Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "worker"));
 builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);
-builder.Services.AddEmailSending(
-    TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment()), builder.Environment);
+var settings = TalentReservoirSettings.From(builder.Configuration, allowPlainSecrets: builder.Environment.IsDevelopment());
+builder.Services.AddEmailSending(settings, builder.Environment);
+builder.Services.AddMailIngestion(settings);
+builder.Services.AddHostedService<MailPollingService>();
 builder.Services.AddHostedService<DependencyReporter>();
 builder.Services.AddHostedService<EmailOutboxService>();
 builder.Services.AddMediaProcessing();

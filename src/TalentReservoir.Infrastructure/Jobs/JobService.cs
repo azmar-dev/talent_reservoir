@@ -46,7 +46,7 @@ public sealed record ResolvedJobCode(string Found, Guid JobId, string JobCode, s
 /// <summary>Job use cases (doc 10 Phase 2). Every query runs under the tenant filter (ADR 0002).</summary>
 public sealed class JobService(
     AppDbContext db, ITenantContext tenant, IClock clock, IIdGenerator ids, AuditLog audit, ICurrentRequest request,
-    JobCodeAllocator codes, UserDirectory directory)
+    JobCodeAllocator codes, UserDirectory directory, JobCodeResolver resolver)
 {
     public IQueryable<Job> Visible(JobViewer viewer) =>
         viewer.SeesAllJobs ? db.Jobs : db.Jobs.Where(j => db.UserJobAccess.Any(a => a.JobId == j.Id && a.UserId == viewer.UserId));
@@ -182,29 +182,7 @@ public sealed class JobService(
     /// existing job is <see cref="JobMatch.Exact"/>; a missing or wrong one is <see cref="JobMatch.Probable"/>,
     /// and only for an open job. Codes written with an older prefix of this org still match.
     /// </summary>
-    public async Task<IReadOnlyList<ResolvedJobCode>> ResolveAsync(string? subject, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(subject)) return [];
-        var settings = await OrgSettingsAsync(ct);
-        var prefixes = await db.Jobs.AsNoTracking().Select(j => j.CodePrefix).Distinct().ToListAsync(ct);
-        prefixes.Add(settings.JobCodePrefix);
-        var matches = JobCodeMatcher.Find(subject, prefixes);
-        if (matches.Count == 0) return [];
-
-        var keys = matches.Select(m => m.Year * 1_000_000 + m.Seq).ToList();
-        var jobs = await db.Jobs.AsNoTracking().Where(j => keys.Contains(j.CodeYear * 1_000_000 + j.CodeSeq)).ToListAsync(ct);
-        var resolved = new List<ResolvedJobCode>();
-        foreach (var m in matches)
-        {
-            if (jobs.FirstOrDefault(j => j.CodeYear == m.Year && j.CodeSeq == m.Seq) is not { } job) continue;
-            var match = m.CheckValid && string.Equals(m.Prefix, job.CodePrefix, StringComparison.Ordinal) ? JobMatch.Exact
-                : job.Status == JobStatus.Open ? JobMatch.Probable
-                : JobMatch.None;
-            if (match != JobMatch.None)
-                resolved.Add(new ResolvedJobCode(m.Canonical, job.Id, job.Code, job.Title, job.Status, match));
-        }
-        return resolved;
-    }
+    public Task<IReadOnlyList<ResolvedJobCode>> ResolveAsync(string? subject, CancellationToken ct) => resolver.ResolveAsync(subject, ct);
 
     private static void Apply(Job job, JobInput input)
     {

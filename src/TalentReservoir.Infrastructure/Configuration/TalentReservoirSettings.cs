@@ -41,6 +41,13 @@ public sealed class TalentReservoirSettings
     public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
     public SmtpSettings? Smtp { get; init; }
     public GraphMailSettings? GraphMail { get; init; }
+
+    /// <summary>Microsoft Graph API base for mail sources (sovereign clouds change it). Server config only.</summary>
+    public Uri GraphApiUrl { get; init; } = new("https://graph.microsoft.com/v1.0/");
+    public Uri GraphLoginUrl { get; init; } = new("https://login.microsoftonline.com/");
+
+    /// <summary>How often each enabled mail source is polled (doc 03 §1.1; default 60 s).</summary>
+    public TimeSpan MailPollInterval { get; init; } = TimeSpan.FromSeconds(60);
     public string EmailTransport { get; init; } = "none";
     public TimeSpan HealthStaleAfter { get; init; } = TimeSpan.FromSeconds(90);
 
@@ -74,6 +81,9 @@ public sealed class TalentReservoirSettings
             DataProtectionCertPassword = Secret("DP_CERT_PASSWORD"),
             SeqUrl = Get("SEQ_URL") is { Length: > 0 } seq ? new Uri(seq) : null,
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
+            GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),
+            GraphLoginUrl = Get("GRAPH_LOGIN_URL") is { Length: > 0 } loginUrl ? new Uri(loginUrl.TrimEnd('/') + "/") : new Uri("https://login.microsoftonline.com/"),
+            MailPollInterval = int.TryParse(Get("MAIL_POLL_SECONDS"), out var poll) && poll >= 15 ? TimeSpan.FromSeconds(poll) : TimeSpan.FromSeconds(60),
             PublicOrgSlug = Get("PUBLIC_ORG") is { Length: > 0 } slug ? slug : null,
             PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
             PublicUrlConfigured = !string.IsNullOrWhiteSpace(Get("PUBLIC_URL")),
