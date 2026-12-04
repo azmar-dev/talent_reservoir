@@ -17,7 +17,8 @@ See `deploy/docker-compose.yml` (reference skeleton; Claude Code completes it in
 - `edge`: Caddy ↔ api
 - `backend`: api, worker, postgres, meilisearch, garage
 - `sandbox-av` (`internal: true`): worker, clamd
-- `sandbox-extract` (`internal: true`): worker, extractor, garage. The extractor cannot reach clamd, and clamd cannot reach Garage (ADR 0005).
+- `sandbox-extract` (`internal: true`): worker and extractor only. The extractor cannot reach clamd, Garage or anything else (ADR 0005, ADR 0010).
+- clamd reads `deploy/clamav/clamd.conf` (mounted read-only): scan and alert options per doc 03 §3, as adjusted in ADR 0010.
 - `egress`: worker and `freshclam` only. `clamd` (which parses untrusted bytes) has no egress; a separate `freshclam` container from the same image updates the shared signature volume, which clamd mounts read-only and reloads (`SelfCheck`).
 - `edge`: fixed subnet; not `internal` because Docker cannot publish ports from internal networks, so egress is blocked by DOCKER-USER rules instead (§1).
 - The Postgres container gets only its own variables and secrets, not the app `.env`. Secrets live in `deploy/secrets/` (git-ignored), created by `deploy/scripts/gen-secrets.sh` and, in production, given per-service owners with no world-readable files by `deploy/scripts/secure-secrets.sh` (see `deploy/README.md`).

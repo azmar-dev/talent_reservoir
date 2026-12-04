@@ -106,8 +106,12 @@ stored_files                            -- content-addressed blobs, per org
   av_status: Pending | Clean | Infected | Error, av_signature, av_scanned_at
 
 attachments                             -- an attachment occurrence inside a message
-  id, org_id, message_id, file_sha256, filename, declared_mime,
-  status (pipeline state, doc 01 §3), error
+  id, org_id, message_id, provider_attachment_id (Graph attachment path), file_sha256 null (set once downloaded),
+  filename, declared_mime, declared_size, nested bool,
+  status: Pending | Downloaded | Scanned | Extracted | Rejected | Infected | Failed   (doc 01 §3, ADR 0010)
+  reject_reason: UnsupportedType | MacroEnabled | Encrypted | Corrupt | TooLarge | Empty, error,
+  document_id null, alert_acknowledged_at, alert_acknowledged_by, created_at, updated_at
+  unique (message_id, provider_attachment_id)
 
 cv_document_files                       -- extra files whose normalized text equals an existing document (doc 03 §5.2)
   org_id, document_id, file_sha256, linked_at
@@ -123,6 +127,8 @@ cv_documents                            -- one per distinct CV file that passed 
   extraction_model, extraction_prompt_version, extraction_schema_version, extracted_at,
   general_quality_score smallint null   -- job-independent profile score 0-100
   idx (org_id, simhash), (org_id, text_normalized_sha256)
+  -- As built in Phase 4 (ADR 0010): also kind (pdf|docx|doc|odt|rtf|image|txt), pages_processed, extract_warnings text[],
+  -- created_at. candidate_id has no foreign key until Phase 5; the extraction_* columns arrive in Phase 6.
 ```
 
 ## Candidates (the reservoir)
@@ -184,7 +190,7 @@ application_messages(application_id, message_id)       -- every email that deliv
 pipeline_jobs
   id, org_id, kind text, entity_id uuid, payload jsonb,
   status: Pending | Running | Done | Failed, attempts int, run_after timestamptz,
-  locked_by text, locked_at, last_error, created_at
+  priority smallint (0 live, 1 backlog), locked_by text, locked_at, last_error, created_at, finished_at
   idx partial (run_after) where status='Pending'
   unique (kind, entity_id) where status in ('Pending','Running')   -- idempotency
 

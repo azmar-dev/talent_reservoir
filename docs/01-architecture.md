@@ -35,7 +35,7 @@
 | `freshclam` | ClamAV signature updates into the volume clamd reads | `egress` |
 | `postgres` | System of record | `backend` |
 | `meilisearch` | Search index | `backend` |
-| `garage` | Object storage | `backend`, `sandbox-extract` (extractor reads and writes via presigned URLs only) |
+| `garage` | Object storage | `backend` (the extractor gets bytes from the worker, not from Garage: ADR 0010) |
 
 ## 3. Pipeline (state machine per attachment)
 
@@ -59,7 +59,8 @@ Discovered → Downloaded(quarantine) → TypeChecked → Scanned ──infected
 ```
 
 - Each transition is a row in `pipeline_jobs` (doc 02). Workers claim with `SKIP LOCKED`, retry with exponential backoff (max 6), and send failures to `Failed` with an error stored. Failures are visible in the admin UI with a retry button.
-- Stage concurrency is configurable. Defaults: download 4, scan 4, extract 4 (CPU-bound, so match the VM vCPUs), LLM 2 (bounded by provider rate limits), index 1 (batched).
+- Stage concurrency is configurable. Defaults: download 4, scan 4, extract 2 (CPU- and memory-bound; the extractor has 1.5 GB, ADR 0010), LLM 2 (bounded by provider rate limits), index 1 (batched).
+- As built (Phase 4, ADR 0010): job kinds `message.attachments`, `attachment.fetch`, `attachment.scan`, `attachment.extract`; attachment states `Pending → Downloaded → Scanned → Extracted`, terminal `Rejected`, `Infected` (doc's "Quarantined") and `Failed`.
 
 ## 4. Key design decisions
 

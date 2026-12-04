@@ -55,9 +55,9 @@ Allow-list by **magic bytes** (detected in .NET with `MimeDetective` or a small 
 | PDF | Most common. |
 | DOCX, DOC, RTF, ODT | Converted by LibreOffice in the sandbox. |
 | DOCM, XLSM, any macro-enabled format | **Rejected** (`Rejected: MacroEnabled`). |
-| JPG, PNG, TIFF, HEIC, WEBP | OCR path. Multi-image messages are combined into one document if they all come from one message and no PDF is present. |
+| JPG, PNG, TIFF, HEIC, WEBP | OCR path. Multi-image messages are combined into one document if they all come from one message and no PDF is present. As built (ADR 0010): HEIC is rejected for now (no permissively licensed decoder) and combining images waits for Phase 5. |
 | TXT | Accepted. |
-| ZIP | Optional, off by default. If enabled: max 10 entries, max depth 1, ratio check (uncompressed ≤ 20× compressed, total ≤ 50 MB). Entries go through the full pipeline. |
+| ZIP | Not built yet (ADR 0010). Optional, off by default. If enabled: max 10 entries, max depth 1, ratio check (uncompressed ≤ 20× compressed, total ≤ 50 MB). Entries go through the full pipeline. |
 | Anything else | `Rejected: UnsupportedType`. Recorded and visible to admins. |
 
 Limits: 25 MB per file, 50 pages max processed (configurable), 60 s extraction timeout.
@@ -66,7 +66,8 @@ Limits: 25 MB per file, 50 pages max processed (configurable), 60 s extraction t
 
 1. **Download** the stream into `cv-quarantine` under key `org/<org_id>/sha256/<aa>/<sha256>`. The SHA-256 is computed while streaming. If `stored_files` already has `(org_id, hash)` with `av_status = Clean`, skip straight to §5 (dedup).
 2. **Type check** (magic bytes plus allow-list) as in §2.
-3. **ClamAV scan** with `INSTREAM` to clamd. Enable `ScanPDF`, `ScanOLE2`, `AlertOLE2Macros yes`, `AlertBrokenExecutables yes`, `AlertEncrypted yes` (password-protected files are flagged and need manual review). freshclam updates run hourly.
+3. **ClamAV scan** with `INSTREAM` to clamd. Enable `ScanPDF`, `ScanOLE2`, `AlertOLE2Macros yes`, `AlertBrokenExecutables yes`, `AlertEncryptedArchive yes` (password-protected files are flagged and need manual review). freshclam updates run hourly.
+   - As built (ADR 0010): `AlertEncryptedDoc` is off, because ClamAV flags every encrypted PDF, even "protected from editing" CVs that open without a password (it scans those in full). Documents that need a password are flagged by the extractor (`Rejected: Encrypted`).
    - Infected → `av_status = Infected`. The bytes stay in quarantine and are never served. Admins are alerted in the UI and the event is audited.
    - Scan error or timeout → retry, then `Failed` (admin-visible).
 4. **Extraction in the sandbox** (`extractor`, see §4) produces a **sanitized PDF** and **plain text**.
@@ -76,8 +77,8 @@ Defence in depth: even a file AV marks clean is only ever opened inside the sand
 
 ## 4. Extractor sidecar (Python)
 
-- FastAPI. `POST /images/normalize` re-encodes branding images to clean PNGs (ADR 0007). Phase 4 adds `POST /extract {input_url (presigned GET), output_pdf_url (presigned PUT), options}` → `{text, pages, language, ocr_used, warnings[], metadata{author?, created?}}`.
-- Container hardening: non-root UID, `read_only: true` with a tmpfs `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, seccomp default, memory limit 1.5 GB, pids limit, and **internal-only network** (it reaches Garage for presigned URLs and nothing else).
+- FastAPI. `POST /images/normalize` re-encodes branding images to clean PNGs (ADR 0007). `POST /extract?max_pages=N` takes the raw bytes in the body and answers `{status: ok, kind, text, text_normalized, pages, pages_processed, language, ocr_used, warnings[], metadata{author?, created?}, pdf_base64}` or `{status: rejected, reason, message}`; `503` on a timeout or crash (the Worker retries). As built, no presigned URLs: the extractor needs no S3 access (ADR 0010).
+- Container hardening: non-root UID, `read_only: true` with a tmpfs `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, seccomp default, memory limit 1.5 GB, pids limit, and **internal-only network** shared with the worker only (ADR 0010). Each extraction runs in a child process with resource limits and a 60 s timeout that kills the whole process group.
 - Per request:
   - DOC/DOCX/RTF/ODT → LibreOffice headless (`soffice --headless --convert-to pdf`) in a fresh per-request user profile directory, macros disabled, with a timeout.
   - PDF → PyMuPDF. Extract text in layout-preserving reading order (blocks sorted by column detection). If the text layer is nearly empty (< 200 chars or > 30 % garbage glyphs), rasterize the pages at 300 dpi and OCR with Tesseract (`eng` now; language packs are config-driven for future Arabic or Kurdish).

@@ -1,6 +1,6 @@
 # ADR 0005 — Two sandbox networks: AV and extraction
 
-- Status: Accepted
+- Status: Accepted (amended by ADR 0010: Garage left `sandbox-extract`; the extractor now reaches only the worker)
 - Date: 2026-12-03
 
 ## Context
