@@ -381,6 +381,12 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attachment_count");
 
+                    b.Property<bool>("AttachmentsListed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("attachments_listed");
+
                     b.Property<string>("BodyTextSnippet")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

@@ -121,12 +121,14 @@ As an Admin: **Mail sources → Add a mailbox**.
 
 Saving asks for your password and authenticator code again. Then:
 
-1. Click **Test connection**. The Worker signs in and opens the folder. The result usually shows within a few
+1. Click **Test connection**. The Worker signs in and opens the folder. The test fails if the app still has
+   tenant-wide mail permissions in Entra ID (see the warning above). The result usually shows within a few
    seconds, for example "Connected. The folder holds 1234 message(s)."
 2. Click **Enable**. The first sync starts at once. New emails show under **Recent messages** within about
    a minute of arriving.
 
-Changing the mailbox, folder or credentials disables the source until a new test passes. **Read folder again**
+Changing the mailbox, folder or credentials asks for your password and code again, and disables the source
+until a new test passes. Changing *Messages to read* re-reads the folder. **Read folder again**
 re-reads the whole folder; messages that are already stored are skipped, so nothing is duplicated.
 
 ## Renewing the certificate or secret

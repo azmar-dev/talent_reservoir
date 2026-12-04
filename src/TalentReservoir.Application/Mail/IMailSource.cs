@@ -69,11 +69,19 @@ public sealed record RemoteMessage(
     string? FromName,
     string? Subject,
     string? BodyPreview,
-    bool HasAttachments);
+    bool HasAttachments)
+{
+    /// <summary>Ids only: sender, subject and preview are personal data (rule 9).</summary>
+    public override string ToString() => $"RemoteMessage {{ ProviderMessageId = {ProviderMessageId} }}";
+}
 
 /// <param name="Id">Opaque id to pass back to <see cref="IMailSource.OpenAttachmentAsync"/>.</param>
 /// <param name="Nested">True when it came from inside an attached email.</param>
-public sealed record RemoteAttachment(string Id, string Name, string? ContentType, long Size, bool IsInline, bool Nested);
+public sealed record RemoteAttachment(string Id, string Name, string? ContentType, long Size, bool IsInline, bool Nested)
+{
+    /// <summary>No file name: it can carry personal data (rule 9).</summary>
+    public override string ToString() => $"RemoteAttachment {{ Id = {Id}, Size = {Size} }}";
+}
 
 public sealed record ConnectionTestResult(bool Ok, string Message);
 

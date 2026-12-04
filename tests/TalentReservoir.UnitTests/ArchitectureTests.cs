@@ -91,7 +91,7 @@ public class ArchitectureTests
     [Fact]
     public void Api_never_decrypts_mail_credentials_or_calls_a_mail_provider()
     {
-        var forbidden = new Regex(@"\b(ConfigOf|Unprotect)\s*\(|\b(IMailSource|GraphMailSource|AddMailIngestion|MailSyncer|MailSourceTester)\b", RegexOptions.Compiled);
+        var forbidden = new Regex(@"\b(ConfigOf|Unprotect)\s*\(|\b(IMailSource|GraphMailSource|GraphTokenProvider|AddMailIngestion|MailSyncer|MailSourceTester)\b", RegexOptions.Compiled);
         var offenders = SourceFiles()
             .Where(f => f.Contains($"{Path.DirectorySeparatorChar}TalentReservoir.Api{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => forbidden.IsMatch(File.ReadAllText(f)))

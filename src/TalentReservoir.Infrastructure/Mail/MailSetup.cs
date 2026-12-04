@@ -33,7 +33,13 @@ public static class MailSetup
         services.TryAddSingleton(graph);
         services.TryAddSingleton(sync);
         services.TryAddSingleton<GraphTokenProvider>();
-        services.AddHttpClient<GraphMailSource>(c => c.Timeout = TimeSpan.FromMinutes(5))
+        services.AddHttpClient<GraphMailSource>(c =>
+            {
+                c.Timeout = TimeSpan.FromMinutes(5);
+                c.MaxResponseContentBufferSize = GraphMailSource.MaxResponseBytes; // review M1
+            })
+            // Redirects would bypass the Graph host check and could re-post the credential elsewhere (review L1).
+            .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false })
             .AddResilienceHandler("graph", AddGraphRetries);
         services.AddTransient<IMailSource>(sp => sp.GetRequiredService<GraphMailSource>());
         services.AddTransient<IMailSource, GmailMailSource>();

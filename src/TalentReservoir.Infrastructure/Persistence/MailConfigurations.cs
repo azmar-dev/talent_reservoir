@@ -61,6 +61,7 @@ internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMe
         b.Property(x => x.Subject).HasMaxLength(MailMessage.MaxSubjectLength);
         b.Property(x => x.BodyTextSnippet).HasMaxLength(MailMessage.MaxSnippetLength);
         b.Property(x => x.JobMatch).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.AttachmentsListed).HasDefaultValue(true);
         b.HasIndex(x => new { x.OrgId, x.ReceivedAt }).IsDescending(false, true);
         b.HasIndex(x => new { x.SourceId, x.ReceivedAt }).IsDescending(false, true);
         b.HasIndex(x => x.JobId);

@@ -78,38 +78,35 @@ public sealed partial class GraphTokenProvider(GraphApiSettings settings, IClock
     public void Forget(MailSourceConfig config) => _cache.TryRemove(CacheKey(config), out _);
 
     /// <summary>
-    /// Non-secret description of a certificate for the UI, and a check that it loads and has a private key.
-    /// Throws <see cref="MailSourceException"/> if it is unusable.
+    /// Mail-related application roles carried in an app-only token. Exchange RBAC for Applications grants do not
+    /// appear here; an Entra-consented role does, and it is tenant-wide (review M3, ADR 0009 §11).
     /// </summary>
-    public static (string Thumbprint, DateTimeOffset NotAfter) DescribeCertificate(string pfxBase64, string? password)
-    {
-        using var cert = LoadCertificate(pfxBase64, password);
-        return (cert.Thumbprint, new DateTimeOffset(cert.NotAfter.ToUniversalTime(), TimeSpan.Zero));
-    }
+    private static readonly string[] MailRolePrefixes = ["Mail.", "MailboxSettings.", "MailboxFolder.", "MailboxItem.", "full_access_as_app"];
 
-    private static X509Certificate2 LoadCertificate(string pfxBase64, string? password)
+    public static IReadOnlyList<string> TenantWideMailRoles(string accessToken)
     {
+        var parts = accessToken.Split('.');
+        if (parts.Length != 3) return [];
         try
         {
-            var bytes = Convert.FromBase64String(pfxBase64);
-            var cert = X509CertificateLoader.LoadPkcs12(bytes, password, X509KeyStorageFlags.EphemeralKeySet);
-            if (cert.GetRSAPrivateKey() is null)
-            {
-                cert.Dispose();
-                throw new MailSourceException("The certificate must contain an RSA private key.", permanent: true);
-            }
-            return cert;
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            using var doc = JsonDocument.Parse(Convert.FromBase64String(payload));
+            if (!doc.RootElement.TryGetProperty("roles", out var roles) || roles.ValueKind != JsonValueKind.Array) return [];
+            return roles.EnumerateArray().Select(r => r.ValueKind == JsonValueKind.String ? r.GetString()! : "")
+                .Where(r => MailRolePrefixes.Any(p => r.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
-        catch (Exception e) when (e is CryptographicException or FormatException)
+        catch (Exception e) when (e is FormatException or JsonException)
         {
-            throw new MailSourceException("The certificate file or its password is not valid.", permanent: true, inner: e);
+            return [];
         }
     }
 
     /// <summary>Signed JWT client assertion (Microsoft identity platform certificate credentials): PS256, x5t#S256.</summary>
     private static string ClientAssertion(MailCredentials c, Uri audience, DateTimeOffset now)
     {
-        using var cert = LoadCertificate(c.CertificatePfxBase64!, c.CertificatePassword);
+        using var cert = CertificateInspector.Load(c.CertificatePfxBase64!, c.CertificatePassword);
         using var rsa = cert.GetRSAPrivateKey()!;
         var header = new Dictionary<string, string>
         {

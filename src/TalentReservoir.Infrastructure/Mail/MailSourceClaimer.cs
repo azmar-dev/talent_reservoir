@@ -13,7 +13,7 @@ public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
     public static readonly TimeSpan SyncLease = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan TestLease = TimeSpan.FromMinutes(2);
 
-    public sealed record Claimed(Guid Id, Guid OrgId);
+    public sealed record Claimed(Guid Id, Guid OrgId, DateTimeOffset? Lease);
 
     /// <summary>Enabled sources whose next poll is due.</summary>
     public Task<List<Claimed>> ClaimSyncsAsync(int max, CancellationToken ct)
@@ -28,7 +28,7 @@ public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
                 ORDER BY next_sync_at NULLS FIRST
                 LIMIT {max}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id
+            RETURNING id, org_id, sync_lease_until AS lease
             """).ToListAsync(ct);
     }
 
@@ -44,7 +44,7 @@ public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
                 ORDER BY test_requested_at
                 LIMIT {max}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id
+            RETURNING id, org_id, test_lease_until AS lease
             """).ToListAsync(ct);
     }
 }

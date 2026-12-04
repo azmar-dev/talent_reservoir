@@ -290,6 +290,116 @@ public sealed class MailSourceTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task One_bad_email_never_blocks_the_mailbox()
+    {
+        var org = await _api.CreateOrgAsync();
+        string emoji = Id(), broken = Id(), huge = Id(), weird = Id(), fine = Id();
+        // 199 ASCII characters then an emoji: the 200-character cut falls inside the surrogate pair.
+        var longName = new string('a', 199) + "😀 tail";
+        var spoof = "Invoice \u202Efdp.exe"; // right-to-left override
+        _graph.InitialDelta(new Dictionary<string, object>
+        {
+            ["value"] = new object[]
+            {
+                new Dictionary<string, object>
+                {
+                    ["id"] = emoji, ["subject"] = new string('s', 999) + "😀", ["receivedDateTime"] = Now.UtcDateTime.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                    ["from"] = new { emailAddress = new { name = longName, address = "x@example.test" } }, ["hasAttachments"] = false,
+                },
+                FakeGraph.Message(broken, spoof, Now, attachments: true),
+                FakeGraph.Message(huge, "Forwarded", Now, attachments: true),
+                new Dictionary<string, object> { ["id"] = weird, ["subject"] = 42, ["receivedDateTime"] = Now.UtcDateTime.ToString("o", System.Globalization.CultureInfo.InvariantCulture), ["hasAttachments"] = "yes" },
+                FakeGraph.Message(fine, "CV", Now),
+            },
+            ["@odata.deltaLink"] = _graph.DeltaLink("bad"),
+        });
+        // The forwarded email's expansion fails; another one is too large to expand.
+        _graph.Attachments(broken, new { value = new object[] { new Dictionary<string, object> { ["@odata.type"] = "#microsoft.graph.itemAttachment", ["id"] = "i1", ["size"] = 100 } } });
+        _graph.Server.Given(Request.Create().WithPath(new WireMock.Matchers.WildcardMatcher($"/v1.0/users/*/messages/{broken}/attachments/i1")).UsingGet())
+            .RespondWith(Response.Create().WithStatusCode(400).WithBodyAsJson(new { error = new { code = "ErrorInvalidRequest", message = "x" } }));
+        _graph.Attachments(huge, new { value = new object[] { new Dictionary<string, object> { ["@odata.type"] = "#microsoft.graph.itemAttachment", ["id"] = "i2", ["size"] = 200L * 1024 * 1024 } } });
+
+        var source = await AddSourceAsync(org);
+        var result = await SyncAsync(org, source);
+        Assert.Equal(5, result!.Stored);
+        var messages = (await MessagesAsync(org, source)).ToDictionary(m => m.ProviderMessageId);
+        Assert.Equal(new string('a', 199), messages[emoji].FromName); // cut before the emoji, never inside it
+        Assert.Equal(999, messages[emoji].Subject!.Length); // 999 + the 2-unit emoji does not fit in 1000
+        Assert.Equal("Invoice fdp.exe", messages[broken].Subject); // bidi override removed
+        Assert.False(messages[broken].AttachmentsListed);
+        Assert.False(messages[huge].AttachmentsListed);
+        Assert.DoesNotContain(_graph.Requests, r => r.Path.EndsWith("/attachments/i2", StringComparison.Ordinal)); // not expanded
+        Assert.Null(messages[weird].Subject);
+        Assert.True(messages[fine].AttachmentsListed);
+        Assert.Null((await SourceAsync(org, source)).LastError);
+    }
+
+    [Fact]
+    public async Task Copies_count_only_when_the_sender_matches_too()
+    {
+        var org = await _api.CreateOrgAsync();
+        var internetId = $"<{Guid.NewGuid():N}@mail.example.test>";
+        var first = await AddSourceAsync(org, "Careers");
+        var second = await AddSourceAsync(org, "HR");
+        _graph.InitialDelta(new Dictionary<string, object>
+        {
+            ["value"] = new[] { FakeGraph.Message(Id(), "CV", Now, internetId) },
+            ["@odata.deltaLink"] = _graph.DeltaLink("c1"),
+        });
+        await SyncAsync(org, first);
+        // Same Message-ID from another sender (forged or reused): not a copy.
+        var copy = await _api.InScopeAsync(async sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            var db = sp.GetRequiredService<AppDbContext>();
+            var syncer = ActivatorUtilities.CreateInstance<MailSyncer>(sp, (IEnumerable<IMailSource>)new IMailSource[]
+            {
+                new StaticSource(new RemoteMessage(Id(), internetId, Now, "someone.else@example.test", null, "CV", null, false)),
+            });
+            await syncer.SyncAsync(second, default);
+            return await db.MailMessages.AsNoTracking().SingleAsync(m => m.SourceId == second);
+        });
+        Assert.Null(copy.DuplicateOfId);
+    }
+
+    private sealed class StaticSource(RemoteMessage message) : IMailSource
+    {
+        public MailSourceKind Kind => MailSourceKind.Graph;
+        public Task<SyncBatch> FetchChangesAsync(MailSourceConfig config, string? state, CancellationToken ct) =>
+            Task.FromResult(new SyncBatch([message], "{}", false));
+        public Task<IReadOnlyList<RemoteAttachment>> ListAttachmentsAsync(MailSourceConfig config, string messageId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Stream> OpenAttachmentAsync(MailSourceConfig config, string messageId, string attachmentId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ConnectionTestResult> TestAsync(MailSourceConfig config, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task Redirects_are_not_followed()
+    {
+        var org = await _api.CreateOrgAsync();
+        _graph.Server.Given(Request.Create().WithPath(new WireMock.Matchers.WildcardMatcher("/v1.0/users/*/mailFolders/inbox/messages/delta")).UsingGet())
+            .AtPriority(0).RespondWith(Response.Create().WithStatusCode(302).WithHeader("Location", "https://attacker.example.test/steal"));
+        var source = await AddSourceAsync(org);
+        await SyncAsync(org, source);
+        Assert.Contains("302", (await SourceAsync(org, source)).LastError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_credential_with_tenant_wide_mail_permissions_fails_the_test()
+    {
+        var org = await _api.CreateOrgAsync();
+        var source = await AddSourceAsync(org, secret: FakeGraph.TenantWideSecret);
+        var result = await _api.InScopeAsync(async sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            var src = await sp.GetRequiredService<AppDbContext>().MailSources.AsNoTracking().SingleAsync(x => x.Id == source);
+            return await sp.GetRequiredService<GraphMailSource>().TestAsync(sp.GetRequiredService<MailSourceSecrets>().ConfigOf(src), default);
+        });
+        Assert.False(result.Ok);
+        Assert.Contains("Mail.Read", result.Message, StringComparison.Ordinal);
+        Assert.Contains("every mailbox", result.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>A provider that changes the source's settings (as an admin would) while a page is being fetched.</summary>
     private sealed class ChangingSource(Func<Task> change) : IMailSource
     {
@@ -408,6 +518,18 @@ public sealed class MailSourceTests : IDisposable
         Assert.Contains(AuditActions.MailSourceCreated, audit);
         Assert.Contains(AuditActions.MailSourceEnabled, audit);
         Assert.Contains(AuditActions.MailSourceCredentialsChanged, audit);
+    }
+
+    [Fact]
+    public async Task Pointing_a_source_at_another_mailbox_needs_step_up()
+    {
+        var org = await _api.CreateOrgAsync();
+        var source = await AddSourceAsync(org);
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var moved = await admin.Client.PutAsync($"/api/admin/mail-sources/{source}", new { name = "CVs", address = "ceo@example.test", folder = "Inbox", mode = "Both" });
+        Assert.Equal("step_up_required", await TestClient.ProblemCodeAsync(moved));
+        // A rename alone does not.
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/admin/mail-sources/{source}", new { name = "CVs 2", address = "cv@example.test", folder = "Inbox", mode = "Both" }), HttpStatusCode.OK);
     }
 
     [Fact]

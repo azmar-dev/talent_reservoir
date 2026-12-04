@@ -28,10 +28,13 @@ public sealed partial class MailSyncer(
 
     public sealed record Result(int Stored, int Seen, bool HasMore);
 
-    public async Task<Result?> SyncAsync(Guid sourceId, CancellationToken ct)
+    /// <param name="lease">The lease the claimer took (null: not claimed, e.g. tests). Each page renews it and the
+    /// pass stops if another worker holds it now (review L2).</param>
+    public async Task<Result?> SyncAsync(Guid sourceId, CancellationToken ct, DateTimeOffset? lease = null)
     {
         var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == sourceId, ct);
         if (source is null || !source.Enabled) return null;
+        if (lease is not null && source.SyncLeaseUntil != lease) return null;
         var stored = 0;
         var seen = 0;
         var more = false;
@@ -44,6 +47,16 @@ public sealed partial class MailSyncer(
             {
                 var batch = await provider.FetchChangesAsync(config, source.SyncState, ct);
                 seen += batch.Messages.Count;
+                if (lease is not null)
+                {
+                    var renewed = clock.UtcNow + MailSourceClaimer.SyncLease;
+                    var held = await db.MailSources.Where(s => s.Id == sourceId && s.SyncLeaseUntil == lease)
+                        .ExecuteUpdateAsync(u => u.SetProperty(s => s.SyncLeaseUntil, renewed), ct);
+                    if (held == 0) return new Result(stored, seen, false); // lost the lease: another worker continues
+                    lease = renewed;
+                    db.Entry(source).Property(s => s.SyncLeaseUntil).OriginalValue = renewed;
+                    source.SyncLeaseUntil = renewed;
+                }
                 stored += await StorePageAsync(source, provider, config, batch, ct);
                 more = batch.HasMore;
                 if (!more) break;
@@ -98,14 +111,16 @@ public sealed partial class MailSyncer(
         var fresh = candidates.Where(m => !known.Contains(m.ProviderMessageId, StringComparer.Ordinal)).ToList();
 
         // Copies of the same email already stored from another mailbox (doc 03 §1.4).
+        // The Message-ID is chosen by the sender, so a copy must also come from the same address (review L3).
         var internetIds = fresh.Select(m => m.InternetMessageId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var firstCopies = internetIds.Count == 0 ? new Dictionary<string, Guid>(StringComparer.Ordinal) : (await db.MailMessages.AsNoTracking()
                 .Where(m => m.InternetMessageId != null && internetIds.Contains(m.InternetMessageId) && m.DuplicateOfId == null && m.SourceId != source.Id)
-                .Select(m => new { m.InternetMessageId, m.Id, m.CreatedAt }).ToListAsync(ct))
-            .GroupBy(m => m.InternetMessageId!, StringComparer.Ordinal)
+                .Select(m => new { m.InternetMessageId, m.FromAddress, m.Id, m.CreatedAt }).ToListAsync(ct))
+            .GroupBy(m => CopyKey(m.InternetMessageId!, m.FromAddress), StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).First().Id, StringComparer.Ordinal);
 
         var now = clock.UtcNow;
+        var added = new List<MailMessage>();
         foreach (var m in fresh)
         {
             var (_, backlog) = MailSource.Classify(source.Mode, source.BackfillBefore, m.ReceivedAt);
@@ -116,20 +131,20 @@ public sealed partial class MailSyncer(
                 ProviderMessageId = m.ProviderMessageId,
                 InternetMessageId = m.InternetMessageId,
                 ReceivedAt = m.ReceivedAt,
-                FromAddress = Clean(m.FromAddress),
-                FromName = Clean(m.FromName),
-                Subject = Clean(m.Subject),
-                BodyTextSnippet = Clean(m.BodyPreview),
+                FromAddress = MailText.Clean(m.FromAddress, MailMessage.MaxAddressLength),
+                FromName = MailText.Clean(m.FromName, MailMessage.MaxNameLength),
+                Subject = MailText.Clean(m.Subject, MailMessage.MaxSubjectLength),
+                BodyTextSnippet = MailText.Clean(m.BodyPreview, MailMessage.MaxSnippetLength),
                 IsBacklog = backlog,
                 CreatedAt = now,
             };
-            if (m.InternetMessageId is { } imid && firstCopies.TryGetValue(imid, out var first))
+            if (m.InternetMessageId is { } imid && firstCopies.TryGetValue(CopyKey(imid, message.FromAddress), out var first))
             {
                 message.DuplicateOfId = first; // the first copy carries attribution and attachments
             }
             else
             {
-                if (m.InternetMessageId is { } id) firstCopies[id] = message.Id;
+                if (m.InternetMessageId is { } id) firstCopies[CopyKey(id, message.FromAddress)] = message.Id;
                 if (!backlog && await resolver.AttributeAsync(message.Subject, message.BodyTextSnippet, ct) is { } job)
                 {
                     message.JobId = job.JobId;
@@ -138,25 +153,62 @@ public sealed partial class MailSyncer(
                 // Backlog messages are attributed by the backlog import (doc 03 §7).
                 if (m.HasAttachments)
                 {
-                    var attachments = await provider.ListAttachmentsAsync(config, m.ProviderMessageId, ct);
-                    message.AttachmentCount = AttachmentSelection.Select(attachments, a => a.IsInline, a => a.ContentType).Count;
+                    // One bad message must not block the mailbox (review H1): store it and let Phase 4 list again.
+                    try
+                    {
+                        var attachments = await provider.ListAttachmentsAsync(config, m.ProviderMessageId, ct);
+                        message.AttachmentCount = AttachmentSelection.Select(attachments, a => a.IsInline, a => a.ContentType).Count;
+                    }
+                    catch (MailSourceException e)
+                    {
+                        message.AttachmentsListed = false;
+                        Log.AttachmentsSkipped(logger, source.Id, message.Id, e.Message);
+                    }
                 }
             }
+            added.Add(message);
             db.MailMessages.Add(message);
         }
         source.SyncState = batch.NextState;
-        await db.SaveChangesAsync(ct);
-        return fresh.Count;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return added.Count;
+        }
+        catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
+        {
+            // Something in one message was refused: store the rest one by one, then move on (review H1).
+            return await StoreOneByOneAsync(source, batch.NextState, added, ct);
+        }
     }
 
-    /// <summary>Removes control characters (and NULs, which Postgres rejects) from provider text.</summary>
-    private static string? Clean(string? value)
+    private async Task<int> StoreOneByOneAsync(MailSource source, string? nextState, List<MailMessage> messages, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        var chars = value.Where(c => !char.IsControl(c) || c is '\n' or '\r' or '\t').ToArray();
-        var s = new string(chars).Trim();
-        return s.Length == 0 ? null : s;
+        db.ChangeTracker.Clear();
+        var stored = 0;
+        foreach (var message in messages)
+        {
+            db.MailMessages.Add(message);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                stored++;
+            }
+            catch (DbUpdateException)
+            {
+                db.ChangeTracker.Clear();
+                Log.MessageRefused(logger, source.Id);
+            }
+        }
+        db.MailSources.Attach(source);
+        source.SyncState = nextState;
+        db.Entry(source).Property(s => s.SyncState).IsModified = true;
+        await db.SaveChangesAsync(ct);
+        return stored;
     }
+
+    private static string CopyKey(string internetMessageId, string? from) => internetMessageId + "\n" + (from ?? "").ToUpperInvariant();
+
 
     private static partial class Log
     {
@@ -165,6 +217,12 @@ public sealed partial class MailSyncer(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Mail source {SourceId} sync failed: {Reason}")]
         public static partial void Failed(ILogger logger, Guid sourceId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Mail source {SourceId}: attachments of message {MessageId} could not be listed: {Reason}")]
+        public static partial void AttachmentsSkipped(ILogger logger, Guid sourceId, Guid messageId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Mail source {SourceId}: the database refused one message; it was skipped.")]
+        public static partial void MessageRefused(ILogger logger, Guid sourceId);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId}: settings changed during the sync; the page was dropped.")]
         public static partial void SettingsChanged(ILogger logger, Guid sourceId);

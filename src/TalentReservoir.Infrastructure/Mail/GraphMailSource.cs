@@ -20,7 +20,14 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
     /// <summary>Largest attachment taken from inside an attached email (its bytes come base64 in JSON).</summary>
     public const long MaxNestedAttachmentBytes = 25L * 1024 * 1024;
 
+    /// <summary>Largest attached email that is expanded to list the files inside it.</summary>
+    public const long MaxItemAttachmentBytes = 30L * 1024 * 1024;
+
+    /// <summary>Largest JSON response buffered from Graph (review M1).</summary>
+    public const long MaxResponseBytes = 64L * 1024 * 1024;
+
     private const int MaxItemDepth = 2;
+    private const int MaxAttachmentPages = 20;
     private const string Select = "id,internetMessageId,subject,from,receivedDateTime,hasAttachments,bodyPreview";
 
     private static readonly HashSet<string> WellKnownFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -70,12 +77,12 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
         }
 
         var next = new GraphSyncState { FolderId = s.FolderId };
-        if (page["@odata.nextLink"]?.GetValue<string>() is { } nextLink)
+        if (Str(page["@odata.nextLink"]) is { } nextLink)
         {
             next.NextLink = CheckedLink(nextLink);
             next.DeltaLink = s.DeltaLink;
         }
-        else if (page["@odata.deltaLink"]?.GetValue<string>() is { } deltaLink)
+        else if (Str(page["@odata.deltaLink"]) is { } deltaLink)
         {
             next.DeltaLink = CheckedLink(deltaLink);
         }
@@ -90,16 +97,17 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
     {
         var result = new List<RemoteAttachment>();
         var url = Api($"users/{Address(config)}/messages/{Uri.EscapeDataString(messageId)}/attachments?$select=id,name,contentType,size,isInline");
-        while (true)
+        for (var pageNo = 0; ; pageNo++)
         {
+            if (pageNo >= MaxAttachmentPages) throw new MailSourceException("The message has too many attachments.", permanent: true);
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             using var resp = await SendAsync(config, req, HttpCompletionOption.ResponseContentRead, ct);
             await EnsureSuccessAsync(resp, ct);
             var page = await ReadJsonAsync(resp, ct);
             foreach (var a in (page["value"] as JsonArray ?? []).OfType<JsonObject>())
             {
-                var type = a["@odata.type"]?.GetValue<string>();
-                var id = a["id"]?.GetValue<string>();
+                var type = Str(a["@odata.type"]);
+                var id = Str(a["id"]);
                 if (id is null) continue;
                 if (type == "#microsoft.graph.fileAttachment")
                 {
@@ -108,12 +116,15 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
                 else if (type == "#microsoft.graph.itemAttachment")
                 {
                     // A forwarded email inside the email: its file attachments count as this message's (depth ≤ 2).
+                    // Expanding returns the nested files' bytes as base64, so a huge one is not expanded (review M1).
+                    if (Long(a["size"]) is not { } size || size > MaxItemAttachmentBytes)
+                        throw new MailSourceException("An attached email is too large to unpack.", permanent: true);
                     var item = await ExpandItemAsync(config, messageId, id, ct);
                     CollectNested(item, [id], depth: 1, result);
                 }
                 // referenceAttachment (a cloud link): never followed automatically (doc 03 §1.4).
             }
-            if (page["@odata.nextLink"]?.GetValue<string>() is not { } nextLink) break;
+            if (Str(page["@odata.nextLink"]) is not { } nextLink) break;
             url = new Uri(CheckedLink(nextLink));
         }
         return result;
@@ -145,27 +156,40 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
         for (var i = 1; i < path.Count; i++)
         {
             var match = (node?["item"]?["attachments"] as JsonArray ?? []).OfType<JsonObject>()
-                .FirstOrDefault(a => a["id"]?.GetValue<string>() == path[i]);
+                .FirstOrDefault(a => Str(a["id"]) == path[i]);
             node = match ?? throw new MailSourceException("The attachment no longer exists in the mailbox.", permanent: true);
         }
-        if (node?["size"]?.GetValue<long>() > MaxNestedAttachmentBytes)
+        if (Long(node?["size"]) is not { } nestedSize || nestedSize > MaxNestedAttachmentBytes)
             throw new MailSourceException("The attachment inside the attached email is too large.", permanent: true);
-        if (node?["contentBytes"]?.GetValue<string>() is not { } b64)
-            throw new MailSourceException("The attachment inside the attached email has no content.", permanent: true);
-        return new MemoryStream(Convert.FromBase64String(b64), writable: false);
+        if (Str(node?["contentBytes"]) is not { } b64 || b64.Length > MaxNestedAttachmentBytes / 3 * 4 + 8)
+            throw new MailSourceException("The attachment inside the attached email has no usable content.", permanent: true);
+        try
+        {
+            return new MemoryStream(Convert.FromBase64String(b64), writable: false);
+        }
+        catch (FormatException e)
+        {
+            throw new MailSourceException("The attachment inside the attached email has no usable content.", permanent: true, inner: e);
+        }
     }
 
     public async Task<ConnectionTestResult> TestAsync(MailSourceConfig config, CancellationToken ct)
     {
         try
         {
+            // A tenant-wide Entra grant would let this credential read every mailbox: refuse it (review M3).
+            var token = await tokens.GetTokenAsync(http, config, ct);
+            if (GraphTokenProvider.TenantWideMailRoles(token) is { Count: > 0 } roles)
+                return new ConnectionTestResult(false,
+                    $"The app has tenant-wide mail permissions in Microsoft Entra ID ({string.Join(", ", roles)}), so it can read every mailbox. " +
+                    "Remove them and use RBAC for Applications instead (deploy/README-graph.md).");
             var folderId = await ResolveFolderAsync(config, ct);
             using var req = new HttpRequestMessage(HttpMethod.Get,
                 Api($"users/{Address(config)}/mailFolders/{Uri.EscapeDataString(folderId)}?$select=displayName,totalItemCount"));
             using var resp = await SendAsync(config, req, HttpCompletionOption.ResponseContentRead, ct);
             await EnsureSuccessAsync(resp, ct);
             var folder = await ReadJsonAsync(resp, ct);
-            var count = folder["totalItemCount"]?.GetValue<int>() ?? 0;
+            var count = Long(folder["totalItemCount"]) ?? 0;
             return new ConnectionTestResult(true, $"Connected. The folder holds {count} message(s).");
         }
         catch (MailSourceException e)
@@ -197,7 +221,7 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
             using var resp = await SendAsync(config, req, HttpCompletionOption.ResponseContentRead, ct);
             await EnsureSuccessAsync(resp, ct);
             var page = await ReadJsonAsync(resp, ct);
-            if ((page["value"] as JsonArray)?.FirstOrDefault()?["id"]?.GetValue<string>() is { } id) return id;
+            if (Str((page["value"] as JsonArray)?.FirstOrDefault()?["id"]) is { } id) return id;
         }
         throw new MailSourceException($"The folder \"{Truncate(folder, 60)}\" was not found (top level or under Inbox).", permanent: true);
     }
@@ -215,8 +239,8 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
     {
         foreach (var a in (itemAttachment?["item"]?["attachments"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            if (a["id"]?.GetValue<string>() is not { } id) continue;
-            var type = a["@odata.type"]?.GetValue<string>();
+            if (Str(a["id"]) is not { } id) continue;
+            var type = Str(a["@odata.type"]);
             List<string> here = [.. path, id];
             if (type == "#microsoft.graph.fileAttachment") result.Add(ToAttachment(a, AttachmentPath.Encode(here), nested: true));
             else if (type == "#microsoft.graph.itemAttachment" && depth < MaxItemDepth) CollectNested(a, here, depth + 1, result);
@@ -225,31 +249,37 @@ public sealed class GraphMailSource(HttpClient http, GraphTokenProvider tokens, 
 
     private static RemoteAttachment ToAttachment(JsonObject a, string id, bool nested) => new(
         id,
-        Truncate(a["name"]?.GetValue<string>() ?? "attachment", 255),
-        a["contentType"]?.GetValue<string>() is { Length: <= 255 } ct ? ct : null,
-        a["size"]?.GetValue<long>() ?? 0,
-        a["isInline"]?.GetValue<bool>() ?? false,
+        MailText.Clean(Str(a["name"]), 255) ?? "attachment",
+        Str(a["contentType"]) is { Length: <= 255 } ct ? MailText.Clean(ct, 255) : null,
+        Long(a["size"]) ?? 0,
+        Bool(a["isInline"]) ?? false,
         nested);
 
+    /// <summary>One message's fields; a malformed item is skipped rather than failing the page (review H1).</summary>
     private static RemoteMessage? ToMessage(JsonObject m)
     {
-        var id = m["id"]?.GetValue<string>();
+        var id = Str(m["id"]);
         if (id is null || id.Length > MailMessage.MaxProviderIdLength) return null;
-        if (m["receivedDateTime"]?.GetValue<string>() is not { } received || !DateTimeOffset.TryParse(received, System.Globalization.CultureInfo.InvariantCulture,
+        if (Str(m["receivedDateTime"]) is not { } received || !DateTimeOffset.TryParse(received, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.AssumeUniversal, out var receivedAt)) return null;
-        var from = m["from"]?["emailAddress"];
+        var from = m["from"] as JsonObject;
+        var email = from?["emailAddress"] as JsonObject;
         return new RemoteMessage(
             id,
-            m["internetMessageId"]?.GetValue<string>() is { } imid ? Truncate(imid, MailMessage.MaxInternetIdLength) : null,
+            MailText.Clean(Str(m["internetMessageId"]), MailMessage.MaxInternetIdLength),
             receivedAt,
-            from?["address"]?.GetValue<string>() is { } addr ? Truncate(addr, MailMessage.MaxAddressLength) : null,
-            from?["name"]?.GetValue<string>() is { } name ? Truncate(name, MailMessage.MaxNameLength) : null,
-            m["subject"]?.GetValue<string>() is { } subject ? Truncate(subject, MailMessage.MaxSubjectLength) : null,
-            m["bodyPreview"]?.GetValue<string>() is { } preview ? Truncate(preview, MailMessage.MaxSnippetLength) : null,
-            m["hasAttachments"]?.GetValue<bool>() ?? false);
+            MailText.Clean(Str(email?["address"]), MailMessage.MaxAddressLength),
+            MailText.Clean(Str(email?["name"]), MailMessage.MaxNameLength),
+            MailText.Clean(Str(m["subject"]), MailMessage.MaxSubjectLength),
+            MailText.Clean(Str(m["bodyPreview"]), MailMessage.MaxSnippetLength),
+            Bool(m["hasAttachments"]) ?? false);
     }
 
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
+    private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    private static long? Long(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : null;
+    private static bool? Bool(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+
+    private static string Truncate(string s, int max) => MailText.Clean(s, max) ?? "";
 
     private async Task<HttpResponseMessage> SendAsync(MailSourceConfig config, HttpRequestMessage req, HttpCompletionOption completion, CancellationToken ct)
     {

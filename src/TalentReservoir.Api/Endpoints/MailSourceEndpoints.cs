@@ -88,11 +88,11 @@ public static partial class MailSourceEndpoints
     {
         var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
         if (source is null) return TypedResults.NotFound();
-        if (req.Credentials is not null && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
-        if (await NameTakenAsync(db, req.Name, id, ct)) return Invalid("name", "Another mail source has this name.");
-
         var mailboxChanged = !string.Equals(source.Address, req.Address.Trim(), StringComparison.OrdinalIgnoreCase)
                              || !string.Equals(source.Folder, req.Folder.Trim(), StringComparison.Ordinal);
+        // Pointing the credential at another mailbox is as sensitive as changing the credential (review M2).
+        if ((req.Credentials is not null || mailboxChanged) && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        if (await NameTakenAsync(db, req.Name, id, ct)) return Invalid("name", "Another mail source has this name.");
         var credentialsChanged = false;
         if (req.Credentials is { } c)
         {
@@ -116,6 +116,15 @@ public static partial class MailSourceEndpoints
         }
 
         source.Name = req.Name.Trim();
+        if (source.Mode != req.Mode && !mailboxChanged)
+        {
+            // Messages skipped under the old mode may be wanted now: read the folder again (stored ones are skipped,
+            // review L8). config_version stops a running pass from writing its old position back.
+            source.Mode = req.Mode;
+            source.SyncState = null;
+            source.ConfigVersion++;
+            source.NextSyncAt = clock.UtcNow;
+        }
         source.Mode = req.Mode;
         if (mailboxChanged || credentialsChanged)
         {
@@ -253,7 +262,7 @@ public static partial class MailSourceEndpoints
         try
         {
             var password = Blank(req.CertificatePassword);
-            var (thumbprint, notAfter) = GraphTokenProvider.DescribeCertificate(certificate!, password);
+            var (thumbprint, notAfter) = CertificateInspector.Describe(certificate!, password);
             if (notAfter < now) return new(null, null, ("credentials.certificatePfxBase64", "The certificate has expired."));
             return new(new MailSecret { CertificatePfxBase64 = certificate, CertificatePassword = password },
                 $"Certificate {thumbprint[..8]}…, expires {notAfter:yyyy-MM-dd}", null);

@@ -51,6 +51,21 @@ Phase 3 connects CV mailboxes (doc 03 §1, doc 10). Several points were open or 
 11. **Permissions (doc 03 §1.1 correction):** with RBAC for Applications, `Mail.Read` must **not** be consented in Entra ID. Entra grants are tenant-wide and are added to the Exchange-scoped grant, not narrowed by it. `deploy/README-graph.md` gives the steps.
 12. **Only Microsoft 365 sources can be created** until Phase 12. Gmail and IMAP are stubs that fail their test and cannot be enabled.
 
+13. **Security review (2026-12-04):** no Critical findings. The fixes:
+    - **H1, one email must never block a mailbox.** Provider text is cleaned with `MailText`: controls and bidi/invisible marks removed, lone surrogates replaced, and text cut at whole characters. Malformed JSON items are skipped. If a message's attachments cannot be listed, it is stored with `attachments_listed = false`, and Phase 4 lists them again. If the database refuses a page, its messages are stored one by one and the position still advances.
+    - **M1, memory.** Graph responses are buffered up to 64 MB at most. An attached email over 30 MB is not expanded. A nested file needs a known size of 25 MB or less, and its base64 length is checked before decoding.
+    - **M2, step-up.** Changing the mailbox address or folder needs step-up, like changing the credentials.
+    - **M3, permission scope.** The connection test fails if the access token carries tenant-wide mail roles (`Mail.*`, `MailboxSettings.*` and similar). Those roles mean Entra consent was granted, which can read every mailbox.
+    - **Low findings:**
+      - Redirects are not followed.
+      - Sources are claimed one at a time. Each page renews the lease, and a pass stops if the lease was lost.
+      - Tests and syncs run in separate loops.
+      - A copy needs the same Message-ID and the same sender.
+      - Attachment listing is capped at 20 pages.
+      - Certificate inspection moved to `CertificateInspector`, and the architecture test forbids the token provider in the API.
+      - `RemoteMessage` and `RemoteAttachment` print ids only.
+      - Changing the mode re-reads the folder; messages already stored are skipped.
+
 ## Consequences
 
 - The Worker polls every 2 s for tests and every 15 s for due syncs (each source every `TALENT_RESERVOIR_MAIL_POLL_SECONDS`, default 60). New mail is stored within about 75 s of arriving.

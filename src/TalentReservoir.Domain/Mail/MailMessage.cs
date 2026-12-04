@@ -35,6 +35,12 @@ public sealed class MailMessage : IOrgScoped
     /// <summary>File attachments the threat pipeline will fetch (inline images excluded, doc 03 §1.1).</summary>
     public int AttachmentCount { get; set; }
 
+    /// <summary>
+    /// False when the attachment list could not be read during sync (e.g. an oversized forwarded email). The
+    /// message is stored anyway, so one bad email never blocks a mailbox; the threat pipeline lists it again.
+    /// </summary>
+    public bool AttachmentsListed { get; set; } = true;
+
     /// <summary>The first copy of the same email (same internet message id) seen in another source, if any.</summary>
     public Guid? DuplicateOfId { get; set; }
 

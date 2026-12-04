@@ -13,6 +13,8 @@ public sealed class FakeGraph : IDisposable
     public const string Tenant = "11111111-2222-3333-4444-555555555555";
     public const string ClientId = "66666666-7777-8888-9999-000000000000";
     public const string GoodSecret = "good-secret";
+    public const string TenantWideSecret = "tenant-wide-secret";
+    private static readonly string[] TenantWideRoles = ["Mail.Read", "User.Read.All"];
 
     public WireMockServer Server { get; } = WireMockServer.Start();
     public GraphApiSettings Settings => new(new Uri(Server.Url + "/v1.0/"), new Uri(Server.Url + "/"));
@@ -23,6 +25,12 @@ public sealed class FakeGraph : IDisposable
         Server.Given(Request.Create().WithPath($"/{Tenant}/oauth2/v2.0/token").UsingPost().WithBody(new WildcardMatcher("*client_secret=" + GoodSecret + "*")))
             .AtPriority(1)
             .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { token_type = "Bearer", access_token = "fake-token", expires_in = 3600 }));
+        // An app that was (wrongly) given Mail.Read in Entra ID: the role shows in the token.
+        var payload = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new { roles = TenantWideRoles }))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        Server.Given(Request.Create().WithPath($"/{Tenant}/oauth2/v2.0/token").UsingPost().WithBody(new WildcardMatcher("*client_secret=" + TenantWideSecret + "*")))
+            .AtPriority(1)
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { token_type = "Bearer", access_token = $"eyJhbGciOiJub25lIn0.{payload}.sig", expires_in = 3600 }));
         Server.Given(Request.Create().WithPath($"/{Tenant}/oauth2/v2.0/token").UsingPost())
             .AtPriority(5)
             .RespondWith(Response.Create().WithStatusCode(401).WithBodyAsJson(new
