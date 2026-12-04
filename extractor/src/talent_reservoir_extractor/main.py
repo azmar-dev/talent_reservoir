@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse, Response
 
 from . import __version__, extract, images, isolate
 
+isolate.make_undumpable()  # review M1: extraction children (same UID) cannot ptrace or read this process
+
 app = FastAPI(title="talent-reservoir-extractor", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 
 # External tools the extraction pipeline needs inside the container.
@@ -20,13 +22,30 @@ def _tool_status() -> dict[str, bool]:
     return {name: shutil.which(binary) is not None for name, binary in REQUIRED_TOOLS.items()}
 
 
+MIN_FREE_PIDS = 32
+
+
+def _free_pids() -> int | None:
+    """PIDs left in this container's cgroup (pids_limit), or None when unlimited or unknown (review M2)."""
+    try:
+        with open("/sys/fs/cgroup/pids.max") as f:
+            limit = f.read().strip()
+        with open("/sys/fs/cgroup/pids.current") as f:
+            current = int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+    return None if limit == "max" else int(limit) - current
+
+
 @app.get("/health")
 def health() -> JSONResponse:
     tools = _tool_status()
-    ok = all(tools.values())
+    free = _free_pids()
+    ok = all(tools.values()) and (free is None or free >= MIN_FREE_PIDS)
+    status = "ok" if ok else ("missing-tools" if not all(tools.values()) else "low-pids")
     return JSONResponse(
         status_code=200 if ok else 503,
-        content={"status": "ok" if ok else "missing-tools", "version": __version__, "tools": tools},
+        content={"status": status, "version": __version__, "tools": tools},
     )
 
 

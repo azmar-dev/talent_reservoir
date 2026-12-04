@@ -92,6 +92,7 @@ services:
   extractor:
     <<: *hardening
     image: talent-reservoir/extractor:${TALENT_RESERVOIR_TAG:-latest}
+    init: true                        # reaps LibreOffice's helper processes (review M2)
     networks: [sandbox-extract]       # internal only: no egress, cannot reach clamd, garage or postgres
     environment:
       TALENT_RESERVOIR_EXTRACT_CONCURRENCY: "${TALENT_RESERVOIR_PIPELINE_EXTRACT_WORKERS:-2}"

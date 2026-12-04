@@ -166,11 +166,12 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
     {
         var org = await OrgAsync();
         var eicar = Eicar();
-        var message = await ReceiveAsync(org, ("cv.txt", eicar));
+        var message = await ReceiveAsync(org, ("cv.hta", eicar));
         await DrainAsync();
 
         var attachment = await SingleAsync(org, message);
         Assert.Equal(AttachmentStatus.Infected, attachment.Status);
+        Assert.Equal("txt", (await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == attachment.FileSha256))).OriginalExt);
         Assert.Contains("Eicar", attachment.Error, StringComparison.OrdinalIgnoreCase);
         var file = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == attachment.FileSha256));
         Assert.Equal(AvStatus.Infected, file.AvStatus);
@@ -261,6 +262,12 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Equal(AttachmentStatus.Rejected, attachments[0].Status);
         Assert.Equal(RejectReasons.Encrypted, attachments[0].RejectReason);
         Assert.Equal(AttachmentStatus.Extracted, attachments[1].Status); // opens without a password: an ordinary CV
+        // ClamAV could not see inside the locked one: it must never count as scanned clean (review M3).
+        var locked = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == attachments[0].FileSha256));
+        Assert.Equal(AvStatus.Error, locked.AvStatus);
+        Assert.Equal(RejectReasons.NotScannableSignature, locked.AvSignature);
+        var open = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == attachments[1].FileSha256));
+        Assert.Equal(AvStatus.Clean, open.AvStatus);
     }
 
     [Fact]
@@ -317,6 +324,8 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Equal(1, _scanner.Seen.Count(b => b.AsSpan().SequenceEqual(docx)));
         var document = await InOrgAsync(org.Id, db => db.CvDocuments.AsNoTracking().SingleAsync(d => d.Id == a1.DocumentId));
         Assert.Equal("docx", document.Kind);
+        var file = await InOrgAsync(org.Id, db => db.StoredFiles.AsNoTracking().SingleAsync(f => f.Sha256 == a1.FileSha256));
+        Assert.Equal("docx", file.OriginalExt); // from what is inside, not from the sender's name
 
         // Listing the message again (a re-run) adds no rows and queues nothing new.
         await _api.InScopeAsync(async sp =>

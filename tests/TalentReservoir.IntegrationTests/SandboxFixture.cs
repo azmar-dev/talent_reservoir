@@ -57,6 +57,7 @@ public sealed class SandboxFixture : IAsyncLifetime
         {
             var host = p.HostConfig!;
             host.ReadonlyRootfs = true;
+            host.Init = true;
             host.CapDrop = ["ALL"];
             host.SecurityOpt = ["no-new-privileges:true"];
             host.Tmpfs = new Dictionary<string, string> { ["/tmp"] = "size=512m" };

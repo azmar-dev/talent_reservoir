@@ -128,7 +128,7 @@ public sealed partial class AttachmentFetchStage(
             using var body = new MemoryStream(bytes, writable: false);
             await store.PutAsync(Buckets.Quarantine, key, body, "application/octet-stream", ct);
         }
-        var file = await EnsureStoredFileAsync(attachment.OrgId, sha, bytes.LongLength, type?.Mime, StoredFile.ExtensionOf(attachment.FileName), key, ct);
+        var file = await EnsureStoredFileAsync(attachment.OrgId, sha, bytes.LongLength, type?.Mime, type?.Extension, key, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         attachment.FileSha256 = sha;
@@ -223,7 +223,10 @@ public sealed partial class AttachmentScanStage(
         {
             var bytes = await QuarantineReader.ReadVerifiedAsync(store, file, ct);
             var verdict = await scanner.ScanAsync(bytes, ct); // VirusScanException → retry (fail closed)
-            file.AvStatus = verdict.Clean ? AvStatus.Clean : AvStatus.Infected;
+            // ClamAV flags every encrypted PDF; with HeuristicScanPrecedence off a real signature would have won, and a PDF
+            // that opens without a password was scanned in full. The extractor decides whether it needs one (ADR 0010).
+            var encryptedPdf = !verdict.Clean && AttachmentTransitions.IsEncryptedPdf(verdict.Signature);
+            file.AvStatus = verdict.Clean || encryptedPdf ? AvStatus.Clean : AvStatus.Infected;
             file.AvSignature = verdict.Clean ? null : Attachment.Truncate(verdict.Signature ?? "Unknown", StoredFile.MaxSignatureLength);
             file.AvScannedAt = clock.UtcNow;
             await db.SaveChangesAsync(ct);
@@ -289,6 +292,12 @@ public sealed partial class AttachmentExtractStage(
         var result = await extractor.ExtractAsync(bytes, settings.MaxPages, ct); // ExtractorUnavailableException → retry
         if (result.Rejected)
         {
+            if (result.RejectReason == RejectReasons.Encrypted)
+            {
+                // ClamAV could not see inside: never let this file count as scanned clean (review M3).
+                file.AvStatus = AvStatus.Error;
+                file.AvSignature = RejectReasons.NotScannableSignature;
+            }
             await transitions.RejectAsync(attachment, result.RejectReason!, result.RejectMessage ?? "The file was refused.", ct);
             Log.Rejected(logger, attachment.Id, result.RejectReason!);
             return StageOutcome.Done;
@@ -304,6 +313,7 @@ public sealed partial class AttachmentExtractStage(
 
         var now = clock.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        file.OriginalExt ??= StoredFile.ExtensionForKind(result.Kind); // DOCX/DOC/ODT are known only now
         if (!await db.StoredFiles.AnyAsync(f => f.Sha256 == pdfSha, ct))
         {
             // Made by the extractor from rendered pages: it carries none of the original's active content.
@@ -374,6 +384,9 @@ public sealed partial class AttachmentExtractStage(
 public sealed class AttachmentTransitions(AppDbContext db, AuditLog audit, IClock clock)
 {
     /// <summary>ClamAV heuristics (clamd.conf Alert* options) that mean "refuse", not "malware" (doc 03 §3.3).</summary>
+    public static bool IsEncryptedPdf(string? signature) =>
+        signature is not null && signature.StartsWith("Heuristics.Encrypted.PDF", StringComparison.Ordinal);
+
     public static string? HeuristicReason(string? signature) => signature switch
     {
         null => null,

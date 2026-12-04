@@ -68,9 +68,13 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
         var priority = await db.PipelineJobs.Where(j => j.Id == job.Id).Select(j => j.Priority).SingleAsync(ct);
 
         StageOutcome outcome;
+        var giveUpNow = false;
         try
         {
-            outcome = await stage.RunAsync(job.EntityId, priority, ct);
+            // Claimed again after its attempts ran out: it keeps taking the worker down (lease expiry). Do not run it (review L6).
+            outcome = job.Attempts > PipelineJob.MaxAttempts
+                ? StageOutcome.Retry("The step stopped the worker repeatedly.")
+                : await stage.RunAsync(job.EntityId, priority, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -79,6 +83,7 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
         catch (Exception e)
         {
             outcome = StageOutcome.Retry(SafeMessage(e));
+            giveUpNow = e is MailSourceException { Permanent: true }; // needs an admin (credentials, mailbox): fail now, retry from the UI
             if (!IsExpected(e)) Log.Unexpected(logger, e, job.Kind, job.Id);
         }
 
@@ -96,7 +101,7 @@ public sealed partial class PipelineRunner(IServiceScopeFactory scopes, IClock c
         }
 
         var error = Truncate(outcome.Error ?? "Failed.");
-        if (job.Attempts >= PipelineJob.MaxAttempts)
+        if (job.Attempts >= PipelineJob.MaxAttempts || giveUpNow)
         {
             var updated = await mine.ExecuteUpdateAsync(u => u
                 .SetProperty(j => j.Status, PipelineJobStatus.Failed)

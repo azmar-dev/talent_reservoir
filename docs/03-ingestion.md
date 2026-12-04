@@ -66,8 +66,8 @@ Limits: 25 MB per file, 50 pages max processed (configurable), 60 s extraction t
 
 1. **Download** the stream into `cv-quarantine` under key `org/<org_id>/sha256/<aa>/<sha256>`. The SHA-256 is computed while streaming. If `stored_files` already has `(org_id, hash)` with `av_status = Clean`, skip straight to §5 (dedup).
 2. **Type check** (magic bytes plus allow-list) as in §2.
-3. **ClamAV scan** with `INSTREAM` to clamd. Enable `ScanPDF`, `ScanOLE2`, `AlertOLE2Macros yes`, `AlertBrokenExecutables yes`, `AlertEncryptedArchive yes` (password-protected files are flagged and need manual review). freshclam updates run hourly.
-   - As built (ADR 0010): `AlertEncryptedDoc` is off, because ClamAV flags every encrypted PDF, even "protected from editing" CVs that open without a password (it scans those in full). Documents that need a password are flagged by the extractor (`Rejected: Encrypted`).
+3. **ClamAV scan** with `INSTREAM` to clamd. Enable `ScanPDF`, `ScanOLE2`, `AlertOLE2Macros yes`, `AlertBrokenExecutables yes`, `AlertEncrypted yes` (password-protected files are flagged and need manual review). freshclam updates run hourly.
+   - As built (ADR 0010): `AlertEncryptedDoc yes`. `Heuristics.Encrypted.PDF` alone continues to the extractor, because ClamAV flags every encrypted PDF, even "protected from editing" CVs that open without a password (it scans those in full). A PDF that needs a password is `Rejected: Encrypted`, and its file is marked not scannable (`av_status = Error`).
    - Infected → `av_status = Infected`. The bytes stay in quarantine and are never served. Admins are alerted in the UI and the event is audited.
    - Scan error or timeout → retry, then `Failed` (admin-visible).
 4. **Extraction in the sandbox** (`extractor`, see §4) produces a **sanitized PDF** and **plain text**.

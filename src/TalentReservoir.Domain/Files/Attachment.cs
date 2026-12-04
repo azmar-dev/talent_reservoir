@@ -24,6 +24,9 @@ public static class RejectReasons
     public const string TooLarge = "TooLarge";
     public const string Empty = "Empty";
 
+    /// <summary>ClamAV signature recorded on a file that could not be scanned because it needs a password (ADR 0010).</summary>
+    public const string NotScannableSignature = "NotScannable.Encrypted";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
         { UnsupportedType, MacroEnabled, Encrypted, Corrupt, TooLarge, Empty };
 }

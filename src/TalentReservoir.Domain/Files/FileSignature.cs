@@ -4,7 +4,9 @@ using System.Text.Unicode;
 namespace TalentReservoir.Domain.Files;
 
 /// <summary>An allowed outer file type, decided from the leading bytes only (doc 03 §2).</summary>
-public sealed record DetectedType(string Mime, string Family);
+/// <param name="Extension">The extension stored and used for downloads: from the bytes, never from the attacker's file
+/// name (review M4). Null for Office containers until the extractor has said what is inside.</param>
+public sealed record DetectedType(string Mime, string Family, string? Extension);
 
 /// <summary>
 /// Magic-byte allow-list. Only the outer signature is read here: the .NET side never opens or parses a file
@@ -28,17 +30,16 @@ public static class FileSignature
     /// <summary>The allowed type, or null for anything else (<see cref="RejectReasons.UnsupportedType"/>).</summary>
     public static DetectedType? Detect(ReadOnlySpan<byte> head)
     {
-        if (head.Length == 0) return null;
-        if (head.StartsWith("PK\x03\x04"u8)) return new("application/zip", "office");             // DOCX, ODT (checked in the sandbox)
-        if (head.StartsWith(Ole2)) return new("application/x-ole-storage", "office"); // DOC
-        if (head.StartsWith("{\\rtf"u8)) return new("application/rtf", "office");
-        if (head[..Math.Min(head.Length, 1024)].IndexOf("%PDF-"u8) >= 0) return new("application/pdf", "pdf");
-        if (head.StartsWith(Jpeg)) return new("image/jpeg", "image");
-        if (head.StartsWith(Png)) return new("image/png", "image");
-        if (head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8)) return new("image/tiff", "image");
-        if (head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8)) return new("image/webp", "image");
-        if (IsDenied(head)) return null;
-        return LooksLikeText(head) ? new("text/plain", "text") : null;
+        if (head.Length == 0 || IsDenied(head)) return null; // first: a polyglot (MZ... %PDF-) is never a PDF (review M4)
+        if (head.StartsWith("PK\x03\x04"u8)) return new("application/zip", "office", null);             // DOCX, ODT (checked in the sandbox)
+        if (head.StartsWith(Ole2)) return new("application/x-ole-storage", "office", null); // DOC
+        if (head.StartsWith("{\\rtf"u8)) return new("application/rtf", "office", "rtf");
+        if (head[..Math.Min(head.Length, 1024)].IndexOf("%PDF-"u8) >= 0) return new("application/pdf", "pdf", "pdf");
+        if (head.StartsWith(Jpeg)) return new("image/jpeg", "image", "jpg");
+        if (head.StartsWith(Png)) return new("image/png", "image", "png");
+        if (head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8)) return new("image/tiff", "image", "tiff");
+        if (head.Length >= 12 && head.StartsWith("RIFF"u8) && head[8..12].SequenceEqual("WEBP"u8)) return new("image/webp", "image", "webp");
+        return LooksLikeText(head) ? new("text/plain", "text", "txt") : null;
     }
 
     /// <summary>Executables and scripts, and image formats outside the allow-list that could otherwise pass as text.</summary>

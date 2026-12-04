@@ -28,12 +28,17 @@ Phase 4 (doc 10) builds the path from a mailbox attachment to a sanitized PDF an
    - The bytes are written to `cv-quarantine` under `org/<org>/sha256/<aa>/<sha>`, and a `stored_files` row is created.
    - If those bytes were scanned before, the stored verdict is reused (doc 03 §3.1): clean files skip to extraction, and infected files are flagged at once.
 4. **Type check in .NET is outer-only (rule 1).**
+   - Executables, scripts and GIF are refused *first*, so a polyglot (`MZ…` with `%PDF-` in the first 1 KB) is never accepted as a PDF. This applies in both .NET and the extractor (review M4).
+   - The stored extension (`stored_files.original_ext`) comes from the detected type, and for DOCX, DOC and ODT from the extractor's answer. It never comes from the sender's file name, so a later admin download cannot carry `.hta` or `.exe`.
    - `FileSignature` recognises only leading bytes: PDF (header in the first 1 KB), ZIP, OLE2, RTF, JPEG, PNG, TIFF, WebP and plain text (UTF-8/UTF-16 with BOM). Executables, scripts and GIF are refused explicitly. Anything else is `Rejected: UnsupportedType`.
    - What is *inside* a ZIP or OLE2 container is decided in the sandbox by the extractor, after ClamAV: DOCX vs DOCM/XLSX, ODT with Basic macros, encrypted OOXML, DOC with a VBA storage.
    - Rejection codes are shared by both sides: `UnsupportedType`, `MacroEnabled`, `Encrypted`, `Corrupt`, `TooLarge`, `Empty`.
 5. **ClamAV (`deploy/clamav/clamd.conf`, mounted read-only).**
-   - **Options:** `ScanPDF`, `ScanOLE2`, `ScanHTML`, `ScanArchive`, `AlertOLE2Macros`, `AlertBrokenExecutables`, `AlertExceedsMax`, `AlertEncryptedArchive`. `StreamMaxLength` is 30M.
-   - **Deviation from doc 03 §3:** `AlertEncryptedDoc` is **off**. In testing, ClamAV flagged *every* encrypted PDF as `Heuristics.Encrypted.PDF`, including "protected from editing" PDFs that open without a password. Many people send their CV that way. ClamAV decrypts and scans those in full. Documents that really need a password are flagged by the extractor instead (`Rejected: Encrypted`, manual review), which keeps the intent of doc 03.
+   - **Options:** `ScanPDF`, `ScanOLE2`, `ScanHTML`, `ScanArchive`, `AlertOLE2Macros`, `AlertBrokenExecutables`, `AlertExceedsMax`, `AlertEncryptedArchive`, `AlertEncryptedDoc` (that is, doc 03's `AlertEncrypted`). `StreamMaxLength` is 30M.
+   - **Encrypted PDFs:** in testing, ClamAV flagged *every* encrypted PDF as `Heuristics.Encrypted.PDF`, including "protected from editing" PDFs that open without a password. Many people send their CV that way. ClamAV decrypts and scans those in full, and with `HeuristicScanPrecedence` off a real signature wins over the heuristic.
+     - So `Heuristics.Encrypted.PDF` alone continues to the extractor.
+     - If the extractor finds the PDF needs a password, the attachment is `Rejected: Encrypted` (manual review). The stored file gets `av_status = Error` with the signature `NotScannable.Encrypted`, so it never counts as scanned clean (review M3).
+     - Every other `Heuristics.Encrypted.*` result (encrypted Office documents and archives) is refused straight away.
    - **Heuristic results that mean "refuse":** `Heuristics.Encrypted.*`, `Heuristics.OLE2.ContainsMacros` and `Heuristics.Limits.Exceeded.*` become rejections (`Encrypted`, `MacroEnabled`, `TooLarge`).
    - **Infected files:** any other signature marks the file and the attachment `Infected`. The bytes stay in quarantine and are never served. A `file.infected` audit entry is written, and Admin → Pipeline shows an alert until an admin acknowledges it (`file.infected_acknowledged`).
    - **Fail closed (ADR 0005):** if clamd gives no verdict, the job retries. After 6 attempts the file's `av_status` is `Error` and the attachment is `Failed`.
@@ -44,8 +49,15 @@ Phase 4 (doc 10) builds the path from a mailbox attachment to a sanitized PDF an
    - **No presigned URLs.** The extractor needs no S3 access, so **Garage is removed from `sandbox-extract`**. The extractor can now reach only the worker. This closes the gap ADR 0005 left open (Garage's admin and RPC ports reachable from the extractor's network).
    - **Validation:** the Worker treats the answer as untrusted. The response is capped at 128 MB, reason codes come from the closed list, the PDF must carry a PDF signature, and the numbers are bounded.
 7. **Inside the extractor.**
-   - **Isolation:** each request runs in a fresh child process in its own session, with `RLIMIT_AS`, `RLIMIT_CPU`, `RLIMIT_FSIZE` and no core dumps. A 60 s timeout kills the whole process group, including LibreOffice and Tesseract helpers.
-   - **Office files:** LibreOffice runs with a per-request profile, macro security at "very high", macro execution disabled, and link updates off.
+   - **Isolation:** each request runs in a fresh child process in its own session, with `RLIMIT_AS`, `RLIMIT_CPU`, `RLIMIT_FSIZE` and no core dumps.
+     - LibreOffice stays in the child's process group. A 60 s timeout kills the group and any descendants.
+     - The container runs with `init: true`, so helper processes are reaped (review M2), and `/health` reports 503 when fewer than 32 PIDs are left.
+     - The server and the Python children are made non-dumpable (`PR_SET_DUMPABLE 0`). An exploited parser running under the same UID then cannot ptrace them or read their `/proc/<pid>/mem` (review M1).
+     - Children set `oom_score_adj 1000`, so when memory runs out the kernel kills the child, not the server.
+     - The parent creates and deletes each request's temp directory, so a killed child leaves no CV bytes behind.
+   - **Time budget:** OCR stops after 35 s with a warning instead of running into the deadline. A timeout is a definite "needs manual review" (`Rejected: TooLarge`), not six retries (review L3).
+   - **Office files:** LibreOffice runs with a per-request profile, macro security at "very high", macro execution disabled, links never updated (`Link = 0`), untrusted referer links blocked, and active content disabled.
+   - **Macros in OOXML:** detected from `macroEnabled` content types, a `vbaProject` override or relationship, or a `vbaProject.bin` part (review L8).
    - **PDF text:** reading order is block-based with two-column detection.
    - **OCR fallback:** if the text layer is under 200 characters or over 30 % garbage, pages are rendered at 300 dpi for Tesseract. OCR text replaces the text layer only if it is longer.
    - **Sanitized PDF:** every page is re-rendered to a 150 dpi JPEG (q=80), with an invisible text layer placed line by line, so the PDF stays searchable and selectable. Metadata is cleared, and the file is rebuilt with garbage collection, so no JavaScript, embedded files, links, forms or annotations survive (tested with a crafted PDF).
@@ -64,6 +76,13 @@ Phase 4 (doc 10) builds the path from a mailbox attachment to a sanitized PDF an
     - HEIC (its decoders are not permissively licensed).
     - Combining several images from one message into one document (it needs Phase 5's application model).
     - `docs/threat-model.md` (Phase 11).
+
+11. **Security review (2026-12-04):** no Critical or High findings. M1–M4, L1–L4, L6 and L8 are fixed as described above.
+    - **L6:** a job that keeps crashing the Worker fails once its attempts run out, and a permanent mail-source error fails at once (retry from the UI after fixing it). The page count the extractor reports is clamped instead of rejected.
+    - **Left open:**
+      - **L5:** a stored Clean verdict is not rescanned when signatures update. Sanitized PDFs are marked Clean as the extractor's own output without a scan. Both are revisited with the file lifecycle work.
+      - **L7:** the pdf.js viewer must run with `isEvalSupported: false` and `enableScripting: false`, a current version and a strict CSP. This is a requirement for the viewer phase.
+      - **M1 residual:** LibreOffice and Tesseract become dumpable again after `exec`. With 2 concurrent extractions, one exploited converter could read the other converter's memory. A separate UID per child (bubblewrap or nsjail) or a seccomp profile denying `ptrace` would close this. Proposed for Phase 11 hardening.
 
 ## Consequences
 

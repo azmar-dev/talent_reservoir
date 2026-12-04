@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unicodedata
 import zipfile
 from dataclasses import dataclass, field
@@ -35,6 +36,7 @@ MAX_GARBAGE_RATIO = 0.30
 
 OFFICE_TIMEOUT_S = 45
 OCR_PAGE_TIMEOUT_S = 30
+OCR_BUDGET_S = 35  # all OCR of one file; the whole request has 60 s
 
 # ZIP containers (DOCX/ODT) are inspected before LibreOffice sees them.
 MAX_ZIP_ENTRIES = 5000
@@ -102,7 +104,10 @@ def classify(data: bytes) -> str:
     """The real type from the bytes, never from a name or declared MIME. Raises Rejected for anything not allowed."""
     if not data:
         raise Rejected(EMPTY, "The file is empty.")
-    # Containers first: a stored ZIP can hold "%PDF-" near its start.
+    # Executables and scripts first, so a polyglot (MZ... with %PDF- in its first KB) is never a PDF (review M4).
+    if data.startswith((b"MZ", b"\x7fELF", b"#!", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe", b"GIF87a", b"GIF89a")):
+        raise Rejected(UNSUPPORTED, "This file type is not accepted.")
+    # Containers next: a stored ZIP can hold "%PDF-" near its start.
     if data.startswith(b"PK\x03\x04"):
         return _classify_zip(data)
     if data.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
@@ -147,7 +152,9 @@ def _classify_zip(data: bytes) -> str:
             if "[content_types].xml" in lower:
                 ct_name = next(n for n in names if n.lower() == "[content_types].xml")
                 content_types = _read_small(z, ct_name, 1024 * 1024).decode("utf-8", "replace").lower()
-                if "macroenabled" in content_types or any(n.endswith("vbaproject.bin") for n in lower):
+                rels = b"".join(_read_small(z, n, 1024 * 1024) for n in names if n.lower().endswith(".rels")).lower()
+                if ("macroenabled" in content_types or "vbaproject" in content_types or b"vbaproject" in rels
+                        or any(n.endswith("vbaproject.bin") for n in lower)):
                     raise Rejected(MACRO_ENABLED, "Documents with macros are not accepted.")
                 if "word/document.xml" in lower:
                     return "docx"
@@ -242,6 +249,7 @@ def _open_pdf(data: bytes) -> pymupdf.Document:
 
 def _extract_pdf(data: bytes, max_pages: int, kind: str) -> Extraction:
     warnings: list[str] = []
+    deadline = time.monotonic() + OCR_BUDGET_S
     with _open_pdf(data) as src:
         total = src.page_count
         n = min(total, max_pages)
@@ -259,7 +267,13 @@ def _extract_pdf(data: bytes, max_pages: int, kind: str) -> Extraction:
         text = "\n\n".join(t for t in pages_text if t)
         ocr_used = False
         if _needs_ocr(text):
-            ocr = [_ocr_pdf_page(src[i]) for i in range(n)]
+            ocr = []
+            for i in range(n):
+                if time.monotonic() > deadline:  # stay inside the request timeout: keep what was read (review L3)
+                    warnings.append(f"OCR stopped after {i} of {n} pages (time limit).")
+                    break
+                ocr.append(_ocr_pdf_page(src[i]))
+            ocr += [("", [])] * (n - len(ocr))
             ocr_text = "\n\n".join(t for t, _ in ocr if t)
             if len("".join(ocr_text.split())) > len("".join(text.split())):  # never trade text for less text
                 ocr_used = True
@@ -448,7 +462,9 @@ def _office_to_pdf(data: bytes, kind: str) -> bytes:
             soffice, f"-env:UserInstallation=file://{profile}", "--headless", "--invisible", "--norestore",
             "--nolockcheck", "--nodefault", "--nofirststartwizard", "--convert-to", "pdf", "--outdir", outdir, src,
         ]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+        # No new session: soffice stays in the extraction child's process group, so killing that group on the outer
+        # timeout ends LibreOffice too (review M2).
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tmp, "SAL_USE_VCLPLUGIN": "svp"})
         try:
             proc.wait(timeout=OFFICE_TIMEOUT_S)
@@ -465,23 +481,48 @@ def _office_to_pdf(data: bytes, kind: str) -> bytes:
 
 
 def _kill_group(proc: subprocess.Popen) -> None:
-    try:
-        os.killpg(proc.pid, 9)
-    except (ProcessLookupError, PermissionError):
-        pass
+    """Kills soffice and everything it started (soffice.bin, helpers), then reaps it."""
+    for pid in [*_descendants(proc.pid), proc.pid]:
+        try:
+            os.kill(pid, 9)
+        except (ProcessLookupError, PermissionError):
+            pass
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         pass
 
 
-# Very high macro security (only trusted locations, none configured), no update checks, no OLE links refresh.
+def _descendants(root: int) -> list[int]:
+    children: dict[int, list[int]] = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", "rb") as f:
+                stat = f.read().decode("ascii", "replace")
+            ppid = int(stat[stat.rindex(")") + 2:].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        children.setdefault(ppid, []).append(int(entry))
+    found, todo = [], [root]
+    while todo:
+        for child in children.get(todo.pop(), []):
+            found.append(child)
+            todo.append(child)
+    return found
+
+
+# Very high macro security (only trusted locations, none configured), macros off, links never updated (0), untrusted
+# referer links blocked, active content (OLE/DDE) off where the LibreOffice version knows the setting.
 _LO_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseOpenCL" oor:op="fuse"><value>false</value></prop></item>
-<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>0</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableActiveContent" oor:op="fuse"><value>true</value></prop></item>
 </oor:items>
 """
 

@@ -23,6 +23,7 @@ public class PipelineUnitTests
         { [0xEF, 0xBB, 0xBF, .. "روبن نموونە\n"u8], "text/plain" },
         { [0xFF, 0xFE, 0x41, 0x00, 0x42, 0x00], "text/plain" },
         { [.. "MZ"u8, 0x90, 0, 3, 0], null },
+        { [.. "MZ"u8, 0x90, 0, .. "%PDF-1.7\n"u8], null }, // polyglot: never a PDF (review M4)
         { [0x7F, .. "ELF"u8, 2, 1], null },
         { "#!/bin/sh\necho hi\n"u8.ToArray(), null },
         { "GIF89a"u8.ToArray(), null }, // not on the allow-list (doc 03 §2)
@@ -34,6 +35,22 @@ public class PipelineUnitTests
     [Theory, MemberData(nameof(Signatures))]
     public void Detects_only_allowed_types_from_their_bytes(byte[] head, string? mime) =>
         Assert.Equal(mime, FileSignature.Detect(head)?.Mime);
+
+    [Theory]
+    [InlineData("%PDF-1.7", "pdf")]
+    [InlineData("{\\rtf1", "rtf")]
+    [InlineData("plain words", "txt")]
+    public void The_stored_extension_comes_from_the_bytes(string head, string ext) =>
+        Assert.Equal(ext, FileSignature.Detect(Encoding.ASCII.GetBytes(head))?.Extension);
+
+    [Fact]
+    public void Office_containers_get_their_extension_from_the_extractor()
+    {
+        Assert.Null(FileSignature.Detect("PK\x03\x04 rest"u8)?.Extension);
+        Assert.Equal("docx", StoredFile.ExtensionForKind("docx"));
+        Assert.Equal("doc", StoredFile.ExtensionForKind("doc"));
+        Assert.Null(StoredFile.ExtensionForKind("image"));
+    }
 
     [Fact]
     public void Text_cut_in_the_middle_of_a_character_is_still_text()

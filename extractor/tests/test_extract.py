@@ -306,9 +306,54 @@ def test_extract_endpoint_refuses_oversized_input() -> None:
     assert res.json()["reason"] == extract.TOO_LARGE
 
 
-def test_child_timeout_is_a_transient_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_child_timeout_is_a_definite_manual_review(monkeypatch: pytest.MonkeyPatch) -> None:
     from talent_reservoir_extractor import isolate
 
     monkeypatch.setattr(isolate, "TIMEOUT_S", 0.001)
-    with pytest.raises(isolate.ExtractionFailed):
-        isolate.run(text_pdf(), 5)
+    result = isolate.run(text_pdf(), 5)
+    assert result["status"] == "rejected" and result["reason"] == extract.TOO_LARGE
+
+
+def test_temp_files_are_removed_after_each_request(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from talent_reservoir_extractor import isolate
+
+    monkeypatch.setattr(isolate.tempfile, "tempdir", str(tmp_path))
+    isolate.run(text_pdf(), 5)
+    monkeypatch.setattr(isolate, "TIMEOUT_S", 0.001)
+    isolate.run(text_pdf(), 5)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_polyglot_executable_is_never_a_pdf() -> None:
+    with pytest.raises(extract.Rejected) as e:
+        extract.classify(b"MZ\x90\x00" + b"\x00" * 60 + b"%PDF-1.7\n" + text_pdf())
+    assert e.value.reason == extract.UNSUPPORTED
+
+
+def test_renamed_vba_part_is_still_macro_enabled() -> None:
+    data = ooxml("<w:document/>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(buf, "w") as dst:
+        for info in src.infolist():
+            content = src.read(info.filename)
+            if info.filename == "[Content_Types].xml":
+                content = content.replace(b"</Types>", b'<Override PartName="/word/x.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>')
+            dst.writestr(info.filename, content)
+        dst.writestr("word/x.bin", b"\xd0\xcf\x11\xe0")
+    with pytest.raises(extract.Rejected) as e:
+        extract.classify(buf.getvalue())
+    assert e.value.reason == extract.MACRO_ENABLED
+
+
+def test_an_undumpable_process_is_closed_to_same_uid_readers() -> None:
+    import subprocess
+    import sys
+
+    code = "from talent_reservoir_extractor import isolate; import sys, time; isolate.make_undumpable(); print('ready', flush=True); time.sleep(10)"
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) as proc:
+        try:
+            assert proc.stdout is not None and proc.stdout.readline().strip() == "ready"
+            with pytest.raises(PermissionError):
+                open(f"/proc/{proc.pid}/environ", "rb").read()
+        finally:
+            proc.kill()

@@ -22,6 +22,7 @@ public sealed class StoredFile : IOrgScoped
 
     /// <summary>The outer type from the leading bytes (<see cref="FileSignature"/>), never from a name or declared MIME.</summary>
     public string? MimeDetected { get; set; }
+    /// <summary>From the detected type, never from the sender's file name (review M4).</summary>
     public string? OriginalExt { get; set; }
     public StorageTier Tier { get; set; } = StorageTier.Quarantine;
     public string? ObjectKey { get; set; }
@@ -40,7 +41,14 @@ public sealed class StoredFile : IOrgScoped
         return string.Create(CultureInfo.InvariantCulture, $"org/{orgId:D}/sha256/{hex[..2]}/{hex}");
     }
 
-    /// <summary>A short, safe extension from a file name (for display and downloads only; never used to decide the type).</summary>
+    /// <summary>The safe extension for a type the extractor reported (pdf, docx, doc, odt, rtf, image, txt).</summary>
+    public static string? ExtensionForKind(string kind) => kind switch
+    {
+        "pdf" or "docx" or "doc" or "odt" or "rtf" or "txt" => kind,
+        _ => null, // images keep the extension from their signature
+    };
+
+    /// <summary>A short, safe extension from a file name: for display only, never stored or used to decide the type.</summary>
     public static string? ExtensionOf(string? fileName)
     {
         if (string.IsNullOrEmpty(fileName)) return null;

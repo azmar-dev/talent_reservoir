@@ -72,7 +72,7 @@ public sealed class ExtractorDocumentClient(HttpClient http, TalentReservoirSett
             return DocumentExtraction.Refused(reason, message);
         }
         if (a.Status != "ok" || a.PdfBase64 is null || a.Text is null || a.TextNormalized is null
-            || a.Pages is < 0 or > 100_000 || a.PagesProcessed is < 0 or > 500 || a.Kind is null || !Kinds.Contains(a.Kind))
+            || a.PagesProcessed is < 0 or > 500 || a.Kind is null || !Kinds.Contains(a.Kind))
             throw new ExtractorUnavailableException("The extractor's answer was incomplete.");
 
         byte[] pdf;
@@ -88,7 +88,8 @@ public sealed class ExtractorDocumentClient(HttpClient http, TalentReservoirSett
 
         var language = a.Language is { Length: > 0 and <= CvDocument.MaxLanguageLength } l && l.All(char.IsAsciiLetterLower) ? l : null;
         var warnings = (a.Warnings ?? []).Take(20).Select(w => Attachment.Truncate(w, 200)!).ToList();
-        return new DocumentExtraction(null, null, a.Kind, Cap(a.Text), Cap(a.TextNormalized), a.Pages, a.PagesProcessed,
+        // A file may claim any page count: clamp it rather than failing (and retrying) forever (review L3).
+        return new DocumentExtraction(null, null, a.Kind, Cap(a.Text), Cap(a.TextNormalized), Math.Clamp(a.Pages, 0, 100_000), a.PagesProcessed,
             language == "und" ? null : language, a.OcrUsed, warnings, pdf);
     }
 
