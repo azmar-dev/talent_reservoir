@@ -744,6 +744,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mail-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMailSources"];
+        put?: never;
+        post: operations["CreateMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMailSource"];
+        put: operations["UpdateMailSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EnableMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DisableMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResyncMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMailSourceMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -859,6 +971,14 @@ export interface components {
             closesAt: null | string;
             legacyAliases: null | string[];
         };
+        CreateMailSourceRequest: {
+            name: string;
+            kind: components["schemas"]["MailSourceKind"];
+            address: string;
+            folder: string;
+            mode: components["schemas"]["MailSourceMode"];
+            credentials: null | components["schemas"]["GraphCredentialsRequest"];
+        };
         EmailChangeRequest: {
             newEmail: string;
         };
@@ -866,6 +986,13 @@ export interface components {
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
         ForgotPasswordRequest: {
             email: string;
+        };
+        GraphCredentialsRequest: {
+            tenantId: string;
+            clientId: string;
+            clientSecret: null | string;
+            certificatePfxBase64: null | string;
+            certificatePassword: null | string;
         };
         HiringManagerOption: {
             /** Format: uuid */
@@ -997,6 +1124,69 @@ export interface components {
         };
         /** @enum {unknown} */
         LoginStatus: "SignedIn" | "TwoFactorRequired" | "EnrolmentRequired";
+        MailMessageRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            receivedAt: string;
+            fromAddress: null | string;
+            fromName: null | string;
+            subject: null | string;
+            /** Format: uuid */
+            jobId: null | string;
+            jobCode: null | string;
+            jobMatch: components["schemas"]["JobMatch"];
+            isBacklog: boolean;
+            /** Format: int32 */
+            attachmentCount: number | string;
+            /** Format: uuid */
+            duplicateOfId: null | string;
+        };
+        /** @enum {unknown} */
+        MailSourceKind: "Graph" | "Gmail" | "Imap";
+        /** @enum {unknown} */
+        MailSourceMode: "Live" | "Backfill" | "Both";
+        /** @enum {unknown} */
+        MailSourceTestStatus: "None" | "Pending" | "Succeeded" | "Failed";
+        MailSourceView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["MailSourceKind"];
+            address: string;
+            folder: string;
+            mode: components["schemas"]["MailSourceMode"];
+            enabled: boolean;
+            canEnable: boolean;
+            tenantId: null | string;
+            clientId: null | string;
+            credentialSummary: null | string;
+            /** Format: date-time */
+            backfillBefore: null | string;
+            /** Format: date-time */
+            lastSyncAt: null | string;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            lastError: null | string;
+            /** Format: int32 */
+            consecutiveFailures: number | string;
+            /** Format: date-time */
+            nextSyncAt: null | string;
+            testStatus: components["schemas"]["MailSourceTestStatus"];
+            testMessage: null | string;
+            /** Format: date-time */
+            testRequestedAt: null | string;
+            /** Format: date-time */
+            testCompletedAt: null | string;
+            /** Format: int32 */
+            messageCount: number | string;
+            /** Format: date-time */
+            lastMessageAt: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -1135,6 +1325,13 @@ export interface components {
         };
         TokenRequest: {
             token: string;
+        };
+        UpdateMailSourceRequest: {
+            name: string;
+            address: string;
+            folder: string;
+            mode: components["schemas"]["MailSourceMode"];
+            credentials: null | components["schemas"]["GraphCredentialsRequest"];
         };
         UserSummary: {
             /** Format: uuid */
@@ -2431,6 +2628,228 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMailSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"][];
+                };
+            };
+        };
+    };
+    CreateMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMailSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    UpdateMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMailSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    TestMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    EnableMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    DisableMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    ResyncMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    ListMailSourceMessages: {
+        parameters: {
+            query?: {
+                limit?: number | string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessageRow"][];
                 };
             };
         };

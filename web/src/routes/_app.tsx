@@ -70,6 +70,9 @@ function AppLayout() {
                   <Link to="/admin/users" className={navLink}>
                     {t("nav.users")}
                   </Link>
+                  <Link to="/admin/sources" className={navLink}>
+                    {t("nav.sources")}
+                  </Link>
                   <Link to="/admin/organization" className={navLink}>
                     {t("nav.organization")}
                   </Link>

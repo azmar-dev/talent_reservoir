@@ -1620,6 +1620,317 @@
           }
         }
       }
+    },
+    "/api/admin/mail-sources": {
+      "get": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "ListMailSources",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailSourceView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "CreateMailSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMailSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}": {
+      "get": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "GetMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "UpdateMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMailSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/test": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "TestMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/enable": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "EnableMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/disable": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "DisableMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/resync": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "ResyncMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/messages": {
+      "get": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "ListMailSourceMessages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MailMessageRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2145,6 +2456,44 @@
           }
         }
       },
+      "CreateMailSourceRequest": {
+        "required": [
+          "name",
+          "kind",
+          "address",
+          "folder",
+          "mode",
+          "credentials"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MailSourceKind"
+          },
+          "address": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MailSourceMode"
+          },
+          "credentials": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GraphCredentialsRequest"
+              }
+            ]
+          }
+        }
+      },
       "EmailChangeRequest": {
         "required": [
           "newEmail"
@@ -2174,6 +2523,42 @@
         "properties": {
           "email": {
             "type": "string"
+          }
+        }
+      },
+      "GraphCredentialsRequest": {
+        "required": [
+          "tenantId",
+          "clientId",
+          "clientSecret",
+          "certificatePfxBase64",
+          "certificatePassword"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePfxBase64": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePassword": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2749,6 +3134,272 @@
           "EnrolmentRequired"
         ]
       },
+      "MailMessageRow": {
+        "required": [
+          "id",
+          "receivedAt",
+          "fromAddress",
+          "fromName",
+          "subject",
+          "jobId",
+          "jobCode",
+          "jobMatch",
+          "isBacklog",
+          "attachmentCount",
+          "duplicateOfId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "jobCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobMatch": {
+            "$ref": "#/components/schemas/JobMatch"
+          },
+          "isBacklog": {
+            "type": "boolean"
+          },
+          "attachmentCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "duplicateOfId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "MailSourceKind": {
+        "enum": [
+          "Graph",
+          "Gmail",
+          "Imap"
+        ]
+      },
+      "MailSourceMode": {
+        "enum": [
+          "Live",
+          "Backfill",
+          "Both"
+        ]
+      },
+      "MailSourceTestStatus": {
+        "enum": [
+          "None",
+          "Pending",
+          "Succeeded",
+          "Failed"
+        ]
+      },
+      "MailSourceView": {
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "address",
+          "folder",
+          "mode",
+          "enabled",
+          "canEnable",
+          "tenantId",
+          "clientId",
+          "credentialSummary",
+          "backfillBefore",
+          "lastSyncAt",
+          "lastSuccessAt",
+          "lastError",
+          "consecutiveFailures",
+          "nextSyncAt",
+          "testStatus",
+          "testMessage",
+          "testRequestedAt",
+          "testCompletedAt",
+          "messageCount",
+          "lastMessageAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MailSourceKind"
+          },
+          "address": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MailSourceMode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "canEnable": {
+            "type": "boolean"
+          },
+          "tenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "credentialSummary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backfillBefore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSyncAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSuccessAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "consecutiveFailures": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "nextSyncAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "testStatus": {
+            "$ref": "#/components/schemas/MailSourceTestStatus"
+          },
+          "testMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "testRequestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "testCompletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "messageCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastMessageAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "MeResponse": {
         "required": [
           "id",
@@ -3303,6 +3954,40 @@
           }
         }
       },
+      "UpdateMailSourceRequest": {
+        "required": [
+          "name",
+          "address",
+          "folder",
+          "mode",
+          "credentials"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/MailSourceMode"
+          },
+          "credentials": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GraphCredentialsRequest"
+              }
+            ]
+          }
+        }
+      },
       "UserSummary": {
         "required": [
           "id",
@@ -3372,6 +4057,9 @@
     },
     {
       "name": "Jobs"
+    },
+    {
+      "name": "Mail sources"
     }
   ]
 }

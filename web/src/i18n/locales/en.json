@@ -49,7 +49,8 @@
     "none": "—",
     "loadMore": "Load more",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "edit": "Edit"
   },
   "validation": {
     "required": "Required.",
@@ -69,7 +70,8 @@
     "audit": "Audit log",
     "signOut": "Sign out",
     "skip": "Skip to content",
-    "jobs": "Jobs"
+    "jobs": "Jobs",
+    "sources": "Mail sources"
   },
   "auth": {
     "login": {
@@ -317,6 +319,90 @@
       "at": "Time",
       "export": "Export CSV",
       "empty": "No entries."
+    },
+    "sources": {
+      "title": "Mail sources",
+      "intro": "Mailboxes that CVs are read from. Access is read-only: messages are never deleted, moved or marked as read.",
+      "add": "Add a mailbox",
+      "addTitle": "Add a Microsoft 365 mailbox",
+      "editTitle": "Edit mail source",
+      "none": "No mail sources yet.",
+      "kinds": {
+        "Graph": "Microsoft 365",
+        "Gmail": "Gmail",
+        "Imap": "IMAP"
+      },
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "failing": "Failing",
+      "waiting": "Waiting for first sync",
+      "mode": "Messages to read",
+      "modes": {
+        "Both": "All (live and older messages)",
+        "Live": "Only new messages",
+        "Backfill": "Only older messages (backlog)"
+      },
+      "modeHint": "Older messages are those received before the source is first enabled; they go to backlog attribution.",
+      "credential": "Credential",
+      "tenantId": "Directory (tenant) ID",
+      "clientId": "Application (client) ID",
+      "tenantIdInvalid": "Enter the directory (tenant) ID or the tenant's domain name.",
+      "clientIdInvalid": "Enter the application (client) ID.",
+      "lastSuccess": "Last successful sync",
+      "messages": "Messages",
+      "backfillBefore": "Connected on",
+      "lastError": "Last error",
+      "test": "Connection test",
+      "testStatus": {
+        "None": "Not tested",
+        "Pending": "Running…",
+        "Succeeded": "Passed",
+        "Failed": "Failed"
+      },
+      "testFirst": "Run a successful connection test to enable this source. Changing the mailbox or credentials needs a new test.",
+      "runTest": "Test connection",
+      "testing": "Testing…",
+      "enable": "Enable",
+      "disable": "Disable",
+      "resync": "Read folder again",
+      "confirmResync": "Read the whole folder again? Messages already stored are skipped, so nothing is duplicated.",
+      "showMessages": "Recent messages",
+      "hideMessages": "Hide messages",
+      "noMessages": "No messages yet.",
+      "received": "Received",
+      "from": "From",
+      "subject": "Subject",
+      "job": "Job",
+      "attachments": "Files",
+      "backlog": "Backlog",
+      "duplicate": "Also in another mailbox",
+      "unassigned": "Needs attribution",
+      "match": {
+        "Exact": "Exact",
+        "Probable": "Probable",
+        "Inferred": "Inferred",
+        "Manual": "Manual",
+        "None": "None"
+      },
+      "name": "Name",
+      "address": "Mailbox address",
+      "addressHint": "The CV mailbox, e.g. careers@your-domain.",
+      "folder": "Folder",
+      "folderHint": "Inbox, or the name of a folder at the top level or under Inbox.",
+      "credentials": "App registration",
+      "credentialsHint": "From the Microsoft Entra app registration. See deploy/README-graph.md: the app must be limited to the CV mailboxes.",
+      "changeCredentials": "Change the app registration or credential",
+      "credentialType": "Credential type",
+      "useCertificate": "Certificate (recommended)",
+      "useSecret": "Client secret",
+      "certificate": "Certificate (.pfx)",
+      "certificateHint": "A .pfx file with the private key. Upload the matching public certificate to the app registration.",
+      "certificatePassword": "Certificate password",
+      "certificateTooLarge": "The file is too large for a certificate.",
+      "clientSecret": "Secret value",
+      "secretHint": "Stored encrypted and never shown again.",
+      "keepHint": "Leave empty to keep the stored credential.",
+      "retestNote": "Changing the mailbox, folder or credentials disables the source until a new connection test passes."
     }
   },
   "home": {

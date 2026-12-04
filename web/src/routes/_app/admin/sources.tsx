@@ -1,0 +1,408 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { useMe } from "@/api/auth";
+import { api, call } from "@/api/client";
+import {
+  fileToBase64,
+  MAIL_SOURCE_MODES,
+  mailMessagesQuery,
+  mailSourcesQuery,
+  syncState,
+  testVariant,
+  type MailSource,
+  type MailSourceMode,
+} from "@/api/mail-sources";
+import { Field } from "@/components/field";
+import { isCancelled, useStepUp } from "@/components/step-up";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { Table, Td, Th } from "@/components/ui/table";
+import { applyServerErrors, formatDateTime } from "@/lib/forms";
+
+export const Route = createFileRoute("/_app/admin/sources")({ component: SourcesPage });
+
+function SourcesPage() {
+  const { t } = useTranslation();
+  const sources = useQuery(mailSourcesQuery());
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{t("admin.sources.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.sources.intro")}</p>
+        </div>
+        {!adding && <Button onClick={() => setAdding(true)}>{t("admin.sources.add")}</Button>}
+      </div>
+      {adding && <SourceForm onDone={() => setAdding(false)} />}
+      {sources.isError && <Alert>{sources.error.message}</Alert>}
+      {sources.data?.length === 0 && !adding && <p className="text-sm text-muted-foreground">{t("admin.sources.none")}</p>}
+      {(sources.data ?? []).map((s) => (
+        <SourceCard key={s.id} source={s} />
+      ))}
+    </div>
+  );
+}
+
+function SourceCard({ source: s }: { source: MailSource }) {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [showMessages, setShowMessages] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const path = { params: { path: { id: s.id } } };
+  const act = useMutation({
+    mutationFn: (fn: () => Promise<unknown>) => fn(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "mail-sources"] }),
+    onError: (e) => setError(e.message),
+  });
+  const run = (fn: () => Promise<unknown>) => {
+    setError(null);
+    act.mutate(fn);
+  };
+  const state = syncState(s);
+
+  return (
+    <Card data-testid="mail-source">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle>{s.name}</CardTitle>
+            <p className="text-sm break-all text-muted-foreground">
+              {s.address} · {s.folder} · {t(`admin.sources.kinds.${s.kind}`, { defaultValue: s.kind })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <Badge variant={s.enabled ? "healthy" : "neutral"}>{s.enabled ? t("admin.sources.enabled") : t("admin.sources.disabled")}</Badge>
+            {state === "error" && <Badge variant="unhealthy">{t("admin.sources.failing")}</Badge>}
+            {state === "waiting" && <Badge variant="degraded">{t("admin.sources.waiting")}</Badge>}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {editing ? (
+          <SourceForm source={s} onDone={() => setEditing(false)} />
+        ) : (
+          <>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <Item label={t("admin.sources.mode")} value={t(`admin.sources.modes.${s.mode}`)} />
+              <Item label={t("admin.sources.credential")} value={s.credentialSummary ?? "—"} />
+              <Item label={t("admin.sources.tenantId")} value={s.tenantId ?? "—"} mono />
+              <Item label={t("admin.sources.clientId")} value={s.clientId ?? "—"} mono />
+              <Item label={t("admin.sources.lastSuccess")} value={formatDateTime(s.lastSuccessAt, me?.timeZone)} />
+              <Item label={t("admin.sources.messages")} value={`${s.messageCount}${s.lastMessageAt ? ` · ${formatDateTime(s.lastMessageAt, me?.timeZone)}` : ""}`} />
+              {s.backfillBefore && <Item label={t("admin.sources.backfillBefore")} value={formatDateTime(s.backfillBefore, me?.timeZone)} />}
+            </dl>
+            {s.lastError && (
+              <Alert>
+                {t("admin.sources.lastError")}: {s.lastError}
+              </Alert>
+            )}
+            <div className="flex flex-col gap-1 text-sm" data-testid="test-result">
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{t("admin.sources.test")}</span>
+                <Badge variant={testVariant(s.testStatus)}>{t(`admin.sources.testStatus.${s.testStatus}`)}</Badge>
+              </div>
+              {s.testMessage && <p className={s.testStatus === "Failed" ? "text-danger" : "text-muted-foreground"}>{s.testMessage}</p>}
+              {!s.enabled && !s.canEnable && <p className="text-xs text-muted-foreground">{t("admin.sources.testFirst")}</p>}
+            </div>
+            {error && <Alert>{error}</Alert>}
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={act.isPending || s.testStatus === "Pending"} onClick={() => run(() => call(() => api.POST("/api/admin/mail-sources/{id}/test", path)))}>
+                {s.testStatus === "Pending" ? t("admin.sources.testing") : t("admin.sources.runTest")}
+              </Button>
+              {s.enabled ? (
+                <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => run(() => call(() => api.POST("/api/admin/mail-sources/{id}/disable", path)))}>
+                  {t("admin.sources.disable")}
+                </Button>
+              ) : (
+                <Button size="sm" disabled={act.isPending || !s.canEnable} onClick={() => run(() => call(() => api.POST("/api/admin/mail-sources/{id}/enable", path)))}>
+                  {t("admin.sources.enable")}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                {t("common.edit")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={act.isPending}
+                onClick={() => {
+                  if (window.confirm(t("admin.sources.confirmResync"))) run(() => call(() => api.POST("/api/admin/mail-sources/{id}/resync", path)));
+                }}
+              >
+                {t("admin.sources.resync")}
+              </Button>
+              <Button size="sm" variant="outline" aria-expanded={showMessages} onClick={() => setShowMessages((v) => !v)}>
+                {showMessages ? t("admin.sources.hideMessages") : t("admin.sources.showMessages")}
+              </Button>
+            </div>
+            {showMessages && <Messages id={s.id} />}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Item({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={mono ? "font-mono text-xs break-all" : "break-words"}>{value}</dd>
+    </div>
+  );
+}
+
+function Messages({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const messages = useQuery(mailMessagesQuery(id));
+  if (messages.isError) return <Alert>{messages.error.message}</Alert>;
+  if (!messages.data) return null;
+  if (messages.data.length === 0) return <p className="text-sm text-muted-foreground">{t("admin.sources.noMessages")}</p>;
+  return (
+    <Table data-testid="mail-messages">
+      <thead>
+        <tr>
+          <Th>{t("admin.sources.received")}</Th>
+          <Th>{t("admin.sources.from")}</Th>
+          <Th>{t("admin.sources.subject")}</Th>
+          <Th>{t("admin.sources.job")}</Th>
+          <Th>{t("admin.sources.attachments")}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {messages.data.map((m) => (
+          <tr key={m.id}>
+            <Td className="whitespace-nowrap">{formatDateTime(m.receivedAt, me?.timeZone)}</Td>
+            <Td className="break-all">{m.fromName ? `${m.fromName} <${m.fromAddress ?? ""}>` : (m.fromAddress ?? "—")}</Td>
+            <Td>
+              {/* Rendered as text by React: subjects are untrusted input. */}
+              <span className="break-words">{m.subject ?? "—"}</span>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {m.isBacklog && <Badge variant="neutral">{t("admin.sources.backlog")}</Badge>}
+                {m.duplicateOfId && <Badge variant="neutral">{t("admin.sources.duplicate")}</Badge>}
+              </div>
+            </Td>
+            <Td>
+              {m.jobCode ? (
+                <span className="flex flex-col gap-1">
+                  <span className="font-mono text-xs">{m.jobCode}</span>
+                  <Badge variant={m.jobMatch === "Exact" ? "healthy" : "degraded"}>{t(`admin.sources.match.${m.jobMatch}`, { defaultValue: m.jobMatch })}</Badge>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">{m.isBacklog ? "—" : t("admin.sources.unassigned")}</span>
+              )}
+            </Td>
+            <Td>{m.attachmentCount}</Td>
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
+const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const DOMAIN = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+$/;
+
+function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => void }) {
+  const { t } = useTranslation();
+  const stepUp = useStepUp();
+  const queryClient = useQueryClient();
+  const editing = source !== undefined;
+  const [formError, setFormError] = useState<string | null>(null);
+  const [credentialType, setCredentialType] = useState<"certificate" | "secret">(source?.credentialSummary?.startsWith("Client secret") ? "secret" : "certificate");
+  const [changeCredentials, setChangeCredentials] = useState(!editing);
+
+  const schema = z.object({
+    name: z.string().trim().min(1, t("validation.required")).max(100),
+    address: z.email(t("validation.email")),
+    folder: z.string().trim().min(1, t("validation.required")).max(200),
+    mode: z.enum(["Both", "Live", "Backfill"]),
+    credentials: z.object({
+      tenantId: z.string().trim().refine((v) => GUID.test(v) || DOMAIN.test(v), t("admin.sources.tenantIdInvalid")),
+      clientId: z.string().trim().regex(GUID, t("admin.sources.clientIdInvalid")),
+      clientSecret: z.string().max(1024),
+      certificatePfxBase64: z.string(),
+      certificatePassword: z.string().max(256),
+    }),
+  });
+  type Values = z.infer<typeof schema>;
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: source?.name ?? "",
+      address: source?.address ?? "",
+      folder: source?.folder ?? "Inbox",
+      mode: (source?.mode ?? "Both") as MailSourceMode,
+      credentials: { tenantId: source?.tenantId ?? "", clientId: source?.clientId ?? "", clientSecret: "", certificatePfxBase64: "", certificatePassword: "" },
+    },
+  });
+  const errors = form.formState.errors;
+
+  const save = useMutation({
+    mutationFn: (v: Values) => {
+      const c = v.credentials;
+      const credentials = changeCredentials
+        ? {
+            tenantId: c.tenantId,
+            clientId: c.clientId,
+            clientSecret: credentialType === "secret" ? c.clientSecret || null : null,
+            certificatePfxBase64: credentialType === "certificate" ? c.certificatePfxBase64 || null : null,
+            certificatePassword: credentialType === "certificate" ? c.certificatePassword || null : null,
+          }
+        : null;
+      const base = { name: v.name, address: v.address, folder: v.folder, mode: v.mode, credentials };
+      return stepUp(() =>
+        editing
+          ? call(() => api.PUT("/api/admin/mail-sources/{id}", { params: { path: { id: source.id } }, body: base }))
+          : call(() => api.POST("/api/admin/mail-sources", { body: { ...base, kind: "Graph" } })),
+      );
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "mail-sources"] });
+      onDone();
+    },
+    onError: (e) => {
+      if (isCancelled(e)) return;
+      setFormError(
+        applyServerErrors(e, form.setError, [
+          "name",
+          "address",
+          "folder",
+          "mode",
+          "credentials.tenantId",
+          "credentials.clientId",
+          "credentials.clientSecret",
+          "credentials.certificatePfxBase64",
+          "credentials.certificatePassword",
+        ]),
+      );
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{editing ? t("admin.sources.editTitle") : t("admin.sources.addTitle")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={form.handleSubmit((v) => {
+            setFormError(null);
+            save.mutate(v);
+          })}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("admin.sources.name")} error={errors.name?.message}>
+              <Input {...form.register("name")} />
+            </Field>
+            <Field label={t("admin.sources.address")} error={errors.address?.message} hint={t("admin.sources.addressHint")}>
+              <Input type="email" autoComplete="off" {...form.register("address")} />
+            </Field>
+            <Field label={t("admin.sources.folder")} error={errors.folder?.message} hint={t("admin.sources.folderHint")}>
+              <Input {...form.register("folder")} />
+            </Field>
+            <Field label={t("admin.sources.mode")} error={errors.mode?.message} hint={t("admin.sources.modeHint")}>
+              <Select {...form.register("mode")}>
+                {MAIL_SOURCE_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {t(`admin.sources.modes.${m}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+
+          <fieldset className="flex flex-col gap-4 rounded-md border border-border p-4">
+            <legend className="px-1 text-sm font-medium">{t("admin.sources.credentials")}</legend>
+            <p className="text-xs text-muted-foreground">{t("admin.sources.credentialsHint")}</p>
+            {editing && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={changeCredentials} onChange={(e) => setChangeCredentials(e.target.checked)} />
+                {t("admin.sources.changeCredentials")}
+              </label>
+            )}
+            {changeCredentials && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("admin.sources.tenantId")} error={errors.credentials?.tenantId?.message}>
+                    <Input autoComplete="off" {...form.register("credentials.tenantId")} />
+                  </Field>
+                  <Field label={t("admin.sources.clientId")} error={errors.credentials?.clientId?.message}>
+                    <Input autoComplete="off" {...form.register("credentials.clientId")} />
+                  </Field>
+                </div>
+                <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label={t("admin.sources.credentialType")}>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" checked={credentialType === "certificate"} onChange={() => setCredentialType("certificate")} />
+                    {t("admin.sources.useCertificate")}
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" checked={credentialType === "secret"} onChange={() => setCredentialType("secret")} />
+                    {t("admin.sources.useSecret")}
+                  </label>
+                </div>
+                {credentialType === "certificate" ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label={t("admin.sources.certificate")}
+                      error={errors.credentials?.certificatePfxBase64?.message}
+                      hint={editing ? t("admin.sources.keepHint") : t("admin.sources.certificateHint")}
+                    >
+                      <Input
+                        type="file"
+                        accept=".pfx,.p12,application/x-pkcs12"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return form.setValue("credentials.certificatePfxBase64", "");
+                          if (file.size > 48 * 1024) return form.setError("credentials.certificatePfxBase64", { message: t("admin.sources.certificateTooLarge") });
+                          form.clearErrors("credentials.certificatePfxBase64");
+                          form.setValue("credentials.certificatePfxBase64", await fileToBase64(file));
+                        }}
+                      />
+                    </Field>
+                    <Field label={t("admin.sources.certificatePassword")} error={errors.credentials?.certificatePassword?.message}>
+                      <Input type="password" autoComplete="new-password" {...form.register("credentials.certificatePassword")} />
+                    </Field>
+                  </div>
+                ) : (
+                  <Field
+                    label={t("admin.sources.clientSecret")}
+                    error={errors.credentials?.clientSecret?.message}
+                    hint={editing ? t("admin.sources.keepHint") : t("admin.sources.secretHint")}
+                  >
+                    <Input type="password" autoComplete="new-password" {...form.register("credentials.clientSecret")} />
+                  </Field>
+                )}
+              </>
+            )}
+          </fieldset>
+          {editing && <p className="text-xs text-muted-foreground">{t("admin.sources.retestNote")}</p>}
+          {formError && <Alert>{formError}</Alert>}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={save.isPending}>
+              {t("common.save")}
+            </Button>
+            <Button variant="outline" onClick={onDone}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

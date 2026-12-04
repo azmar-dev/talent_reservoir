@@ -22,6 +22,7 @@ import { Route as PublicResetPasswordRouteImport } from './routes/_public/reset-
 import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
+import { Route as AppAdminSourcesRouteImport } from './routes/_app/admin/sources'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
 import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
@@ -92,6 +93,11 @@ const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
   path: '/organization',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminSourcesRoute = AppAdminSourcesRouteImport.update({
+  id: '/sources',
+  path: '/sources',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/jobs/new': typeof AppJobsNewRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
+  '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/jobs/new': typeof AppJobsNewRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
+  '/_app/admin/sources': typeof AppAdminSourcesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/_app/jobs/new': typeof AppJobsNewRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/audit'
     | '/admin/organization'
+    | '/admin/sources'
     | '/admin/users'
     | '/jobs/$jobId'
     | '/jobs/new'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/audit'
     | '/admin/organization'
+    | '/admin/sources'
     | '/admin/users'
     | '/jobs/$jobId'
     | '/jobs/new'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/admin/audit'
     | '/_app/admin/organization'
+    | '/_app/admin/sources'
     | '/_app/admin/users'
     | '/_app/jobs/$jobId'
     | '/_app/jobs/new'
@@ -343,6 +355,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminOrganizationRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/sources': {
+      id: '/_app/admin/sources'
+      path: '/sources'
+      fullPath: '/admin/sources'
+      preLoaderRoute: typeof AppAdminSourcesRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/users': {
       id: '/_app/admin/users'
       path: '/users'
@@ -391,12 +410,14 @@ declare module '@tanstack/react-router' {
 interface AppAdminRouteChildren {
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
+  AppAdminSourcesRoute: typeof AppAdminSourcesRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
+  AppAdminSourcesRoute: AppAdminSourcesRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
 }
 
