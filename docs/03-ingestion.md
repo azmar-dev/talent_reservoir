@@ -16,12 +16,12 @@ All sources are **read-only**. Admins add, edit, test and enable sources in the 
 
 ### 1.1 Microsoft Graph (Exchange Online), implemented first
 
-- Entra ID app registration, **application permission `Mail.Read`**, client credentials (certificate preferred over secret).
+- Entra ID app registration with client credentials (certificate preferred over secret). **`Mail.Read` is granted only through Exchange RBAC for Applications, never consented in Entra ID**: an Entra grant is tenant-wide and is added on top of the scoped one (ADR 0009 §11).
 - **Restrict the app to the CV mailboxes only** using *RBAC for Applications in Exchange Online* (a management scope that includes only those mailboxes, assigned the `Application Mail.Read` role). Without this, `Mail.Read` grants access to every mailbox in the tenant. This is documented in `deploy/README-graph.md` as a one-time admin task with the exact PowerShell.
-- Sync: `GET /users/{address}/mailFolders/{folder}/messages/delta?$select=id,internetMessageId,subject,from,receivedDateTime,hasAttachments,bodyPreview`. Persist `@odata.deltaLink` in `sync_state`. Poll every 60 s (configurable). Webhooks aren't possible because the server isn't publicly reachable.
+- Sync: `GET /users/{address}/mailFolders/{folder}/messages/delta?$select=id,internetMessageId,subject,from,receivedDateTime,hasAttachments,bodyPreview` with `Prefer: odata.maxpagesize=100` and `Prefer: IdType="ImmutableId"`. Persist the `@odata.nextLink` / `@odata.deltaLink` in `sync_state` together with each stored page, and follow links only on the configured Graph host. `410 Gone` restarts the enumeration. Poll every 60 s (`TALENT_RESERVOIR_MAIL_POLL_SECONDS`). Webhooks aren't possible because the server isn't publicly reachable. Details: ADR 0009.
 - Attachments: `GET /messages/{id}/attachments`. For `fileAttachment`, stream `/attachments/{aid}/$value` (handles files over 3 MB). For `itemAttachment` (a forwarded email inside an email), expand it recursively with depth ≤ 2 and treat its file attachments as belonging to the outer message. Skip inline images (`isInline = true`) unless they are the only attachment and are a supported image type.
 - Throttling: honour `Retry-After` on 429/503 and use the Polly retry pipeline.
-- Backfill: an initial run without a deltaLink enumerates the full folder (paged with `$top = 100`). Set `mode = Both`, and `backfill_before` = the moment the source was first connected.
+- Backfill: an initial run without a deltaLink enumerates the full folder (100 per page). The default is `mode = Both`, and `backfill_before` is the moment the source was first enabled.
 
 ### 1.2 Gmail API
 

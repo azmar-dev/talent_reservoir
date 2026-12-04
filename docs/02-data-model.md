@@ -69,20 +69,26 @@ job_posts                               -- social publishing (doc 07)
 
 ```
 mail_sources
-  id, org_id, name, kind: Graph | Gmail | Imap,
+  id, org_id, name (unique per org), kind: Graph | Gmail | Imap,
   address citext, enabled bool,
-  config_encrypted bytea                -- tenant id/client id/secret OR oauth refresh token OR imap creds (Data Protection)
+  tenant_id, client_id                  -- non-secret provider ids (plain, so the API never decrypts, ADR 0009)
+  config_encrypted bytea                -- client secret / certificate OR oauth refresh token OR imap password (Data Protection; decrypted in the Worker only)
+  credential_summary text               -- non-secret description shown in the UI
+  config_version int                    -- bumped on mailbox/folder/credential change; Worker writes are conditional on it
   folder text default 'Inbox',
-  sync_state jsonb                      -- Graph deltaLink / Gmail historyId / IMAP UIDVALIDITY+lastUID
+  sync_state jsonb                      -- Graph folderId + next/deltaLink / Gmail historyId / IMAP UIDVALIDITY+lastUID
   mode: Live | Backfill | Both,
-  backfill_before timestamptz null,     -- messages before this go through backlog attribution
-  last_success_at, last_error
+  backfill_before timestamptz null,     -- set when first enabled; messages before this go through backlog attribution
+  next_sync_at, sync_lease_until, last_sync_at, last_success_at, last_error, consecutive_failures,
+  test_status: None | Pending | Succeeded | Failed, test_message, test_requested_at, test_completed_at, test_lease_until,
+  created_at, updated_at
 
 mail_messages
   id, org_id, source_id, provider_message_id text, internet_message_id text,
   received_at timestamptz, from_address citext, from_name, subject, body_text_snippet (<=2k),
   job_id null, job_match: Exact | Probable | Inferred | Manual | None,
-  is_backlog bool, attachment_count int, processed_at
+  is_backlog bool, attachment_count int, processed_at, created_at,
+  duplicate_of_id null                  -- first copy of the same email from another source (same org); copies are not processed
   unique (source_id, provider_message_id)
   idx (org_id, internet_message_id)     -- same email delivered to 2 mailboxes → one logical submission
 ```

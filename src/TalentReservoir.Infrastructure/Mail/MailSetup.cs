@@ -18,8 +18,14 @@ public static class MailSetup
     }
 
     /// <summary>Worker side: providers, sync and connection tests (doc 03 §1).</summary>
-    public static IServiceCollection AddMailIngestion(this IServiceCollection services, TalentReservoirSettings settings) =>
-        services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval));
+    public static IServiceCollection AddMailIngestion(this IServiceCollection services, TalentReservoirSettings settings)
+    {
+        // Tokens and mail travel over these: TLS only (plain http is allowed for a loopback test server).
+        foreach (var url in new[] { settings.GraphApiUrl, settings.GraphLoginUrl })
+            if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
+                throw new InvalidOperationException("TALENT_RESERVOIR_GRAPH_URL and TALENT_RESERVOIR_GRAPH_LOGIN_URL must use https.");
+        return services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval));
+    }
 
     public static IServiceCollection AddMailIngestion(this IServiceCollection services, GraphApiSettings graph, MailSyncSettings sync)
     {
