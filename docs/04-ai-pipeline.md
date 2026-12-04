@@ -12,7 +12,7 @@ public interface ILlmProvider {
 }
 ```
 
-Each provider translates the canonical `schemas/*.json` into the JSON Schema subset it accepts, and every response is validated against the canonical schema (ADR 0001).
+Each provider translates the canonical `schemas/*.json` into the JSON Schema subset it accepts, and every response is validated against the canonical schema (ADR 0001). As built (ADR 0012): every call goes through `LlmGateway` (budget, validation, one repair, `llm_usage`); provider errors map to "wait" (429, 5xx, timeouts) or "needs an admin" (other 4xx); keys are decrypted only in the Worker.
 
 Implementations:
 - `GeminiProvider`: native Gemini API with `responseMimeType = application/json` and `responseSchema` (structured output). Batch mode supported.
@@ -24,7 +24,7 @@ Configured in Admin → AI Providers: base URL, model, API key (encrypted), **da
 
 - **Primary: Gemini paid tier** (pay-as-you-go, with a current Flash-class model). On paid services Google states it does not use prompts or responses to improve its products. It's cheap. The whole backlog of a few thousand CVs should cost roughly tens of USD at most, and less with Batch mode. Verify current pricing when configuring.
 - **Free tiers** (Gemini free, OpenRouter `:free` models, and so on) may only be configured with `DataPolicy = TrainingAllowed`, which **forces redaction** (§3). Free-tier rate limits make them suitable for light live traffic, not the backlog.
-- Rate limiting: a per-provider token bucket in the Worker. On 429, honour `Retry-After` and back off. The queue simply waits; nothing is lost.
+- Rate limiting: a per-provider token bucket in the Worker. On 429, honour `Retry-After` and back off. The queue simply waits; nothing is lost. (As built: a 60-second sliding window for requests and tokens per provider; waits over 20 s return the job to the queue.)
 
 ## 2. Purposes and budgets
 
@@ -44,7 +44,8 @@ Applied in `LlmInputBuilder` before **every** call, regardless of provider:
 1. **Always removed** (contact details aren't needed by the LLM; they're extracted deterministically by regex and libphonenumber): emails, phone numbers, URLs except a LinkedIn/GitHub host marker, street addresses (heuristic), national ID-like numbers, dates of birth.
 2. **Removed for `scoring`** (fairness, rule 4 in CLAUDE.md): name, gender, age or DOB, marital status, nationality, religion, photo references, health. Scoring receives only the structured profile (skills, experience, education, languages, certifications, years).
 3. **Extra for `TrainingAllowed` providers:** replace the person's name with `[CANDIDATE]` (names are detected from the first lines and the email local part), and replace company names in current employment with `[EMPLOYER_n]` only if the admin enables "strict redaction".
-4. The name for the candidate record comes from deterministic heuristics (top-of-document large-font line from extractor metadata, cross-checked with the email display name) when the provider is `TrainingAllowed`. With `NoTraining` providers the LLM may extract the name.
+4. As built (ADR 0012 §5): names come from a name-shaped line near the top and the email local parts; strict redaction catches "… at Company" on lines marked Present/Current, a heuristic. The fallback pair of providers is redacted for the stricter policy of the two.
+5. The name for the candidate record comes from deterministic heuristics (top-of-document large-font line from extractor metadata, cross-checked with the email display name) when the provider is `TrainingAllowed`. With `NoTraining` providers the LLM may extract the name.
 
 Unit tests must prove that no email or phone string ever reaches `ILlmProvider` (a fake provider that asserts on its inputs).
 
@@ -52,12 +53,12 @@ Unit tests must prove that no email or phone string ever reaches `ILlmProvider` 
 
 - System prompt: `prompts/extraction.v1.md` (stored in the repo, versioned, loaded at startup, hash recorded).
 - Rules in the prompt: extract only what is present, never invent; dates as `YYYY-MM` or null; normalize job titles to a short canonical form plus keep the original; skills as atomic items (e.g., "Microsoft Excel", not "Excel and Word"); compute `total_years_experience` from non-overlapping ranges; `target_roles` from objective or summary; `language_of_cv`.
-- Validate the output against the JSON Schema (NJsonSchema). If invalid: one repair attempt (send the validation errors back), then mark `Failed`.
-- **Skills canonicalization:** after extraction, map each skill to `skills` via exact match, then the synonym table, then trigram similarity ≥ 0.85. Unknown skills are created as new rows. Admin → Skills lets admins merge synonyms (e.g., "MS Excel" → "Microsoft Excel"). Changes trigger a reindex of affected candidates.
+- Validate the output against the JSON Schema (NJsonSchema). If invalid: one repair attempt (send the validation errors back), then mark `Failed`. (As built: `cv_documents.extraction_status` Pending | Done | Failed; Failed is not retried automatically. The prompt receives the current month in a `<context>` tag for "Present" periods.)
+- **Skills canonicalization:** after extraction, map each skill to `skills` via exact match, then the synonym table, then trigram similarity ≥ 0.85. Unknown skills are created as new rows. Admin → Skills lets admins merge synonyms (e.g., "MS Excel" → "Microsoft Excel"). Changes trigger a reindex of affected candidates. (Phase 6 provides the merge API, `POST /api/admin/skills/merge`; the page comes with the candidate UI.)
 
 ## 5. General profile quality (job-independent)
 
-`general_quality_score` 0–100 is computed **deterministically** (no LLM) from completeness and signal: has contact (10), has experience entries with dates (25), has education (15), skills ≥ 5 (15), certifications (5), languages (5), text quality/length sane (10), recency of last role (15). It is used for reservoir sorting. The formula lives in `Domain/Scoring/ProfileQuality.cs` with unit tests.
+`general_quality_score` 0–100 is computed **deterministically** (no LLM) from completeness and signal: has contact (10), has experience entries with dates (25), has education (15), skills ≥ 5 (15), certifications (5), languages (5), text quality/length sane (10), recency of last role (15). It is used for reservoir sorting. The formula lives in `Domain/Scoring/ProfileQuality.cs` with unit tests (exact point bands in ADR 0012 §8).
 
 ## 6. Job fit assessment
 
@@ -90,9 +91,12 @@ The admin can click "Suggest rubric from job description" (LLM, `post_writing` r
 4. Store `fit_breakdown` (per-criterion status, evidence and source), the rubric version, model and prompt version.
 5. The UI always shows the breakdown, and recruiters can override any criterion (audited). An override recomputes the score with `source = Manual`.
 
+As built (ADR 0012 §9): the LLM sees the profile without name, location, CV language or links, with instruction-like sentences removed; a verdict whose evidence is not found in the profile becomes `unknown`; `fit_breakdown` stores `source` (`Rules | Llm | Manual`) and each criterion's definition hash, and the score is recomputed from it alone. A job without criteria is not scored; without a scoring provider the rule-based score is stored with `llm_status: NoProvider`.
+
 ### Re-scoring
 
 - A rubric version change enqueues background re-scoring of that job's applications. The deterministic pass is instant. LLM calls happen only for custom criteria.
+- As built: re-scoring keeps manual overrides and LLM answers for criteria whose definition did not change on the same CV. Overrides: `PUT /api/jobs/{job}/applications/{id}/fit/criteria/{criterion}` (Recruiter/Admin, audited).
 - **"Find matches in reservoir":** on any job, run the deterministic pass across the **whole candidate pool** (fast, no LLM). Show the top N. Optionally LLM-score the top 50 on demand.
 
 ## 7. Prompts and versions
@@ -105,7 +109,7 @@ The admin can click "Suggest rubric from job description" (LLM, `post_writing` r
   post_writing.v1.md
 ```
 
-Never edit a released prompt in place. Create `v2` and bump `*_prompt_version`. Keep an eval set: `tests/fixtures/cvs/` (synthetic CVs) with expected JSON, plus a test that runs against the real provider only when `TALENT_RESERVOIR_LLM_EVAL=1`, reporting field-level accuracy.
+Never edit a released prompt in place. Create `v2` and bump `*_prompt_version`. Keep an eval set: `tests/fixtures/eval/` (30 synthetic CVs as text, generated by `generate.py`, with expected JSON, plus injection CVs with clean twins), and `LlmEvalTests`, which runs against the real provider only when `TALENT_RESERVOIR_LLM_EVAL=1` (provider from `TALENT_RESERVOIR_LLM_EVAL_KIND`, `_BASE_URL`, `_MODEL`, `_API_KEY`, `_DATA_POLICY`), reporting field-level accuracy (ADR 0012 §12).
 
 ## 8. Future languages
 

@@ -189,6 +189,11 @@ As built (ADR 0011):
 - `candidate_identifiers` gains `source_document_id`.
 - `applications.source_id` is the first delivering message's source.
 - `search_outbox(id, org_id, entity, entity_id, op, created_at)` is created here and consumed in Phase 7.
+
+As built (Phase 6, ADR 0012):
+- `cv_documents` gains `extraction_status` (Pending | Done | Failed), `extraction_error` and `general_quality_score`; `candidates` gains `general_quality_score` (cached from the primary document).
+- The profile tables carry `org_id` and `source` (Llm | Manual); `candidate_experience` also has `ordinal`, `industry` and `seniority`; dates are `YYYY-MM` or `YYYY` text as extracted.
+- `applications` gains `knockout_failed`; `fit_breakdown` is the full breakdown (criteria with status, evidence, source and definition hash, knockouts, summary, model, prompt version, `llm_status`).
 ```
 
 "Times received" for a candidate is `count(application_messages)` across all applications, cached in `candidates.times_received`. "Jobs aimed" is the distinct `job_id` values across the candidate's applications, shown as tags.
@@ -206,7 +211,8 @@ pipeline_jobs
 erasure_log(id, org_id, candidate_id, file_sha256s bytea[], erased_at, erased_by)   -- IDs/hashes only, no PII; re-applied after restores (doc 06 §8)
 search_outbox(id bigserial, org_id, entity: Candidate, entity_id, op: Upsert|Delete, created_at)
 llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cost_usd numeric(10,5), at)
-settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, budget cap, etc.
+  -- as built: provider_id, provider_key, repair, valid, backlog, prompt_hash, schema_hash (ADR 0012)
+settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, etc. (the AI budget cap lives in organizations.settings, ADR 0012)
 saved_searches(id, org_id, user_id, name, query jsonb, created_at)   -- doc 05 §7
 service_health(name pk, status, description, checked_at, reported_by)  -- system table, no org_id; written by the Worker (ADR 0004)
 ```
@@ -219,6 +225,7 @@ llm_providers
   base_url, model, api_key_encrypted bytea (Data Protection),
   data_policy: NoTraining | TrainingAllowed, rpm, tpm,
   cost_in_per_1m numeric, cost_out_per_1m numeric, enabled, supports jsonb  -- schema keyword support (ADR 0001)
+  -- as built: supports_pattern, supports_length_limits booleans; test_status, test_message, tested_at (ADR 0012)
   unique (org_id, key)
 llm_routes(org_id, purpose: extraction|scoring|attribution|post_writing, provider_id, fallback_provider_id)
   primary key (org_id, purpose)
