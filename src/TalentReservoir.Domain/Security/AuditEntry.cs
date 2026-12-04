@@ -82,5 +82,6 @@ public static class AuditActions
     public const string AiRoutesChanged = "ai.routes_changed";
     public const string AiSettingsChanged = "ai.settings_changed";
     public const string SkillsMerged = "skills.merged";
+    public const string SearchReindexRequested = "search.reindex_requested";
     public const string FitCriterionOverridden = "application.fit_overridden";
 }

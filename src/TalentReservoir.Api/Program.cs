@@ -114,6 +114,7 @@ app.MapPipelineEndpoints();
 app.MapCandidateAdminEndpoints();
 app.MapAiAdminEndpoints();
 app.MapScoringEndpoints();
+app.MapSearchEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

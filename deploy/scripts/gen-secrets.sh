@@ -18,6 +18,10 @@ echo "Secrets in deploy/secrets:"
 put postgres_owner_password "$(rand_hex 24)"
 put postgres_app_password   "$(rand_hex 24)"
 put meili_master_key        "$(rand_hex 32)"
+# The API's search-only Meilisearch key. Meilisearch derives a key's value as hex(HMAC-SHA256(master key, uid)); the Worker
+# creates the key with this uid (MeiliKeys.SearchKeyUid in the code), so the API never needs the master key.
+MEILI_SEARCH_KEY_UID="6e7f2a3c-5b1d-4c8e-9a0f-3d2b1c4e5f60"
+put meili_search_key        "$(printf '%s' "$MEILI_SEARCH_KEY_UID" | openssl dgst -sha256 -hmac "$(cat secrets/meili_master_key)" | awk '{print $NF}')"
 put s3_access_key           "GK$(rand_hex 12)"       # Garage key id format: GK + 24 hex
 put s3_secret_key           "$(rand_hex 32)"
 put garage_rpc_secret       "$(rand_hex 32)"

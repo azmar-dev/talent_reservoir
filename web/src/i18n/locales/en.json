@@ -431,7 +431,8 @@
         "candidate.profile": "Build candidate profile",
         "application.score": "Score application",
         "job.rescore": "Re-score after rubric change",
-        "llm.provider_test": "AI provider test"
+        "llm.provider_test": "AI provider test",
+        "search.reindex": "Search index rebuild"
       },
       "failuresTitle": "Failed steps",
       "failuresIntro": "These steps failed 6 times in a row. Fix the cause (for example a stopped scanner or an expired mailbox credential), then retry.",
@@ -473,7 +474,24 @@
         "TooLarge": "Larger than 25 MB",
         "Empty": "Empty file"
       },
-      "stageCol": "Stage"
+      "stageCol": "Stage",
+      "search": {
+        "title": "Search index",
+        "intro": "Search reads from a fast index that follows the database within seconds. Rebuild it if search results look out of date; search keeps working while it rebuilds.",
+        "indexed_one": "{{count}} candidate searchable",
+        "indexed_other": "{{count}} candidates searchable",
+        "pending_one": "{{count}} change waiting",
+        "pending_other": "{{count}} changes waiting",
+        "rebuild": "Rebuild index",
+        "rebuildQueued": "Rebuild queued. It runs in the background.",
+        "state": {
+          "unknown": "Checking…",
+          "unavailable": "Unavailable",
+          "rebuilding": "Rebuilding",
+          "catching-up": "Catching up",
+          "ready": "Up to date"
+        }
+      }
     },
     "ai": {
       "title": "AI",

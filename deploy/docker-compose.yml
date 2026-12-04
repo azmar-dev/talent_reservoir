@@ -24,6 +24,8 @@ x-app-env: &app-env
   TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: /run/secrets/dp_cert_password
 
 x-app-secrets: &app-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
+# The API holds only a search-only Meilisearch key (doc 05 §2, ADR 0013); the master key stays with the worker.
+x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
 
 services:
   # One-shot: EF migrations as the owner role, then Garage layout/buckets/key. Safe to re-run.
@@ -57,8 +59,11 @@ services:
     <<: *hardening
     image: talent-reservoir/api:${TALENT_RESERVOIR_TAG:-latest}
     env_file: .env
-    environment: *app-env
-    secrets: *app-secrets
+    environment:
+      <<: *app-env
+      TALENT_RESERVOIR_MEILI_KEY_FILE: ""                                      # no master key in the API
+      TALENT_RESERVOIR_MEILI_SEARCH_KEY_FILE: /run/secrets/meili_search_key
+    secrets: *api-secrets
     # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
     # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
     ports: ["${TALENT_RESERVOIR_BIND_IP:?set TALENT_RESERVOIR_BIND_IP to the VM's LAN IP}:${TALENT_RESERVOIR_API_PORT:-8080}:8080"]
@@ -222,6 +227,7 @@ networks:
 
 secrets:
   meili_master_key:        { file: ./secrets/meili_master_key }
+  meili_search_key:        { file: ./secrets/meili_search_key }
   postgres_owner_password: { file: ./secrets/postgres_owner_password }
   postgres_app_password:   { file: ./secrets/postgres_app_password }
   s3_access_key:           { file: ./secrets/s3_access_key }

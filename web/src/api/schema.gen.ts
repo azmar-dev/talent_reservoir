@@ -1208,6 +1208,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SearchCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SearchCvText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSavedSearches"];
+        put?: never;
+        post: operations["CreateSavedSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/saved/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateSavedSearch"];
+        post?: never;
+        delete: operations["DeleteSavedSearch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSearchStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/search/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReindexSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1911,6 +2007,119 @@ export interface components {
             baseVersion: number | string;
             rubric: components["schemas"]["Rubric"];
         };
+        SavedSearchRequest: {
+            name: string;
+            query: components["schemas"]["SearchRequest"];
+        };
+        SavedSearchView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            query: components["schemas"]["SearchRequest"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SearchFilters: {
+            skills?: null | string[];
+            skillsMode?: null | string;
+            /** Format: int32 */
+            educationMinRank?: null | number | string;
+            degreeFields?: null | string[];
+            /** Format: double */
+            yearsMin?: null | number | string;
+            /** Format: double */
+            yearsMax?: null | number | string;
+            languages?: null | string[];
+            certifications?: null | string[];
+            titles?: null | string[];
+            cities?: null | string[];
+            jobIds?: null | string[];
+            status?: null | string[];
+            /** Format: date */
+            receivedFrom?: null | string;
+            /** Format: date */
+            receivedTo?: null | string;
+            /** Format: int32 */
+            minFitScore?: null | number | string;
+            /** Format: int32 */
+            minQualityScore?: null | number | string;
+            tags?: null | string[];
+            hasFile?: null | boolean;
+        };
+        SearchHit: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            fullName: null | string;
+            headline: null | string;
+            currentTitle: null | string;
+            skills: string[];
+            /** Format: double */
+            yearsExperience: null | number | string;
+            educationLevel: null | string;
+            locationCity: null | string;
+            languages: string[];
+            /** Format: int32 */
+            bestFitScore: null | number | string;
+            /** Format: int32 */
+            generalQualityScore: null | number | string;
+            /** Format: int32 */
+            timesReceived: number | string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            status: string;
+            tags: string[];
+            hasFile: boolean;
+            jobs: components["schemas"]["SearchJob"][];
+            highlights: {
+                [key: string]: components["schemas"]["TextSegment"][];
+            };
+        };
+        SearchJob: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        SearchRequest: {
+            q?: null | string;
+            filters?: null | components["schemas"]["SearchFilters"];
+            sort?: null | string;
+            facets?: null | string[];
+            /** Format: int32 */
+            page?: number | string;
+            /** Format: int32 */
+            pageSize?: number | string;
+        };
+        SearchResult: {
+            hits: components["schemas"]["SearchHit"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            facets: {
+                [key: string]: {
+                    [key: string]: number | string;
+                };
+            };
+            /** Format: int32 */
+            processingTimeMs: number | string;
+        };
+        SearchStatus: {
+            available: boolean;
+            /** Format: int32 */
+            pendingChanges: number | string;
+            /** Format: int32 */
+            indexedCandidates: null | number | string;
+            rebuildQueued: boolean;
+        };
         SecondFactorRequest: {
             code: null | string;
             recoveryCode: null | string;
@@ -1993,6 +2202,40 @@ export interface components {
             product: string;
             version: string;
             environment: string;
+        };
+        TextHit: {
+            /** Format: uuid */
+            candidateId: string;
+            code: string;
+            fullName: null | string;
+            headline: null | string;
+            snippet: components["schemas"]["TextSegment"][];
+        };
+        TextSearchRequest: {
+            text: string;
+            mode?: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            page: number | string;
+            /**
+             * Format: int32
+             * @default 25
+             */
+            pageSize: number | string;
+        };
+        TextSearchResult: {
+            hits: components["schemas"]["TextHit"][];
+            hasMore: boolean;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+        };
+        TextSegment: {
+            text: string;
+            match: boolean;
         };
         TokenRequest: {
             token: string;
@@ -4077,6 +4320,218 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReservoirMatch"][];
                 };
+            };
+        };
+    };
+    SearchCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchCvText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSearchResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSavedSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchView"][];
+                };
+            };
+        };
+    };
+    CreateSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedSearchView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetSearchStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchStatus"];
+                };
+            };
+        };
+    };
+    ReindexSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

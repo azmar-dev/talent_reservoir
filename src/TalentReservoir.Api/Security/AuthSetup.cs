@@ -15,6 +15,7 @@ public static class AuthSetup
     public const string AuthRateLimit = "auth";
     /// <summary>Rate-limiter policy for the readiness endpoint (review L4).</summary>
     public const string HealthRateLimit = "health";
+    public const string SearchTextRateLimit = "search-text";
 
     public static IServiceCollection AddTalentReservoirAuth(this IServiceCollection services, IHostEnvironment env, TalentReservoirSettings settings)
     {
@@ -78,6 +79,10 @@ public static class AuthSetup
             o.AddPolicy(AuthRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            // Deep text search is the one expensive search (doc 05 §5): per signed-in user (review M3).
+            o.AddPolicy(SearchTextRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
+                ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             o.AddPolicy(HealthRateLimit, ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));

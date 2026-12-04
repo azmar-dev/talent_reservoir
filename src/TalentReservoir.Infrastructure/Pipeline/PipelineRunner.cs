@@ -27,6 +27,8 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.ApplicationScore => 2,
         PipelineKinds.JobRescore => 1,
         PipelineKinds.LlmProviderTest => 1,
+        PipelineKinds.SearchReindex => 1,
+        PipelineKinds.SearchRebuildAll => 1,
         _ => 0,
     };
 }

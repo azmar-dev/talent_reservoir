@@ -42,7 +42,8 @@ deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test
 |---|---|
 | `postgres_owner_password` | postgres (superuser in the container), migrate |
 | `postgres_app_password` | api, worker (DML-only role `talent_reservoir_app`) |
-| `meili_master_key` | meilisearch, api, worker |
+| `meili_master_key` | meilisearch, worker |
+| `meili_search_key` | api (search only; derived from the master key and a fixed key uid by `gen-secrets.sh`, created in Meilisearch by the worker) |
 | `s3_access_key`, `s3_secret_key` | api, worker; imported into Garage by migrate |
 | `garage_rpc_secret`, `garage_admin_token`, `garage_metrics_token` | garage; admin token also by migrate |
 | `dp-cert.pfx`, `dp_cert_password` | api, worker (encrypts the Data Protection key ring) |

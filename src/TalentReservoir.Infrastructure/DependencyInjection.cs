@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Search;
 using System.Security.Cryptography.X509Certificates;
 using Amazon.Runtime;
 using Amazon.S3;
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.AddHttpClient(nameof(SandboxProbes), c => c.Timeout = TimeSpan.FromSeconds(5));
         services.AddHttpClient<GarageBootstrapper>(c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<SandboxProbes>();
+        services.AddSearch();
         services.AddSingleton<IObjectStore, S3ObjectStore>();
 
         if (useDataProtection)

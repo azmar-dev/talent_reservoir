@@ -13,7 +13,7 @@ test("admin sees the pipeline stages, failures and attachment states", async ({ 
   await page.getByRole("link", { name: "Pipeline" }).click();
   await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
   const stages = page.getByTestId("pipeline-stage");
-  await expect(stages).toHaveCount(10);
+  await expect(stages).toHaveCount(11);
   for (const name of [
     "List attachments",
     "Download to quarantine",
@@ -25,9 +25,17 @@ test("admin sees the pipeline stages, failures and attachment states", async ({ 
     "Score application",
     "Re-score after rubric change",
     "AI provider test",
+    "Search index rebuild",
   ])
     await expect(stages.filter({ hasText: name })).toHaveCount(1);
   await expect(page.getByText("No failed steps.")).toBeVisible();
+
+  // Phase 7: the search index card; a rebuild is queued and runs in the Worker.
+  const search = page.getByTestId("search-index");
+  await expect(search.getByText("Search index")).toBeVisible();
+  await expect(search.getByText(/Up to date|Catching up/)).toBeVisible({ timeout: 15_000 });
+  await search.getByRole("button", { name: "Rebuild index" }).click();
+  await expect(search.getByText("Rebuild queued.", { exact: false })).toBeVisible();
 
   const filter = page.getByLabel("Show");
   await filter.selectOption("Infected");

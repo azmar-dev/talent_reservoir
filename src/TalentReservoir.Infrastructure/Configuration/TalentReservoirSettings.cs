@@ -16,6 +16,10 @@ public sealed class TalentReservoirSettings
     [JsonIgnore] public string? DbOwner { get; init; }
     public required Uri MeiliUrl { get; init; }
     [JsonIgnore] public string? MeiliKey { get; init; }
+
+    /// <summary>A search-only key (actions: search, index: candidates) for the API, which never holds the master key
+    /// (review M4). Its value is derived from the master key and <see cref="Search.MeiliKeys.SearchKeyUid"/>.</summary>
+    [JsonIgnore] public string? MeiliSearchKey { get; init; }
     public required Uri S3Endpoint { get; init; }
     public required string S3Region { get; init; }
     [JsonIgnore] public string? S3AccessKey { get; init; }
@@ -74,6 +78,7 @@ public sealed class TalentReservoirSettings
             DbOwner = Get("DB_OWNER") is { } owner ? WithPassword(owner, Secret("DB_OWNER_PASSWORD")) : null,
             MeiliUrl = new Uri(Get("MEILI_URL") ?? "http://meilisearch:7700"),
             MeiliKey = Secret("MEILI_KEY"),
+            MeiliSearchKey = Secret("MEILI_SEARCH_KEY"),
             S3Endpoint = new Uri(Get("S3_ENDPOINT") ?? "http://garage:3900"),
             S3Region = Get("S3_REGION") ?? "garage",
             S3AccessKey = Secret("S3_ACCESS_KEY"),

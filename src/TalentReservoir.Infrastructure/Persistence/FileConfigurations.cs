@@ -86,6 +86,12 @@ internal sealed class CvDocumentConfiguration : IEntityTypeConfiguration<CvDocum
         b.Property(x => x.Kind).IsRequired().HasMaxLength(CvDocument.MaxKindLength);
         b.Property(x => x.Language).HasMaxLength(CvDocument.MaxLanguageLength);
         b.Property(x => x.TextContent).IsRequired();
+        // Deep text search (doc 05 §5): a stored tsvector of the text's first 100,000 characters (english), and trigrams
+        // for literal substrings.
+        b.Property<NpgsqlTypes.NpgsqlTsVector>(Search.TextSearch.SearchVectorProperty).HasColumnName(Search.TextSearch.SearchVectorColumn)
+            .HasComputedColumnSql($"to_tsvector('english'::regconfig, left(text_content, {Search.TextSearch.MaxTextChars}))", stored: true);
+        b.HasIndex(Search.TextSearch.SearchVectorProperty).HasMethod("gin").HasDatabaseName("ix_cv_documents_search_vector");
+        b.HasIndex(x => x.TextContent).HasMethod("gin").HasOperators("gin_trgm_ops").HasDatabaseName("ix_cv_documents_text_trgm");
     }
 }
 

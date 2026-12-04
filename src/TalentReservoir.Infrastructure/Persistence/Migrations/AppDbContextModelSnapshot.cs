@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 using TalentReservoir.Infrastructure.Persistence;
 
 #nullable disable
@@ -1370,6 +1371,12 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("sanitized_pdf_sha256");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("to_tsvector('english'::regconfig, left(text_content, 100000))", true);
+
                     b.Property<long>("Simhash")
                         .HasColumnType("bigint")
                         .HasColumnName("simhash");
@@ -1417,6 +1424,17 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrgId")
                         .HasDatabaseName("ix_cv_documents_org_id");
+
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_cv_documents_search_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "gin");
+
+                    b.HasIndex("TextContent")
+                        .HasDatabaseName("ix_cv_documents_text_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TextContent"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TextContent"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("OrgId", "CandidateId")
                         .HasDatabaseName("ix_cv_documents_org_id_candidate_id");
@@ -2451,6 +2469,52 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("search_outbox", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Search.SavedSearch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("QueryJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("query");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_saved_searches");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_saved_searches_org_id");
+
+                    b.HasIndex("OrgId", "UserId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_saved_searches_org_id_user_id_name");
+
+                    b.ToTable("saved_searches", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Security.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3299,6 +3363,17 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_search_outbox_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Search.SavedSearch", b =>
+                {
+                    b.HasOne("TalentReservoir.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "UserId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_searches_users_org_id_user_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Security.UserInvite", b =>

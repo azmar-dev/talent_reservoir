@@ -17,7 +17,8 @@ own() { # own <file> <group> <mode>
 own garage_rpc_secret       root       0600
 own garage_admin_token      root       0640; setfacl -m "g:${APP_GID}:r" secrets/garage_admin_token   # + migrate
 own garage_metrics_token    root       0600
-own meili_master_key        "$APP_GID" 0640   # meilisearch reads it as root
+own meili_master_key        "$APP_GID" 0640   # meilisearch reads it as root; the worker uses it
+own meili_search_key        "$APP_GID" 0640   # api (search-only key)
 own s3_access_key           "$APP_GID" 0640
 own s3_secret_key           "$APP_GID" 0640
 own dp-cert.pfx             "$APP_GID" 0640

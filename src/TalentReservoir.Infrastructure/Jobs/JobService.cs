@@ -104,6 +104,13 @@ public sealed class JobService(
         var changed = db.Entry(job).Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name).ToList();
         if (changed.Count == 0) return new JobResult(JobOutcome.Ok, job);
         audit.Record(AuditActions.JobUpdated, "job", job.Id.ToString(), new { fields = changed });
+        if (changed.Contains(nameof(Job.Title)))
+        {
+            // Applicants' search documents show the job's title: refresh them with the change (doc 05 §4).
+            var now = clock.UtcNow;
+            var applicants = await db.Applications.AsNoTracking().Where(a => a.JobId == job.Id).Select(a => a.CandidateId).Distinct().ToListAsync(ct);
+            db.SearchOutbox.AddRange(applicants.Select(c => new Domain.Pipeline.SearchOutboxEntry { EntityId = c, Op = Domain.Pipeline.SearchOp.Upsert, CreatedAt = now }));
+        }
         await db.SaveChangesAsync(ct);
         return new JobResult(JobOutcome.Ok, job);
     }

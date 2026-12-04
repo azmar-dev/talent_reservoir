@@ -19,12 +19,13 @@ namespace TalentReservoir.Api.Hosting;
 ///   init-org --name N --slug S --time-zone TZ [--phone-region CC]
 ///                                             create the first organization (doc 10 Phase 1)
 ///   create-admin --org SLUG --email E         print a one-time invite link for an administrator
+///   reindex                                   queue a full search index rebuild (candidates_tmp, then swap; run by the Worker) and wait
 ///   healthcheck                               container health probe: GET /health/live on localhost
 /// Output meant for the operator (the invite link) goes to stdout, never to the logs.
 /// </summary>
 public static partial class Cli
 {
-    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin"];
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex"];
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
@@ -53,6 +54,7 @@ public static partial class Cli
                 "migrate" => await MigrateAsync(host),
                 "init-org" => await InitOrgAsync(host, options),
                 "create-admin" => await CreateAdminAsync(host, options),
+                "reindex" => await ReindexAsync(host),
                 _ => 2,
             };
         }
@@ -75,6 +77,41 @@ public static partial class Cli
         }
         await host.Services.GetRequiredService<GarageBootstrapper>().RunAsync(CancellationToken.None);
         return 0;
+    }
+
+    /// <summary>
+    /// Queues a full rebuild (into candidates_tmp, then a swap) for the Worker, which holds the Meili master key; the API
+    /// container only has a search key (doc 05 §4). Waits for it and reports the outcome.
+    /// </summary>
+    private static async Task<int> ReindexAsync(IHost host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var org = await db.Organizations.AsNoTracking().OrderBy(o => o.Id).Select(o => o.Id).FirstOrDefaultAsync();
+        if (org == Guid.Empty) throw new CliException("There is no organization yet, so there is nothing to index.");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org); // the queue row needs an org; the job covers all
+        var queuedAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await ActivatorUtilities.CreateInstance<Infrastructure.Pipeline.PipelineScheduler>(scope.ServiceProvider)
+            .EnqueueAsync(Domain.Pipeline.PipelineKinds.SearchRebuildAll, Guid.Empty, Domain.Pipeline.PipelinePriority.Live, CancellationToken.None);
+        await Console.Out.WriteLineAsync("Full reindex queued: the Worker builds a new index and swaps it in. Waiting...");
+
+        var deadline = DateTimeOffset.UtcNow.AddMinutes(30);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            var job = await db.PipelineJobs.AsNoTracking()
+                .Where(j => j.Kind == Domain.Pipeline.PipelineKinds.SearchRebuildAll && j.EntityId == Guid.Empty)
+                .OrderByDescending(j => j.CreatedAt).Select(j => new { j.Status, j.LastError, j.CreatedAt }).FirstOrDefaultAsync();
+            if (job is null || job.CreatedAt < queuedAt.AddMinutes(-60)) continue;
+            if (job.Status == Domain.Pipeline.PipelineJobStatus.Done)
+            {
+                await Console.Out.WriteLineAsync("Reindex finished.");
+                return 0;
+            }
+            if (job.Status == Domain.Pipeline.PipelineJobStatus.Failed)
+                throw new CliException("Reindex failed: " + (job.LastError ?? "see Admin → Pipeline."));
+        }
+        throw new CliException("Reindex is still running; follow it in Admin → Pipeline.");
     }
 
     private static async Task<int> InitOrgAsync(IHost host, Dictionary<string, string> o)

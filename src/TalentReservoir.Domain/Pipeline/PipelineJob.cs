@@ -37,10 +37,16 @@ public static class PipelineKinds
     /// <summary>Admin → AI "Test" (entity: llm provider).</summary>
     public const string LlmProviderTest = "llm.provider_test";
 
+    /// <summary>Admin → Search "Rebuild": rewrite the org's documents in the index (entity: organization, doc 05 §4).</summary>
+    public const string SearchReindex = "search.reindex";
+
+    /// <summary>The <c>reindex</c> CLI: rebuild every org into a new index and swap it in (entity: none, doc 05 §4).</summary>
+    public const string SearchRebuildAll = "search.rebuild_all";
+
     public static readonly IReadOnlyList<string> All =
     [
         MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
-        CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest,
+        CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll,
     ];
 }
 

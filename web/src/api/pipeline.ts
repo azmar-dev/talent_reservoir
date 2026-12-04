@@ -20,6 +20,7 @@ export const PIPELINE_STAGES = [
   "application.score",
   "job.rescore",
   "llm.provider_test",
+  "search.reindex",
 ] as const;
 
 export const pipelineSummaryQuery = () =>

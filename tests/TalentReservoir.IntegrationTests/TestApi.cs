@@ -31,12 +31,21 @@ public sealed class TestApi : IDisposable
     private readonly string _tempDir = Directory.CreateTempSubdirectory("tr-test-").FullName;
     public WebApplicationFactory<Program> Factory { get; }
 
-    public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null, string? publicOrg = null)
+    public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null, string? publicOrg = null,
+        MeiliFixture? meili = null)
     {
         // Settings are read while the host is built, so they are passed as environment variables.
         // Meili/S3 point at closed ports: those checks must report Unhealthy, not crash.
         Set("DB_APP", pg.AppConnectionString);
-        Set("MEILI_URL", "http://127.0.0.1:9");
+        Set("MEILI_URL", meili?.Url.ToString() ?? "http://127.0.0.1:9");
+        Set("MEILI_KEY", null);
+        Set("MEILI_KEY_FILE", null);
+        if (meili is not null)
+        {
+            var keyFile = Path.Combine(_tempDir, "meili-key");
+            File.WriteAllText(keyFile, MeiliFixture.MasterKey);
+            Set("MEILI_KEY_FILE", keyFile);
+        }
         Set("S3_ENDPOINT", "http://127.0.0.1:9");
         Set("PUBLIC_URL", "https://talent.test/");
         Set("ALLOWED_NETWORKS", AllowedNetwork);

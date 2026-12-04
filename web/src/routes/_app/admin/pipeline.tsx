@@ -14,6 +14,7 @@ import {
   statusVariant,
   type PipelineAttachmentRow,
 } from "@/api/pipeline";
+import { requestReindex, searchState, searchStatusQuery } from "@/api/search";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,9 +81,55 @@ function PipelinePage() {
           </CardContent>
         </Card>
       )}
+      <SearchIndex />
       <FailedSteps />
       <Attachments counts={summary.data?.attachments} />
     </div>
+  );
+}
+
+function SearchIndex() {
+  const { t } = useTranslation();
+  const refresh = useRefreshPipeline();
+  const status = useQuery(searchStatusQuery());
+  const [notice, setNotice] = useState<string | null>(null);
+  const rebuild = useMutation({
+    mutationFn: requestReindex,
+    onSuccess: () => {
+      setNotice(t("admin.pipeline.search.rebuildQueued"));
+      void refresh();
+    },
+  });
+  const state = searchState(status.data);
+  const variant = state === "ready" ? "healthy" : state === "unavailable" ? "unhealthy" : state === "unknown" ? "neutral" : "degraded";
+
+  return (
+    <Card data-testid="search-index">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>{t("admin.pipeline.search.title")}</CardTitle>
+          <Badge variant={variant}>{t(`admin.pipeline.search.state.${state}`)}</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">{t("admin.pipeline.search.intro")}</p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {status.isError && <Alert>{status.error.message}</Alert>}
+        {rebuild.isError && <Alert>{rebuild.error.message}</Alert>}
+        {notice && <p className="text-sm">{notice}</p>}
+        {status.data && (
+          <p className="text-sm">
+            {status.data.indexedCandidates != null && t("admin.pipeline.search.indexed", { count: Number(status.data.indexedCandidates) })}
+            {status.data.indexedCandidates != null && " · "}
+            {t("admin.pipeline.search.pending", { count: Number(status.data.pendingChanges) })}
+          </p>
+        )}
+        <div>
+          <Button variant="outline" disabled={rebuild.isPending || status.data?.rebuildQueued} onClick={() => rebuild.mutate()}>
+            {t("admin.pipeline.search.rebuild")}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
