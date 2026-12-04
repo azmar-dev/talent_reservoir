@@ -61,4 +61,23 @@ public sealed class CliTests(PostgresFixture pg) : IDisposable
     }
 
     public void Dispose() => _api.Dispose();
+
+    [Fact]
+    public async Task Seed_demo_runs_only_in_development_and_its_services_resolve()
+    {
+        var (code, _, err) = await RunAsync("seed-demo", "--org", "nope");
+        Assert.Equal(1, code);
+        Assert.Contains("Development", err, StringComparison.Ordinal);
+
+        // In Development the host validates every registration on build, so a missing dependency fails here.
+        var (oldOut, oldErr) = (Console.Out, Console.Error);
+        using var stderr = new StringWriter();
+        Console.SetError(stderr);
+        try
+        {
+            Assert.Equal(1, await Cli.RunAsync(["seed-demo", "--org", "no-such-org"], environment: "Development"));
+        }
+        finally { Console.SetOut(oldOut); Console.SetError(oldErr); }
+        Assert.Contains("No organization with slug 'no-such-org'", stderr.ToString(), StringComparison.Ordinal);
+    }
 }

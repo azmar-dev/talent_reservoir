@@ -13,7 +13,7 @@ using TalentReservoir.Infrastructure.Security;
 namespace TalentReservoir.Infrastructure.Candidates;
 
 public sealed record ContactRow(string Kind, string Value);
-public sealed record SkillRow(Guid SkillId, string Name, decimal? Years, string Source);
+public sealed record CandidateSkillRow(Guid SkillId, string Name, decimal? Years, string Source);
 public sealed record ExperienceRow(string Title, string? Company, string? Industry, string? Seniority, string? Start, string? End, bool IsCurrent, string? Summary, string Source);
 public sealed record EducationRow(string Level, string? Degree, string? Field, string? Institution, int? GraduationYear, string Source);
 public sealed record LanguageRow(string Language, string Proficiency, string Source);
@@ -25,10 +25,10 @@ public sealed record CandidateDetail(
     Guid Id, string Code, string? FullName, string? Headline, string? LocationCity, string? LocationCountry, decimal? YearsExperience,
     string? EducationLevel, string Status, string[] Tags, int TimesReceived, DateTimeOffset FirstSeenAt, DateTimeOffset LastSeenAt,
     short? GeneralQualityScore, Guid? MergedIntoId, string[] ManualFields, bool CanEdit,
-    List<ContactRow> Contacts, List<SkillRow> Skills, List<ExperienceRow> Experience, List<EducationRow> Education,
+    List<ContactRow> Contacts, List<CandidateSkillRow> Skills, List<ExperienceRow> Experience, List<EducationRow> Education,
     List<LanguageRow> Languages, List<CertificationRow> Certifications, List<DocumentRow> Documents);
 
-public sealed record ApplicationRow(
+public sealed record CandidateApplicationRow(
     Guid Id, Guid CandidateId, Guid? JobId, string? JobCode, string? JobTitle, Guid DocumentId, DateTimeOffset ReceivedAt, string SourceName,
     string Attribution, float? AttributionConfidence, string Stage, string? SuggestedStage, string? SuggestedBy, DateTimeOffset? SuggestedAt,
     int? FitScore, int? FitRating, bool KnockoutFailed, int Messages);
@@ -106,7 +106,7 @@ public sealed class CandidateWorkspace(
         return new CandidateDetail(c.Id, c.Code, c.FullName, c.Headline, c.LocationCity, c.LocationCountry, c.YearsExperience,
             c.HighestEducationLevel?.ToString(), c.Status.ToString(), c.Tags, c.TimesReceived, c.FirstSeenAt, c.LastSeenAt,
             scope is null ? c.GeneralQualityScore : null, c.MergedIntoId, c.ManualFields, CanEdit: scope is null && c.MergedIntoId is null,
-            contacts, [.. skillRows.Select(s => new SkillRow(s.SkillId, s.Name, s.Years, s.Source.ToString()))], experience, education, languages, certifications,
+            contacts, [.. skillRows.Select(s => new CandidateSkillRow(s.SkillId, s.Name, s.Years, s.Source.ToString()))], experience, education, languages, certifications,
             [.. documents.Select(d => new DocumentRow(d.Id, d.CreatedAt, d.Kind, d.PageCount, d.OcrUsed, d.Id == c.PrimaryDocumentId, FileState(d.Tier), d.ExtractionStatus.ToString()))]);
     }
 
@@ -134,7 +134,7 @@ public sealed class CandidateWorkspace(
         return (WorkspaceError.None, file.ObjectKey ?? StoredFile.KeyFor(file.OrgId, file.Sha256));
     }
 
-    public async Task<List<ApplicationRow>> ApplicationsAsync(Guid candidateId, List<Guid>? scope, CancellationToken ct)
+    public async Task<List<CandidateApplicationRow>> ApplicationsAsync(Guid candidateId, List<Guid>? scope, CancellationToken ct)
     {
         var rows = await VisibleApplications(candidateId, scope).AsNoTracking()
             .GroupJoin(db.Jobs, a => a.JobId, j => j.Id, (a, j) => new { a, j })
@@ -148,7 +148,7 @@ public sealed class CandidateWorkspace(
                 SuggestedBy = db.Users.Where(u => u.Id == x.a.SuggestedBy).Select(u => u.DisplayName).FirstOrDefault(),
             })
             .ToListAsync(ct);
-        return [.. rows.Select(x => new ApplicationRow(x.a.Id, x.a.CandidateId, x.a.JobId, x.Code, x.Title, x.a.DocumentId, x.a.ReceivedAt, x.Source,
+        return [.. rows.Select(x => new CandidateApplicationRow(x.a.Id, x.a.CandidateId, x.a.JobId, x.Code, x.Title, x.a.DocumentId, x.a.ReceivedAt, x.Source,
             x.a.Attribution.ToString(), x.a.AttributionConfidence, x.a.Stage.ToString(), x.a.SuggestedStage?.ToString(), x.SuggestedBy, x.a.SuggestedAt,
             x.a.FitScore, x.a.FitRating, x.a.KnockoutFailed, x.Messages))];
     }

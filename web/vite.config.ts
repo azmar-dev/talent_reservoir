@@ -27,6 +27,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            // Only the CV tab imports pdf.js (doc 08): its own chunk keeps it out of the first load.
+            { name: "pdfjs", test: /node_modules[\\/]pdfjs-dist[\\/]/ },
             { name: "vendor", test: /node_modules[\\/]/ },
           ],
         },

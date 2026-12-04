@@ -6,7 +6,9 @@ using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure;
 using TalentReservoir.Infrastructure.Configuration;
+using TalentReservoir.Infrastructure.Candidates;
 using TalentReservoir.Infrastructure.Identity;
+using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Logging;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Security;
@@ -30,7 +32,8 @@ public static partial class Cli
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
-    public static async Task<int> RunAsync(string[] args)
+    /// <param name="environment">Tests only: the host environment (otherwise from DOTNET_ENVIRONMENT).</param>
+    public static async Task<int> RunAsync(string[] args, string? environment = null)
     {
         if (args[0] == "healthcheck")
             return await HealthcheckAsync();
@@ -39,13 +42,19 @@ public static partial class Cli
         try { options = ParseOptions(args.Skip(1).ToArray()); }
         catch (ArgumentException e) { await Console.Error.WriteLineAsync(e.Message); return 2; }
 
-        var builder = Host.CreateApplicationBuilder([]);
+        var builder = environment is null ? Host.CreateApplicationBuilder([]) : Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = environment });
         Serilog.SerilogServiceCollectionExtensions.AddSerilog(builder.Services, (_, c) => LoggingSetup.Configure(c, builder.Configuration, "cli"));
         // migrate runs before the key ring exists; the other commands use it (Identity services).
         var needsIdentity = args[0] != "migrate";
         builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: needsIdentity);
         if (needsIdentity)
             builder.Services.AddTalentReservoirIdentity();
+        if (args[0] == "seed-demo") // synthetic data for local review only; never registered in the API or the Worker
+        {
+            builder.Services.AddJobs();
+            builder.Services.AddCandidates();
+            builder.Services.AddScoped<Infrastructure.Demo.DemoSeeder>();
+        }
         using var host = builder.Build();
 
         try

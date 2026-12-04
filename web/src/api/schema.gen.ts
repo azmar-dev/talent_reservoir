@@ -1716,6 +1716,36 @@ export interface components {
             headerStyle?: string;
             defaultMode?: string;
         };
+        CandidateApplicationRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            candidateId: string;
+            /** Format: uuid */
+            jobId: null | string;
+            jobCode: null | string;
+            jobTitle: null | string;
+            /** Format: uuid */
+            documentId: string;
+            /** Format: date-time */
+            receivedAt: string;
+            sourceName: string;
+            attribution: string;
+            /** Format: float */
+            attributionConfidence: null | number | string;
+            stage: string;
+            suggestedStage: null | string;
+            suggestedBy: null | string;
+            /** Format: date-time */
+            suggestedAt: null | string;
+            /** Format: int32 */
+            fitScore: null | number | string;
+            /** Format: int32 */
+            fitRating: null | number | string;
+            knockoutFailed: boolean;
+            /** Format: int32 */
+            messages: number | string;
+        };
         CandidateDetail: {
             /** Format: uuid */
             id: string;
@@ -1742,7 +1772,7 @@ export interface components {
             manualFields: string[];
             canEdit: boolean;
             contacts: components["schemas"]["ContactRow"][];
-            skills: components["schemas"]["SkillRow"][];
+            skills: components["schemas"]["CandidateSkillRow"][];
             experience: components["schemas"]["ExperienceRow"][];
             education: components["schemas"]["EducationRow"][];
             languages: components["schemas"]["LanguageRow"][];
@@ -1759,6 +1789,14 @@ export interface components {
             educationLevel: null | string;
             status: string;
             tags: null | string[];
+        };
+        CandidateSkillRow: {
+            /** Format: uuid */
+            skillId: string;
+            name: string;
+            /** Format: double */
+            years: null | number | string;
+            source: string;
         };
         CandidateSummary: {
             /** Format: uuid */
@@ -5111,7 +5149,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApplicationRow"][];
+                    "application/json": components["schemas"]["CandidateApplicationRow"][];
                 };
             };
         };
@@ -5137,7 +5175,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApplicationRow"];
+                    "application/json": components["schemas"]["CandidateApplicationRow"];
                 };
             };
             /** @description Bad Request */

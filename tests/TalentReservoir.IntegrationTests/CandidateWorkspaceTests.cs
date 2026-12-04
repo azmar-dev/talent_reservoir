@@ -53,7 +53,7 @@ public sealed class CandidateWorkspaceTests : IDisposable
     private async Task<World> WorldAsync(int count = 24)
     {
         var org = await _api.CreateOrgAsync();
-        Assert.True(await InOrgAsync(org, (_, sp) => sp.GetRequiredService<DemoSeeder>().SeedAsync(count, seed: 11, default)));
+        Assert.True(await InOrgAsync(org, (_, sp) => ActivatorUtilities.CreateInstance<DemoSeeder>(sp).SeedAsync(count, seed: 11, default)));
         var jobs = await InOrgAsync(org, (db, _) => db.Jobs.OrderBy(j => j.CodeSeq).Select(j => j.Id).ToListAsync());
         var admin = await _api.CreateUserAsync(org, Roles.Admin);
         var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
@@ -83,7 +83,7 @@ public sealed class CandidateWorkspaceTests : IDisposable
         Assert.Equal(12, candidates);
         Assert.Equal(12, profiles); // ProfileBuilder ran on the synthetic extraction
         Assert.Equal(12 - unassigned, scoring);
-        Assert.False(await InOrgAsync(w.Org, (_, sp) => sp.GetRequiredService<DemoSeeder>().SeedAsync(5, 1, default)));
+        Assert.False(await InOrgAsync(w.Org, (_, sp) => ActivatorUtilities.CreateInstance<DemoSeeder>(sp).SeedAsync(5, 1, default)));
 
         var pdf = DemoSeeder.Pdf(["Line (one)", "Ünïcode → ascii"]);
         var text = Encoding.ASCII.GetString(pdf);

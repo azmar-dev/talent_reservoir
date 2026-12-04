@@ -62,9 +62,17 @@ function AppLayout() {
               <Link to="/" className={navLink} activeOptions={{ exact: true }}>
                 {t("nav.home")}
               </Link>
+              <Link to="/candidates" className={navLink}>
+                {t("nav.candidates")}
+              </Link>
               <Link to="/jobs" className={navLink}>
                 {t("nav.jobs")}
               </Link>
+              {(isAdmin || me.role === "Recruiter") && (
+                <Link to="/inbox/unassigned" className={navLink}>
+                  {t("nav.inbox")}
+                </Link>
+              )}
               {isAdmin && (
                 <>
                   <Link to="/admin/users" className={navLink}>
@@ -78,6 +86,9 @@ function AppLayout() {
                   </Link>
                   <Link to="/admin/ai" className={navLink}>
                     {t("nav.ai")}
+                  </Link>
+                  <Link to="/admin/settings" className={navLink}>
+                    {t("nav.settings")}
                   </Link>
                   <Link to="/admin/organization" className={navLink}>
                     {t("nav.organization")}

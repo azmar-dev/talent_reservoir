@@ -24,7 +24,7 @@ public static class CandidateEndpoints
         var c = app.MapGroup("/api/candidates/{id:guid}").WithTags("Candidates").RequireAuthorization(Policies.SignedIn)
             .WithMetadata(new BodySizeLimit(16 * 1024));
         c.MapGet("", GetAsync).Produces<CandidateDetail>().WithName("GetCandidate");
-        c.MapGet("/applications", ApplicationsAsync).Produces<List<ApplicationRow>>().WithName("ListCandidateApplications");
+        c.MapGet("/applications", ApplicationsAsync).Produces<List<CandidateApplicationRow>>().WithName("ListCandidateApplications");
         c.MapGet("/emails", EmailsAsync).Produces<List<EmailRow>>().WithName("ListCandidateEmails");
         c.MapGet("/notes", NotesAsync).Produces<List<NoteRow>>().WithName("ListCandidateNotes");
         c.MapPost("/notes", AddNoteAsync).Validate<NoteRequest>().Produces<NoteRow>(StatusCodes.Status201Created).WithName("AddCandidateNote");
@@ -37,7 +37,7 @@ public static class CandidateEndpoints
         staff.MapPost("/fields/{field}/reset", ResetFieldAsync).Produces<CandidateDetail>().WithName("ResetCandidateField");
         staff.MapPost("/skills", AddSkillAsync).Validate<SkillRequest>().Produces<CandidateDetail>().WithName("AddCandidateSkill");
         staff.MapDelete("/skills/{skillId:guid}", RemoveSkillAsync).Produces<CandidateDetail>().WithName("RemoveCandidateSkill");
-        staff.MapPost("/applications", AddToJobAsync).Validate<JobRef>().Produces<ApplicationRow>(StatusCodes.Status201Created).WithName("AddCandidateToJob");
+        staff.MapPost("/applications", AddToJobAsync).Validate<JobRef>().Produces<CandidateApplicationRow>(StatusCodes.Status201Created).WithName("AddCandidateToJob");
 
         var a = app.MapGroup("/api/applications").WithTags("Candidates").RequireAuthorization(Policies.SignedIn)
             .WithMetadata(new BodySizeLimit(4 * 1024));

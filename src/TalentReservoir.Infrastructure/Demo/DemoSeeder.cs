@@ -211,7 +211,12 @@ public sealed class DemoSeeder(
     /// <summary>A one-page, text-only PDF (Helvetica, ASCII). Made here, never parsed here (rule 1 concerns untrusted files).</summary>
     public static byte[] Pdf(IEnumerable<string> lines)
     {
-        static string Escape(string s) => new([.. s.Select(c => c is >= ' ' and <= '~' ? c : '?')]);
+        static string Escape(string s) => new([.. s.Select(c => c switch
+        {
+            >= ' ' and <= '~' => c,
+            '·' or '–' or '—' => '-',
+            _ => '?',
+        })]);
         var content = new StringBuilder("BT /F1 11 Tf 14 TL 56 780 Td\n");
         var first = true;
         foreach (var raw in lines)

@@ -24,8 +24,12 @@ import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
+import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
 import { Route as AppAdminSourcesRouteImport } from './routes/_app/admin/sources'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
+import { Route as AppCandidatesIndexRouteImport } from './routes/_app/candidates/index'
+import { Route as AppCandidatesCandidateIdRouteImport } from './routes/_app/candidates/$candidateId'
+import { Route as AppInboxUnassignedRouteImport } from './routes/_app/inbox/unassigned'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
 import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
 import { Route as AppJobsNewRouteImport } from './routes/_app/jobs/new'
@@ -105,6 +109,11 @@ const AppAdminPipelineRoute = AppAdminPipelineRouteImport.update({
   path: '/pipeline',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminSourcesRoute = AppAdminSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -114,6 +123,22 @@ const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => AppAdminRoute,
+} as any)
+const AppCandidatesIndexRoute = AppCandidatesIndexRouteImport.update({
+  id: '/candidates/',
+  path: '/candidates/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCandidatesCandidateIdRoute =
+  AppCandidatesCandidateIdRouteImport.update({
+    id: '/candidates/$candidateId',
+    path: '/candidates/$candidateId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppInboxUnassignedRoute = AppInboxUnassignedRouteImport.update({
+  id: '/inbox/unassigned',
+  path: '/inbox/unassigned',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppJobsIndexRoute = AppJobsIndexRouteImport.update({
   id: '/jobs/',
@@ -155,11 +180,15 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
+  '/admin/settings': typeof AppAdminSettingsRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
+  '/inbox/unassigned': typeof AppInboxUnassignedRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/jobs/new': typeof AppJobsNewRoute
   '/login/2fa': typeof PublicLogin2faRoute
+  '/candidates/': typeof AppCandidatesIndexRoute
   '/jobs/': typeof AppJobsIndexRoute
   '/login/': typeof PublicLoginIndexRoute
 }
@@ -177,11 +206,15 @@ export interface FileRoutesByTo {
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
+  '/admin/settings': typeof AppAdminSettingsRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
+  '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
+  '/inbox/unassigned': typeof AppInboxUnassignedRoute
   '/jobs/$jobId': typeof AppJobsJobIdRoute
   '/jobs/new': typeof AppJobsNewRoute
   '/login/2fa': typeof PublicLogin2faRoute
+  '/candidates': typeof AppCandidatesIndexRoute
   '/jobs': typeof AppJobsIndexRoute
   '/login': typeof PublicLoginIndexRoute
 }
@@ -202,11 +235,15 @@ export interface FileRoutesById {
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
+  '/_app/admin/settings': typeof AppAdminSettingsRoute
   '/_app/admin/sources': typeof AppAdminSourcesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
+  '/_app/inbox/unassigned': typeof AppInboxUnassignedRoute
   '/_app/jobs/$jobId': typeof AppJobsJobIdRoute
   '/_app/jobs/new': typeof AppJobsNewRoute
   '/_public/login/2fa': typeof PublicLogin2faRoute
+  '/_app/candidates/': typeof AppCandidatesIndexRoute
   '/_app/jobs/': typeof AppJobsIndexRoute
   '/_public/login/': typeof PublicLoginIndexRoute
 }
@@ -226,11 +263,15 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/pipeline'
+    | '/admin/settings'
     | '/admin/sources'
     | '/admin/users'
+    | '/candidates/$candidateId'
+    | '/inbox/unassigned'
     | '/jobs/$jobId'
     | '/jobs/new'
     | '/login/2fa'
+    | '/candidates/'
     | '/jobs/'
     | '/login/'
   fileRoutesByTo: FileRoutesByTo
@@ -248,11 +289,15 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/organization'
     | '/admin/pipeline'
+    | '/admin/settings'
     | '/admin/sources'
     | '/admin/users'
+    | '/candidates/$candidateId'
+    | '/inbox/unassigned'
     | '/jobs/$jobId'
     | '/jobs/new'
     | '/login/2fa'
+    | '/candidates'
     | '/jobs'
     | '/login'
   id:
@@ -272,11 +317,15 @@ export interface FileRouteTypes {
     | '/_app/admin/audit'
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
+    | '/_app/admin/settings'
     | '/_app/admin/sources'
     | '/_app/admin/users'
+    | '/_app/candidates/$candidateId'
+    | '/_app/inbox/unassigned'
     | '/_app/jobs/$jobId'
     | '/_app/jobs/new'
     | '/_public/login/2fa'
+    | '/_app/candidates/'
     | '/_app/jobs/'
     | '/_public/login/'
   fileRoutesById: FileRoutesById
@@ -393,6 +442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminPipelineRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/settings': {
+      id: '/_app/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AppAdminSettingsRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/sources': {
       id: '/_app/admin/sources'
       path: '/sources'
@@ -406,6 +462,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users'
       preLoaderRoute: typeof AppAdminUsersRouteImport
       parentRoute: typeof AppAdminRoute
+    }
+    '/_app/candidates/': {
+      id: '/_app/candidates/'
+      path: '/candidates'
+      fullPath: '/candidates/'
+      preLoaderRoute: typeof AppCandidatesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/candidates/$candidateId': {
+      id: '/_app/candidates/$candidateId'
+      path: '/candidates/$candidateId'
+      fullPath: '/candidates/$candidateId'
+      preLoaderRoute: typeof AppCandidatesCandidateIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/inbox/unassigned': {
+      id: '/_app/inbox/unassigned'
+      path: '/inbox/unassigned'
+      fullPath: '/inbox/unassigned'
+      preLoaderRoute: typeof AppInboxUnassignedRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/jobs/': {
       id: '/_app/jobs/'
@@ -450,6 +527,7 @@ interface AppAdminRouteChildren {
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
+  AppAdminSettingsRoute: typeof AppAdminSettingsRoute
   AppAdminSourcesRoute: typeof AppAdminSourcesRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
 }
@@ -459,6 +537,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,
+  AppAdminSettingsRoute: AppAdminSettingsRoute,
   AppAdminSourcesRoute: AppAdminSourcesRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
 }
@@ -471,8 +550,11 @@ interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRouteWithChildren
   AppMeRoute: typeof AppMeRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCandidatesCandidateIdRoute: typeof AppCandidatesCandidateIdRoute
+  AppInboxUnassignedRoute: typeof AppInboxUnassignedRoute
   AppJobsJobIdRoute: typeof AppJobsJobIdRoute
   AppJobsNewRoute: typeof AppJobsNewRoute
+  AppCandidatesIndexRoute: typeof AppCandidatesIndexRoute
   AppJobsIndexRoute: typeof AppJobsIndexRoute
 }
 
@@ -480,8 +562,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRouteWithChildren,
   AppMeRoute: AppMeRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCandidatesCandidateIdRoute: AppCandidatesCandidateIdRoute,
+  AppInboxUnassignedRoute: AppInboxUnassignedRoute,
   AppJobsJobIdRoute: AppJobsJobIdRoute,
   AppJobsNewRoute: AppJobsNewRoute,
+  AppCandidatesIndexRoute: AppCandidatesIndexRoute,
   AppJobsIndexRoute: AppJobsIndexRoute,
 }
 

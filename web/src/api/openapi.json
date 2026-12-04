@@ -3120,7 +3120,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ApplicationRow"
+                    "$ref": "#/components/schemas/CandidateApplicationRow"
                   }
                 }
               }
@@ -3170,7 +3170,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApplicationRow"
+                  "$ref": "#/components/schemas/CandidateApplicationRow"
                 }
               }
             }
@@ -4357,6 +4357,132 @@
           }
         }
       },
+      "CandidateApplicationRow": {
+        "required": [
+          "id",
+          "candidateId",
+          "jobId",
+          "jobCode",
+          "jobTitle",
+          "documentId",
+          "receivedAt",
+          "sourceName",
+          "attribution",
+          "attributionConfidence",
+          "stage",
+          "suggestedStage",
+          "suggestedBy",
+          "suggestedAt",
+          "fitScore",
+          "fitRating",
+          "knockoutFailed",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "jobCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "attributionConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "float"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "suggestedStage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "fitScore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fitRating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "knockoutFailed": {
+            "type": "boolean"
+          },
+          "messages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "CandidateDetail": {
         "required": [
           "id",
@@ -4491,7 +4617,7 @@
           "skills": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillRow"
+              "$ref": "#/components/schemas/CandidateSkillRow"
             }
           },
           "experience": {
@@ -4589,6 +4715,36 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "CandidateSkillRow": {
+        "required": [
+          "skillId",
+          "name",
+          "years",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "skillId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "years": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "source": {
+            "type": "string"
           }
         }
       },
