@@ -35,7 +35,15 @@ if [[ -n "$(find "${TALENT_RESERVOIR_DATA_DIR}/garage" ! -uid "$(id -u)" -print 
     -R "$(id -u):$(id -g)" /garage
 fi
 
+# Meilisearch runs as root without capabilities, so it can only write a folder root owns (as on a server, where
+# root creates it). Hand a freshly created one to root once.
+if [[ "$(stat -c %u "${TALENT_RESERVOIR_DATA_DIR}/meili")" != "0" && -z "$(ls -A "${TALENT_RESERVOIR_DATA_DIR}/meili")" ]]; then
+  pg_image=$(grep -m1 -oE 'image: postgres:[^ ]+' docker-compose.yml | cut -d' ' -f2)
+  docker run --rm --user 0:0 --entrypoint chown -v "$(cd "${TALENT_RESERVOIR_DATA_DIR}/meili" && pwd):/meili" "$pg_image" 0:0 /meili
+fi
+
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.dev.yml)
+"${COMPOSE[@]}" --profile backup build backup   # used by scripts/backup.sh and restore-test.sh
 "${COMPOSE[@]}" up -d --build "$@"
 
 url="http://127.0.0.1:${TALENT_RESERVOIR_API_PORT}"

@@ -25,12 +25,14 @@ namespace TalentReservoir.Api.Hosting;
 ///   reindex                                   queue a full search index rebuild (candidates_tmp, then swap; run by the Worker) and wait
 ///   apply-erasures [--journal FILE|-]         after a restore: re-apply every erasure in the database's erasure_log and in
 ///                                             the journal (a file, or - for stdin), so no erased person comes back (doc 06 §8)
+///   verify-restore [--sample N]               after a restore: search index matches the database, no erased candidate is
+///                                             back, and N sampled CV PDFs open with the right hash (exit 1 if not)
 ///   healthcheck                               container health probe: GET /health/live on localhost
 /// Output meant for the operator (the invite link) goes to stdout, never to the logs.
 /// </summary>
 public static partial class Cli
 {
-    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "apply-erasures", "seed-demo", "seed-backlog"];
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "apply-erasures", "verify-restore", "seed-demo", "seed-backlog"];
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
@@ -70,6 +72,7 @@ public static partial class Cli
                 "create-admin" => await CreateAdminAsync(host, options),
                 "reindex" => await ReindexAsync(host),
                 "apply-erasures" => await ApplyErasuresAsync(host, options),
+                "verify-restore" => await VerifyRestoreAsync(host, options),
                 "seed-demo" => await SeedDemoAsync(host, options),
                 "seed-backlog" => await SeedBacklogAsync(host, options),
                 _ => 2,
@@ -177,6 +180,65 @@ public static partial class Cli
         await Console.Out.WriteLineAsync(
             $"{total} erasure(s) checked, {cameBack} had come back and were removed again. The Worker deletes the files; then run reindex.");
         return 0;
+    }
+
+    /// <summary>
+    /// The checks of the restore test (doc 09 §4, runbook): per organization, the search index holds exactly the live
+    /// candidates, no erased candidate came back, and sampled sanitized PDFs open with the bytes their hash promises.
+    /// Prints counts only.
+    /// </summary>
+    private static async Task<int> VerifyRestoreAsync(IHost host, Dictionary<string, string> o)
+    {
+        var sample = o.TryGetValue("sample", out var n) && int.TryParse(n, out var parsed) && parsed is >= 0 and <= 10_000 ? parsed : 50;
+        List<Guid> orgs;
+        await using (var scope = host.Services.CreateAsyncScope())
+            orgs = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.AsNoTracking().Select(x => x.Id).ToListAsync();
+        if (orgs.Count == 0) throw new CliException("There is no organization in this database.");
+        var failures = 0;
+        foreach (var org in orgs)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org);
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var live = await db.Candidates.CountAsync(c => c.MergedIntoId == null);
+
+            // Facet counts are exact (the hit total is capped at SearchSchema.MaxTotalHits).
+            var meili = scope.ServiceProvider.GetRequiredService<Infrastructure.Search.MeiliClient>();
+            var answer = await meili.SearchAsync(Infrastructure.Search.SearchSchema.Index, new System.Text.Json.Nodes.JsonObject
+            {
+                ["q"] = "", ["limit"] = 0, ["filter"] = $"org_id = '{org}'", ["facets"] = new System.Text.Json.Nodes.JsonArray("org_id"),
+            }, CancellationToken.None);
+            var indexed = answer.TryGetProperty("facetDistribution", out var facets) && facets.TryGetProperty("org_id", out var byOrg)
+                && byOrg.TryGetProperty(org.ToString(), out var count) ? count.GetInt32() : 0;
+
+            var erasedIds = (await db.ErasureLog.AsNoTracking().Select(e => e.CandidateIds).ToListAsync()).SelectMany(x => x).ToList();
+            var back = erasedIds.Count == 0 ? 0 : await db.Candidates.CountAsync(c => erasedIds.Contains(c.Id));
+
+            var files = scope.ServiceProvider.GetRequiredService<Infrastructure.Files.FileStorage>();
+            var picks = await db.CvDocuments.AsNoTracking()
+                .Join(db.StoredFiles.AsNoTracking(), d => d.SanitizedPdfSha256, f => f.Sha256, (d, f) => f)
+                .Where(f => f.Tier != Domain.Files.StorageTier.Purged)
+                .OrderBy(f => EF.Functions.Random()).Take(sample).ToListAsync();
+            int opened = 0, bad = 0;
+            foreach (var f in picks)
+            {
+                try
+                {
+                    await using var obj = await files.OpenAsync(f, "application/pdf", CancellationToken.None);
+                    if (obj is null) { bad++; continue; }
+                    using var sha = System.Security.Cryptography.SHA256.Create();
+                    var hash = await sha.ComputeHashAsync(obj.Content);
+                    if (hash.AsSpan().SequenceEqual(f.Sha256)) opened++; else bad++;
+                }
+                catch (Exception e) when (e is not OperationCanceledException) { bad++; }
+            }
+
+            var ok = indexed == live && back == 0 && bad == 0;
+            if (!ok) failures++;
+            await Console.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                $"org {org}: candidates {live}, indexed {indexed}, erased back {back}, PDFs checked {opened}/{picks.Count} — {(ok ? "OK" : "FAIL")}"));
+        }
+        return failures == 0 ? 0 : 1;
     }
 
     private static async Task<int> InitOrgAsync(IHost host, Dictionary<string, string> o)

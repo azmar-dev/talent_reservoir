@@ -104,6 +104,24 @@ services:
     cap_drop: [ALL]
     user: "${TALENT_RESERVOIR_APP_UID:-10001}:${TALENT_RESERVOIR_APP_GID:-10001}"
 
+  # Nightly encrypted backups (doc 09 §4, ADR 0018): `scripts/backup.sh` runs it; never started by `up`.
+  backup:
+    profiles: [backup]
+    image: talent-reservoir/backup:${TALENT_RESERVOIR_TAG:-latest}
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    secrets: [postgres_owner_password, s3_access_key, s3_secret_key]
+    volumes:
+      - "${TALENT_RESERVOIR_BACKUP_DIR:-/srv/talent-reservoir-backups}:/backup"
+      - "${TALENT_RESERVOIR_BACKUP_RECIPIENTS:-./backup-recipients.txt}:/recipients:ro"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/journal:/journal:ro"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys:ro"
+    networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    user: "${TALENT_RESERVOIR_APP_UID:-10001}:${TALENT_RESERVOIR_APP_GID:-10001}"
+
   extractor:
     <<: *hardening
     image: talent-reservoir/extractor:${TALENT_RESERVOIR_TAG:-latest}

@@ -89,9 +89,11 @@ Admin only, with step-up and a typed confirmation (the candidate code). It delet
 - Input validation with FluentValidation on every request DTO. EF Core parameterization only (no raw SQL string concatenation).
 - **Allowed networks:** the API rejects requests whose client IP is outside the configured CIDRs (office LAN plus WireGuard range) as defense in depth on top of firewalling.
 - Data Protection keys are persisted to a mounted volume and encrypted with an X.509 cert. They protect cookies and the encrypted credential columns.
-- Dependency scanning: `dotnet list package --vulnerable`, `pnpm audit` and `pip-audit` in CI, plus Renovate or Dependabot.
+- Dependency scanning: `dotnet list package --vulnerable`, `pnpm audit` and a pinned `pip-audit` in CI, Trivy image and config scans, Actions pinned by commit SHA, and Dependabot.
 - Containers: non-root, read-only rootfs where possible, `no-new-privileges`, pinned image digests.
-- Backups encrypted (doc 09).
+- Storage keys per service: the API's Garage key can read only `cv-clean`, `cv-archive` and `media`, and can only write `cv-quarantine` (ADR 0018).
+- Host: `kernel.yama.ptrace_scope = 2` (`deploy/sysctl/`), checked by `check-exposure.sh`.
+- Backups encrypted with age, with the identity kept off the server (doc 09, runbook). Threat model: `docs/threat-model.md`.
 
 ## 10. Threat model highlights (keep updated in `docs/threat-model.md`)
 

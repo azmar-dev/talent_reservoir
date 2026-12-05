@@ -110,7 +110,20 @@ Response: hits (with `_formatted` highlights), facet distribution, total estimat
 ## 8. Tests
 
 - Integration tests (Testcontainers Meili) for filter correctness, org isolation (a candidate from org B is never returned to org A), and HiringManager job scoping.
-- Benchmark tool `tools/SearchBench`: generates 100k synthetic candidates, runs 1,000 random queries and reports p50/p95/p99. Must meet §1.
+- SearchBench (Phase 11, ADR 0018): generates 100k synthetic candidates, runs 1,000 random queries and reports p50/p95/p99. Must meet §1.
+  - It is a gated integration test, `SearchBenchTests`, not a separate `tools/` program. That way it reuses the real API pipeline and the Testcontainers Postgres and Meilisearch.
+  - Run it with `TALENT_RESERVOIR_SEARCH_BENCH=1 dotnet test tests/TalentReservoir.IntegrationTests --filter SearchBench` (optionally `_COUNT`). The report goes to the test output and `$TMPDIR/talent-reservoir-searchbench.txt`.
+  - Result on 2026-12-05 (development workstation, 100,000 candidates):
+
+    | Metric | Measured | Target |
+    |---|---|---|
+    | Meilisearch p95 | 7 ms | < 30 ms |
+    | API p95 | 16.9 ms | < 80 ms |
+    | Facet refresh p95 | 32 ms | < 100 ms |
+    | Freshness, max | 1.7 s | < 5 s |
+    | Full reindex | 211 s | < 600 s |
+
+    Re-run it on the production VM after deployment.
 
 ## 9. As built (Phase 7, ADR 0013)
 
@@ -128,5 +141,5 @@ Response: hits (with `_formatted` highlights), facet distribution, total estimat
   - 3 s per command, then 422 `search_too_broad`;
   - 30 searches a minute per user.
 - **Saved searches:** `GET`, `POST`, `PUT` and `DELETE` on `/api/search/saved`, private to their owner, up to 100 per user.
-- **Not built yet:** Phase 7b (§6) and the benchmark (Phase 11).
+- **Not built yet:** Phase 7b (§6).
 

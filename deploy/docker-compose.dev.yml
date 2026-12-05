@@ -22,6 +22,9 @@ services:
       TALENT_RESERVOIR_SMTP_SECURITY: None
       TALENT_RESERVOIR_SMTP_FROM: no-reply@example.invalid
     networks: [dev-smtp]   # added to the worker's own networks: the only service that can reach Mailpit
+  backup:
+    build: { context: .., dockerfile: deploy/docker/backup.Dockerfile }
+    image: talent-reservoir/backup:dev
   extractor:
     build: { context: ../extractor }
     image: talent-reservoir/extractor:dev

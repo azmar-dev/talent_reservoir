@@ -47,14 +47,20 @@ Request body limit: 30 MB (uploads only come via manual "Add CV" in the UI).
 
 | What | How | Frequency | Retention |
 |---|---|---|---|
-| PostgreSQL | `pg_dump -Fc`, encrypted with `age`, to the backup target (Nextcloud/NAS) | nightly + before each migration | 30 daily, 12 monthly |
+| PostgreSQL | `pg_dump -Fc`, encrypted with `age`, to the backup folder (`TALENT_RESERVOIR_BACKUP_DIR`, synced to Nextcloud/NAS) | nightly + before each migration | 30 daily, 12 monthly |
+| Garage objects (portable copy) | a mirror in the backup folder, one age-encrypted file per object; deletions follow storage | nightly | latest state (history: ZFS) |
+| Erasure journal + Data Protection key ring | tar, encrypted with `age` | nightly | 30 daily, 12 monthly |
 | Garage data | ZFS snapshots of `/srv/talent-reservoir/garage`, plus `zfs send` to the backup pool | nightly | 14 daily, 6 monthly |
-| Data Protection keys and secrets | included in an encrypted config backup | on change | forever |
+| Secrets and `.env` | `scripts/backup-secrets.sh` (age) | on change | forever |
 | Meilisearch | not backed up (rebuild with `talent-reservoir reindex`) | — | — |
 
 After any restore, re-apply `erasure_log` (doc 06 §8) before the app goes live, so erased candidates stay erased.
 
-`deploy/scripts/restore-test.sh` restores into a scratch VM. Run it monthly (checklist in `docs/runbook.md`).
+As built (ADR 0018):
+- `scripts/backup.sh` runs the `backup` compose service (profile `backup`, image `talent-reservoir/backup`: the Postgres image plus age and rclone).
+- `scripts/zfs-snapshot.sh` handles the snapshots.
+- `deploy/scripts/restore-test.sh` restores into a scratch stack on the same host or a scratch VM: its own compose project, data folder and secrets. It then re-applies erasures, reindexes and runs `verify-restore`.
+- Run the restore test monthly (checklist in `docs/runbook.md`).
 
 ## 5. Monitoring
 
