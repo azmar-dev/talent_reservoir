@@ -123,6 +123,11 @@ Goal: each historical submission gets a received date, the source mailbox and a 
    - **LLM inference** for unclustered or ambiguous items: send the subject, the body snippet (redacted), the candidate's headline and recent titles, the received date, and the list of legacy and real jobs open around that date. Ask for `{job_id|null, confidence}` (`schemas/job_attribution.v1.json`). Auto-apply when confidence ≥ 0.8 with `attribution = Inferred`. Everything else stays `Unassigned`.
    - Items that remain unassigned still live in the reservoir and are searchable. The "target role" from the CV itself is available as a search facet.
 4. The backlog runs at low priority (a separate queue lane) so live CVs are never delayed. For LLM steps, use the provider's **Batch API** when available (cheaper, no rate-limit pressure). See doc 04 §2.
+5. **As built (ADR 0015):**
+   - **Start gate:** backlog work is held until an admin starts the import on Admin → Backlog, after seeing the estimate (cost, duration). Pause holds it again. Live mail is never held.
+   - **Clustering:** leader clustering of normalized subject keys, by word Jaccard or character-trigram Dice at 0.6. No embeddings are needed.
+   - **Below 0.8 confidence:** the job is kept as a suggestion (`suggested_job_id`, confidence, reason) that a person accepts or ignores in the inbox. The inbox filters All / Historical / New / AI suggestions and assigns or accepts in bulk (≤ 500).
+   - **Batch mode:** Gemini only, switched on per provider. If a batch answer is lost, its stage calls the provider directly.
 
 ## 8. File lifecycle (archive / purge, never delete data)
 

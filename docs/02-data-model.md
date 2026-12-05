@@ -89,6 +89,13 @@ mail_messages
   job_id null, job_match: Exact | Probable | Inferred | Manual | None,
   is_backlog bool, attachment_count int, processed_at, created_at,
   duplicate_of_id null                  -- first copy of the same email from another source (same org); copies are not processed
+  subject_key text null                 -- normalized subject for backlog clustering and legacy-alias matching (ADR 0015)
+  idx (org_id, subject_key) where is_backlog
+
+backlog_imports                         -- one row per org (ADR 0015); no row = NotStarted
+  id, org_id unique, status: NotStarted | Running | Paused,
+  started_at, started_by, resumed_at, processed_at_resume int, updated_at
+  -- backlog-priority pipeline jobs of the held kinds are claimed only while status = Running
   unique (source_id, provider_message_id)
   idx (org_id, internet_message_id)     -- same email delivered to 2 mailboxes → one logical submission
 ```
@@ -170,6 +177,8 @@ applications
   received_at, source_id,
   attribution: Exact | Probable | Inferred | Manual | Unassigned,
   attribution_confidence real null,
+  -- as built (ADR 0015): suggested_job_id null (FK jobs; an AI suggestion below 0.8 for a person to accept),
+  --   attribution_model, attribution_prompt_version (set = tried), attribution_reason (<=200)
   stage: New | Shortlisted | Interview | Offer | Hired | Rejected | Withdrawn,
   fit_score smallint null, fit_rating smallint null (1-5), fit_breakdown jsonb,
   scored_with_rubric_version int, scored_model, scored_prompt_version, scored_at
@@ -234,7 +243,13 @@ llm_providers
   data_policy: NoTraining | TrainingAllowed, rpm, tpm,
   cost_in_per_1m numeric, cost_out_per_1m numeric, enabled, supports jsonb  -- schema keyword support (ADR 0001)
   -- as built: supports_pattern, supports_length_limits booleans; test_status, test_message, tested_at (ADR 0012)
+  -- as built: use_batch_for_backlog bool (Gemini only, ADR 0015)
   unique (org_id, key)
+llm_batches(id, org_id, provider_id, handle, status: Submitted | Done | Failed, item_count, submitted_at, polled_at, finished_at, error)
+llm_batch_items                         -- ADR 0015: one backlog LLM request waiting for or in a provider batch
+  id, org_id, kind, entity_id, provider_id, batch_id null, status: Queued | Submitted | Done | Failed,
+  request jsonb (already redacted, rule 3), prompt_hash, answer jsonb, model, error, created_at, updated_at
+  unique (kind, entity_id) where status in ('Queued','Submitted')
 llm_routes(org_id, purpose: extraction|scoring|attribution|post_writing, provider_id, fallback_provider_id)
   primary key (org_id, purpose)
 

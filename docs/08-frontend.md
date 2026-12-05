@@ -17,8 +17,9 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 /jobs                   List (All / Open / Draft / Closed / Legacy / Archived), search by title, code or department
 /jobs/new, /jobs/:id    Job editor: details, Job ID with the apply subject, status actions, rubric builder, hiring-manager access,
                         subject tester (Phase 2); publish tab and applicants tab with kanban by stage come later
-/inbox/unassigned       Applications needing attribution
-/admin/backlog          Backlog attribution (clusters → map to jobs)
+/inbox/unassigned       Applications needing attribution (filters: all, historical, new, AI suggestions; bulk assign / accept, ADR 0015)
+/admin/backlog          Backlog import: estimate → start/pause, progress (processed/total, ETA, spend), subject clusters → map or
+                        create legacy job, AI attribution (ADR 0015)
 /admin/pipeline         Stage counters, failures, retry
 /admin/sources          Mail sources (add/test/enable)
 /admin/ai               Providers, routing, data policy, spend

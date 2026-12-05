@@ -7,7 +7,7 @@ public interface ILlmProvider {
     string Id { get; }                        // e.g., "gemini-paid", "openrouter-free"
     LlmDataPolicy DataPolicy { get; }         // NoTraining | TrainingAllowed
     Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest req, CancellationToken ct); // JSON-schema constrained
-    Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> reqs, CancellationToken ct); // optional
+    Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> reqs, CancellationToken ct); // optional; keyed requests (ADR 0015)
     Task<BatchStatus> PollBatchAsync(BatchHandle h, CancellationToken ct);
 }
 ```
@@ -15,7 +15,9 @@ public interface ILlmProvider {
 Each provider translates the canonical `schemas/*.json` into the JSON Schema subset it accepts, and every response is validated against the canonical schema (ADR 0001). As built (ADR 0012): every call goes through `LlmGateway` (budget, validation, one repair, `llm_usage`); provider errors map to "wait" (429, 5xx, timeouts) or "needs an admin" (other 4xx); keys are decrypted only in the Worker.
 
 Implementations:
-- `GeminiProvider`: native Gemini API with `responseMimeType = application/json` and `responseSchema` (structured output). Batch mode supported.
+- `GeminiProvider`: native Gemini API with `responseMimeType = application/json` and `responseSchema` (structured output). Batch mode supported:
+  - It is switched on per provider ("Use batch mode for the backlog import") and used for backlog extraction and attribution only, at 50 % of the price.
+  - A lost or invalid batch answer falls back to a direct call. See ADR 0015.
 - `OpenAiCompatibleProvider`: any `/v1/chat/completions` endpoint with `response_format: {type: "json_schema", ...}` (OpenAI, OpenRouter, Groq, DeepSeek, Mistral, or a future local llama.cpp/Ollama server if a GPU is added).
 
 Configured in Admin → AI Providers: base URL, model, API key (encrypted), **data policy** (set by the admin after reading the provider's terms), RPM/TPM limits, cost per 1M tokens (in/out), and enabled. **Routing** assigns a provider per purpose: `extraction`, `scoring`, `attribution`, `post_writing`. Each purpose has a fallback provider.

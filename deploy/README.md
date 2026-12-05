@@ -18,7 +18,7 @@ deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test
 
 `create-admin` prints a single-use setup link: open it, choose a password and enrol an authenticator app. Admins see the live status of every service on the home page.
 
-To review the screens with data, fill the org with synthetic candidates, generated CV PDFs and three demo jobs (Development only; refused on a server): `deploy/scripts/dev-cli.sh seed-demo --org demo --count 80`. The Worker scores and indexes them within a minute.
+To review the screens with data, fill the org with synthetic candidates, generated CV PDFs and three demo jobs (Development only; refused on a server): `deploy/scripts/dev-cli.sh seed-demo --org demo --count 80`. The Worker scores and indexes them within a minute. For the backlog import (Admin → Backlog), add a synthetic historical mailbox with 8 hidden jobs: `deploy/scripts/dev-cli.sh seed-backlog --org demo --count 2000`.
 
 - All system email (invites, resets, notices) goes to **Mailpit** at http://127.0.0.1:8025, never to real inboxes. Mailpit has no login, so anyone on this PC can read the setup links it holds; it exists only in the dev override. `scripts/check-exposure.sh` is for production and expects the API to be the only published port, so do not run it against the dev stack.
 - End-to-end tests run against this stack: `cd tests/e2e && pnpm i && pnpm install-browser && pnpm test`.
