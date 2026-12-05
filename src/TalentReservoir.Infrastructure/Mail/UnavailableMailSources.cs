@@ -3,7 +3,7 @@ using TalentReservoir.Domain.Mail;
 
 namespace TalentReservoir.Infrastructure.Mail;
 
-/// <summary>Placeholder until Phase 12 (doc 10): Gmail API and generic IMAP sources.</summary>
+/// <summary>Placeholder until Phase 13 (doc 10): the generic IMAP source.</summary>
 public abstract class UnavailableMailSource : IMailSource
 {
     public abstract MailSourceKind Kind { get; }
@@ -14,11 +14,6 @@ public abstract class UnavailableMailSource : IMailSource
     public Task<IReadOnlyList<RemoteAttachment>> ListAttachmentsAsync(MailSourceConfig config, string messageId, CancellationToken ct) => throw NotYet();
     public Task<Stream> OpenAttachmentAsync(MailSourceConfig config, string messageId, string attachmentId, CancellationToken ct) => throw NotYet();
     public Task<ConnectionTestResult> TestAsync(MailSourceConfig config, CancellationToken ct) => Task.FromResult(new ConnectionTestResult(false, NotYet().Message));
-}
-
-public sealed class GmailMailSource : UnavailableMailSource
-{
-    public override MailSourceKind Kind => MailSourceKind.Gmail;
 }
 
 public sealed class ImapMailSource : UnavailableMailSource

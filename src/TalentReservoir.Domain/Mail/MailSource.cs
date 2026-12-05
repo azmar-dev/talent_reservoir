@@ -27,6 +27,22 @@ public sealed class MailSource : IOrgScoped, IAuditedEntity
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
 
+    /// <summary>How the source signs in (Graph: app credentials; Gmail: service account or OAuth consent).</summary>
+    public MailAuthMethod AuthMethod { get; set; } = MailAuthMethod.AppCredentials;
+
+    /// <summary>
+    /// A Google OAuth consent in progress (ADR 0019): the SHA-256 of its single-use state, who started it and until
+    /// when it is valid. The PKCE verifier and, once returned, the authorization code are in
+    /// <see cref="AuthPendingEncrypted"/>; the Worker exchanges the code during the next connection test.
+    /// </summary>
+    public byte[]? AuthStateHash { get; set; }
+    public DateTimeOffset? AuthStateExpiresAt { get; set; }
+    public Guid? AuthStateUserId { get; set; }
+    public byte[]? AuthPendingEncrypted { get; set; }
+
+    /// <summary>How long an admin has to complete the Google consent.</summary>
+    public static readonly TimeSpan AuthorizeLifetime = TimeSpan.FromMinutes(15);
+
     /// <summary>The secret part of the credentials (client secret or certificate), Data Protection ciphertext.
     /// Never returned by the API and only decrypted in the Worker.</summary>
     public byte[] ConfigEncrypted { get; set; } = [];
@@ -94,6 +110,19 @@ public enum MailSourceKind
     Graph,
     Gmail,
     Imap,
+}
+
+/// <summary>How a mail source authenticates (doc 03 §1).</summary>
+public enum MailAuthMethod
+{
+    /// <summary>Microsoft Graph client credentials (certificate or client secret).</summary>
+    AppCredentials,
+
+    /// <summary>Google Workspace service account with domain-wide delegation, impersonating the mailbox.</summary>
+    ServiceAccount,
+
+    /// <summary>Google OAuth consent given once by an admin; a refresh token is kept (personal Gmail, or Workspace).</summary>
+    OAuthConsent,
 }
 
 /// <summary>Which messages to take, relative to <see cref="MailSource.BackfillBefore"/>.</summary>

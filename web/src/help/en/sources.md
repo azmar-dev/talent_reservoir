@@ -6,9 +6,16 @@ Access is **read-only**. {{product}} never deletes, moves, flags or marks messag
 
 ![A mail source: (1) Test connection, then (2) Enable](/help/screens/sources-list.png)
 
-Setting up a Microsoft 365 mailbox takes a Microsoft 365 administrator about 30 minutes. Follow the [Microsoft 365 mailbox guide](guide:m365-graph) step by step.
+Setting up a Microsoft 365 mailbox takes a Microsoft 365 administrator about 30 minutes. Follow the [Microsoft 365 mailbox guide](guide:m365-graph) step by step. For Gmail or Google Workspace, follow the [Gmail mailbox guide](guide:gmail).
 
 ![How the mailbox connection works](/help/diagrams/m365-flow.svg)
+
+## Mailbox type {#kind}
+
+Where the mailbox lives. It cannot be changed after the source is created; add a new source instead.
+
+- **Microsoft 365**: an Exchange Online mailbox (work or school account). See the [Microsoft 365 mailbox guide](guide:m365-graph).
+- **Gmail (Google)**: a Google Workspace mailbox or a personal Gmail account. See the [Gmail mailbox guide](guide:gmail).
 
 ## Name {#name}
 
@@ -27,7 +34,7 @@ The email address of the mailbox that receives CVs, for example `careers@example
 
 ## Folder {#folder}
 
-The folder to read, usually `Inbox`.
+The folder to read, usually `Inbox`. For Gmail this is a **label**: `INBOX`, or the name of one of your labels exactly as Gmail shows it, for example `Applications`.
 
 - You can name a folder at the top level of the mailbox or directly under Inbox, for example `Applications`.
 - Only that folder is read, not its subfolders.
@@ -101,6 +108,46 @@ The client secret from *Certificates & secrets → Client secrets → New client
 - Copy the **Value** column, not the *Secret ID*. Microsoft shows the value only once, right after you create it.
 - Note its expiry date in your calendar: when it expires, mail stops arriving until you enter a new one here.
 - When editing, leave it empty to keep the stored secret.
+
+## Google sign-in {#googleCredentials}
+
+How {{product}} signs in to a Gmail mailbox. Either way it asks Google for **read-only** mail access (`gmail.readonly`) and nothing else: it cannot send, delete or change mail. The [Gmail mailbox guide](guide:gmail) explains both.
+
+## Sign-in method {#gmailMethod}
+
+- **Service account (Google Workspace).** Best for company mailboxes. A Workspace administrator creates a service account and allows it, through *domain-wide delegation*, to read mail with the read-only scope. No one has to sign in, and nothing expires.
+- **Google account consent.** Works for personal Gmail and for Workspace. Someone who can sign in to the mailbox allows read-only access once; {{product}} keeps the resulting key (a refresh token) encrypted. If that person later removes the access in their Google account, mail stops until you connect again.
+
+## Service account key (JSON) {#serviceAccountKey}
+
+The JSON key file of the service account, downloaded from Google Cloud console → **IAM & Admin** → **Service accounts** → the account → **Keys** → *Add key* → *JSON*.
+
+- {{product}} keeps only the account's email, the key ID and the private key, encrypted. After saving, delete the file from your computer.
+- When editing, leave it empty to keep the stored key.
+- To replace a key, create a new one in Google Cloud, upload it here, run the test, then delete the old key in Google Cloud.
+
+## OAuth client ID {#oauthClientId}
+
+The ID of an OAuth client of type **Desktop app**, created in Google Cloud console → **APIs & Services** → **Credentials**. It ends with `.apps.googleusercontent.com`.
+
+## OAuth client secret {#oauthClientSecret}
+
+The secret of the same OAuth client. It is stored encrypted and never shown again. When editing, leave it empty to keep it; a new client ID needs its secret and a new connection.
+
+## Connect Google account {#googleConnect}
+
+Gives {{product}} read-only access to the mailbox, once.
+
+1. Click **Connect Google account** (you confirm with your password and authenticator code). Google's page opens in a new tab.
+2. Sign in with the **mailbox's** Google account and allow access. If Google warns that the app is not verified, choose *Advanced* → *Go to …*: the app is your own (see the guide).
+3. The browser then shows an address starting with `http://127.0.0.1` that does not load. That is expected. Copy the **whole** address from the address bar.
+4. Paste it into **Address after allowing access** and click **Finish connecting**. The connection test runs by itself.
+
+The link is valid for 15 minutes and works once. The test fails if a different Google account was used, or if more than read-only access was allowed.
+
+## Address after allowing access {#googleReturnUrl}
+
+The address the browser shows after you allowed access on Google's page, for example `http://127.0.0.1/?state=…&code=…&scope=…`. Paste all of it. It holds a one-time code that only works together with the connection you started here, and only for 15 minutes.
 
 ## Change the app registration or credential {#changeCredentials}
 

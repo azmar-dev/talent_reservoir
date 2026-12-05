@@ -21,16 +21,25 @@ public static class MailSetup
     public static IServiceCollection AddMailIngestion(this IServiceCollection services, TalentReservoirSettings settings)
     {
         // Tokens and mail travel over these: TLS only (plain http is allowed for a loopback test server).
-        foreach (var url in new[] { settings.GraphApiUrl, settings.GraphLoginUrl })
+        foreach (var url in new[] { settings.GraphApiUrl, settings.GraphLoginUrl, settings.Google.GmailBase, settings.Google.TokenUrl })
             if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
-                throw new InvalidOperationException("TALENT_RESERVOIR_GRAPH_URL and TALENT_RESERVOIR_GRAPH_LOGIN_URL must use https.");
-        return services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval));
+                throw new InvalidOperationException("The Graph and Google mail endpoints (TALENT_RESERVOIR_GRAPH_*, _GMAIL_URL, _GOOGLE_TOKEN_URL) must use https.");
+        return services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval), settings.Google);
     }
 
-    public static IServiceCollection AddMailIngestion(this IServiceCollection services, GraphApiSettings graph, MailSyncSettings sync)
+    public static IServiceCollection AddMailIngestion(this IServiceCollection services, GraphApiSettings graph, MailSyncSettings sync, GoogleApiSettings? google = null)
     {
         services.AddMailSourceAdmin();
         services.TryAddSingleton(graph);
+        services.TryAddSingleton(google ?? GoogleApiSettings.Default);
+        services.TryAddSingleton<GoogleTokenProvider>();
+        services.AddHttpClient<GmailMailSource>(c =>
+            {
+                c.Timeout = TimeSpan.FromMinutes(5);
+                c.MaxResponseContentBufferSize = GmailMailSource.MaxResponseBytes;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false })
+            .AddResilienceHandler("gmail", AddGraphRetries);
         services.TryAddSingleton(sync);
         services.TryAddSingleton<GraphTokenProvider>();
         services.AddHttpClient<GraphMailSource>(c =>
@@ -42,7 +51,7 @@ public static class MailSetup
             .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false })
             .AddResilienceHandler("graph", AddGraphRetries);
         services.AddTransient<IMailSource>(sp => sp.GetRequiredService<GraphMailSource>());
-        services.AddTransient<IMailSource, GmailMailSource>();
+        services.AddTransient<IMailSource>(sp => sp.GetRequiredService<GmailMailSource>());
         services.AddTransient<IMailSource, ImapMailSource>();
         services.TryAddScoped<JobCodeResolver>();
         services.AddScoped<MailSourceClaimer>();

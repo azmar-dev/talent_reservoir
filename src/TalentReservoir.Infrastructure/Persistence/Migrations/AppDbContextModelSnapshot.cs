@@ -2312,13 +2312,35 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("citext")
                         .HasColumnName("address");
 
+                    b.Property<string>("AuthMethod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("auth_method");
+
+                    b.Property<byte[]>("AuthPendingEncrypted")
+                        .HasColumnType("bytea")
+                        .HasColumnName("auth_pending_encrypted");
+
+                    b.Property<DateTimeOffset?>("AuthStateExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("auth_state_expires_at");
+
+                    b.Property<byte[]>("AuthStateHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("auth_state_hash");
+
+                    b.Property<Guid?>("AuthStateUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("auth_state_user_id");
+
                     b.Property<DateTimeOffset?>("BackfillBefore")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("backfill_before");
 
                     b.Property<string>("ClientId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("client_id");
 
                     b.Property<byte[]>("ConfigEncrypted")

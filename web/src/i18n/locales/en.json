@@ -340,7 +340,7 @@
       "none": "No mail sources yet.",
       "kinds": {
         "Graph": "Microsoft 365",
-        "Gmail": "Gmail",
+        "Gmail": "Gmail (Google)",
         "Imap": "IMAP"
       },
       "enabled": "Enabled",
@@ -415,7 +415,28 @@
       "keepHint": "Leave empty to keep the stored credential.",
       "retestNote": "Changing the mailbox, folder or credentials disables the source until a new connection test passes.",
       "statusLabel": "Status",
-      "actionsLabel": "Test, enable and other actions"
+      "actionsLabel": "Test, enable and other actions",
+      "kind": "Mailbox type",
+      "label": "Gmail label",
+      "labelHint": "INBOX, or the name of a label such as Applications.",
+      "googleCredentials": "Google sign-in",
+      "googleCredentialsHint": "A Google Workspace service account, or a Google account's consent. Both give read-only access.",
+      "gmailMethod": "Sign-in method",
+      "useServiceAccount": "Service account (Google Workspace)",
+      "useConsent": "Google account consent (Workspace or personal Gmail)",
+      "serviceAccountKey": "Service account key (JSON)",
+      "serviceAccountKeyHint": "The JSON key file downloaded from Google Cloud. It is stored encrypted and never shown again.",
+      "keyTooLarge": "That file is too large to be a service account key.",
+      "serviceAccount": "Service account",
+      "oauthClientId": "OAuth client ID",
+      "oauthClientIdInvalid": "Enter the OAuth client ID; it ends with .apps.googleusercontent.com.",
+      "oauthClientSecret": "OAuth client secret",
+      "oauthClientSecretHint": "Stored encrypted and never shown again. After saving, connect the Google account.",
+      "googleConnect": "Connect Google account",
+      "googleSteps": "A Google page opened in a new tab. Sign in with the mailbox's Google account and allow read-only access. The browser then lands on a page that does not load ({{redirect}}/…). That is expected: copy the whole address from the address bar and paste it below.",
+      "googleOpenAgain": "Open the Google page again",
+      "googleReturnUrl": "Address after allowing access",
+      "googleFinish": "Finish connecting"
     },
     "pipeline": {
       "title": "Pipeline",

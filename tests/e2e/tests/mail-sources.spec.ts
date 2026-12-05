@@ -45,3 +45,55 @@ test("admin adds a mailbox source with step-up and cannot enable it untested", a
   await card.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("mail-source").filter({ hasText: `${name} (renamed)` })).toBeVisible();
 });
+
+// Phase 12: a Gmail source that signs in with Google consent. Saving stores the OAuth client (secret never shown);
+// connecting opens Google's page and asks for the address the browser lands on. The consent itself is not done
+// here (it would contact Google); integration tests cover it against a fake Gmail.
+test("admin adds a Gmail source and starts connecting the Google account", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await page.waitForTimeout(61_000); // per-IP sign-in rate limit shared with the other specs
+  ensureOrg();
+  const email = `e2e-gmail-${Date.now().toString(36)}@example.test`;
+  const password = "Copper-Meadow-Lantern-62";
+  const secret = await onboardAdmin(page, email, password);
+  const name = `Gmail ${Date.now().toString(36)}`;
+  const clientSecret = `GOCSPX-e2e-${Date.now().toString(36)}`;
+
+  await page.getByRole("link", { name: "Mail sources" }).click();
+  await page.getByRole("button", { name: "Add a mailbox" }).click();
+  await page.getByLabel("Mailbox type").selectOption("Gmail");
+  await expect(page.getByLabel("Gmail label")).toHaveValue("INBOX");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Mailbox address").fill("careers@example.test");
+  await page.getByRole("radio", { name: /Google account consent/ }).check();
+  await page.getByLabel("OAuth client ID").fill("123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com");
+  await page.getByLabel("OAuth client secret").fill(clientSecret);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByLabel("Authenticator code").fill(totp(secret, Date.now() + 30_000));
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+
+  const card = page.getByTestId("mail-source").filter({ hasText: name });
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/not connected/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(clientSecret);
+
+  // Connecting opens Google's consent page (read-only scope) and waits for the pasted address. Google itself is
+  // never contacted: the page is answered locally.
+  await context.route("https://accounts.google.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>consent</p>" }));
+  const popup = context.waitForEvent("page");
+  await card.getByRole("button", { name: "Connect Google account", exact: true }).click();
+  const google = await popup;
+  await google.waitForURL(/accounts\.google\.com/);
+  const url = new URL(google.url());
+  expect(url.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/gmail.readonly");
+  expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  await google.close();
+  const connect = card.getByTestId("google-connect");
+  await connect.getByLabel("Address after allowing access").fill("http://127.0.0.1/?state=forged&code=nope");
+  await connect.getByRole("button", { name: "Finish connecting" }).click();
+  await expect(connect.getByRole("alert")).toContainText(/does not belong to the consent/);
+});

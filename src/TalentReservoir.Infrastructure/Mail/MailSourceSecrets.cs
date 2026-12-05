@@ -14,6 +14,7 @@ namespace TalentReservoir.Infrastructure.Mail;
 public sealed class MailSourceSecrets(IDataProtectionProvider provider)
 {
     private const string Purpose = "TalentReservoir.MailSource.Secret.v1";
+    private const string PendingPurpose = "TalentReservoir.MailSource.AuthPending.v1";
 
     private IDataProtector For(Guid orgId, Guid sourceId) => provider.CreateProtector(Purpose, orgId.ToString(), sourceId.ToString());
 
@@ -32,6 +33,27 @@ public sealed class MailSourceSecrets(IDataProtectionProvider provider)
         }
     }
 
+    /// <summary>
+    /// A Google consent in progress (PKCE verifier, then the returned code). Unlike the credential, the API may read
+    /// it: it adds the code. Its own purpose, so it can never be swapped for the credential ciphertext.
+    /// </summary>
+    public byte[] ProtectPending(Guid orgId, Guid sourceId, MailAuthPending pending) =>
+        provider.CreateProtector(PendingPurpose, orgId.ToString(), sourceId.ToString()).Protect(JsonSerializer.SerializeToUtf8Bytes(pending));
+
+    public MailAuthPending UnprotectPending(Guid orgId, Guid sourceId, byte[]? cipher)
+    {
+        if (cipher is not { Length: > 0 }) return new MailAuthPending();
+        try
+        {
+            return JsonSerializer.Deserialize<MailAuthPending>(
+                provider.CreateProtector(PendingPurpose, orgId.ToString(), sourceId.ToString()).Unprotect(cipher)) ?? new MailAuthPending();
+        }
+        catch (Exception e) when (e is CryptographicException or JsonException)
+        {
+            return new MailAuthPending();
+        }
+    }
+
     /// <summary>Worker only: the source's full settings, secret included.</summary>
     public MailSourceConfig ConfigOf(MailSource source)
     {
@@ -43,6 +65,10 @@ public sealed class MailSourceSecrets(IDataProtectionProvider provider)
             ClientSecret = secret.ClientSecret,
             CertificatePfxBase64 = secret.CertificatePfxBase64,
             CertificatePassword = secret.CertificatePassword,
+            AuthMethod = source.AuthMethod,
+            PrivateKeyPem = secret.PrivateKeyPem,
+            PrivateKeyId = secret.PrivateKeyId,
+            RefreshToken = secret.RefreshToken,
         });
     }
 }

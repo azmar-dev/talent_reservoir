@@ -292,7 +292,10 @@ public sealed partial class MailSourceTester(
                            ?? throw new MailSourceException($"{source.Kind} sources are not available.", permanent: true);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(Timeout);
-            result = await provider.TestAsync(secrets.ConfigOf(source), cts.Token);
+            var config = secrets.ConfigOf(source);
+            if (source.AuthPendingEncrypted is { Length: > 0 } && provider is GmailMailSource gmail)
+                config = await CompleteConsentAsync(source, config, gmail, cts.Token);
+            result = await provider.TestAsync(config, cts.Token);
         }
         catch (MailSourceException e)
         {
@@ -321,8 +324,36 @@ public sealed partial class MailSourceTester(
         Log.Tested(logger, sourceId, result.Ok);
     }
 
+    /// <summary>
+    /// A Google consent came back (ADR 0019): trade its code for a refresh token and store it, once. The code is
+    /// single use, so the pending consent is cleared whatever happens. Conditional on config_version: settings
+    /// changed meanwhile mean this consent belongs to old settings.
+    /// </summary>
+    private async Task<MailSourceConfig> CompleteConsentAsync(MailSource source, MailSourceConfig config, GmailMailSource gmail, CancellationToken ct)
+    {
+        var pending = secrets.UnprotectPending(source.OrgId, source.Id, source.AuthPendingEncrypted);
+        await db.MailSources.Where(s => s.Id == source.Id && s.ConfigVersion == source.ConfigVersion)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.AuthPendingEncrypted, (byte[]?)null), CancellationToken.None);
+        if (pending is not { Code: { } code, Verifier: { } verifier })
+            throw new MailSourceException("The Google consent did not complete. Click \"Connect Google account\" again.", permanent: true);
+        var refresh = await gmail.ExchangeCodeAsync(config.Credentials, code, verifier, ct);
+        var stored = secrets.Unprotect(source.OrgId, source.Id, source.ConfigEncrypted) with { RefreshToken = refresh };
+        var cipher = secrets.Protect(source.OrgId, source.Id, stored);
+        var summary = $"Google account connected {clock.UtcNow:yyyy-MM-dd}";
+        var saved = await db.MailSources.Where(s => s.Id == source.Id && s.ConfigVersion == source.ConfigVersion)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(s => s.ConfigEncrypted, cipher)
+                .SetProperty(s => s.CredentialSummary, summary), CancellationToken.None);
+        if (saved == 0) throw new MailSourceException("The source's settings changed meanwhile. Connect again.", permanent: true);
+        Log.Consented(logger, source.Id);
+        return config with { Credentials = config.Credentials with { RefreshToken = refresh } };
+    }
+
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId}: Google consent stored.")]
+        public static partial void Consented(ILogger logger, Guid sourceId);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "Mail source {SourceId} connection test: ok = {Ok}.")]
         public static partial void Tested(ILogger logger, Guid sourceId, bool ok);
 

@@ -74,12 +74,14 @@ job_posts                               -- social publishing (doc 07, ADR 0017)
 mail_sources
   id, org_id, name (unique per org), kind: Graph | Gmail | Imap,
   address citext, enabled bool,
-  tenant_id, client_id                  -- non-secret provider ids (plain, so the API never decrypts, ADR 0009)
+  tenant_id, client_id                  -- non-secret provider ids (plain, so the API never decrypts, ADR 0009); Gmail: service-account email or OAuth client id
+  auth_method: AppCredentials | ServiceAccount | OAuthConsent   -- ADR 0019
+  auth_state_hash, auth_state_expires_at, auth_state_user_id, auth_pending_encrypted   -- a Google consent in progress (single-use state; PKCE verifier + code, encrypted)
   config_encrypted bytea                -- client secret / certificate OR oauth refresh token OR imap password (Data Protection; decrypted in the Worker only)
   credential_summary text               -- non-secret description shown in the UI
   config_version int                    -- bumped on mailbox/folder/credential change; Worker writes are conditional on it
   folder text default 'Inbox',
-  sync_state jsonb                      -- Graph folderId + next/deltaLink / Gmail historyId / IMAP UIDVALIDITY+lastUID
+  sync_state jsonb                      -- Graph folderId + next/deltaLink / Gmail labelId + phase + historyId + pageToken / IMAP UIDVALIDITY+lastUID
   mode: Live | Backfill | Both,
   backfill_before timestamptz null,     -- set when first enabled; messages before this go through backlog attribution
   next_sync_at, sync_lease_until, last_sync_at, last_success_at, last_error, consecutive_failures,

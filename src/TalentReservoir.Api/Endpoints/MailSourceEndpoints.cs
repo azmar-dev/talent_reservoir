@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +9,7 @@ using TalentReservoir.Application.Mail;
 using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Mail;
 using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Security;
@@ -36,6 +39,9 @@ public static partial class MailSourceEndpoints
         g.MapPost("/{id:guid}/disable", (Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct) => SetEnabledAsync(id, false, db, clock, audit, ct))
             .Produces<MailSourceView>().WithName("DisableMailSource");
         g.MapPost("/{id:guid}/resync", ResyncAsync).Produces<MailSourceView>().WithName("ResyncMailSource");
+        g.MapPost("/{id:guid}/google/connect", GoogleConnectAsync).Produces<GoogleConnectStart>().WithName("ConnectGoogleMailSource");
+        g.MapPost("/{id:guid}/google/complete", GoogleCompleteAsync).Validate<GoogleCompleteRequest>().Produces<MailSourceView>(StatusCodes.Status202Accepted)
+            .WithName("CompleteGoogleMailSource");
         g.MapGet("/{id:guid}/messages", ListMessagesAsync).Produces<List<MailMessageRow>>().WithName("ListMailSourceMessages");
         return app;
     }
@@ -60,7 +66,7 @@ public static partial class MailSourceEndpoints
     {
         if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         if (await NameTakenAsync(db, req.Name, null, ct)) return Invalid("name", "Another mail source has this name.");
-        var secret = Secret(req.Credentials!, required: true, clock.UtcNow);
+        var secret = req.Kind == MailSourceKind.Gmail ? GmailSecret(req.Gmail!, null, clock.UtcNow) : Secret(req.Credentials!, required: true, clock.UtcNow);
         if (secret.Error is { } error) return Invalid(error.Field, error.Message);
 
         var source = new MailSource
@@ -72,8 +78,9 @@ public static partial class MailSourceEndpoints
             Address = req.Address.Trim(),
             Folder = req.Folder.Trim(),
             Mode = req.Mode,
-            TenantId = req.Credentials!.TenantId.Trim(),
-            ClientId = req.Credentials.ClientId.Trim(),
+            TenantId = req.Kind == MailSourceKind.Gmail ? null : req.Credentials!.TenantId.Trim(),
+            ClientId = req.Kind == MailSourceKind.Gmail ? secret.ClientId : req.Credentials!.ClientId.Trim(),
+            AuthMethod = req.Kind == MailSourceKind.Gmail ? req.Gmail!.Method : MailAuthMethod.AppCredentials,
             CredentialSummary = secret.Summary,
         };
         source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value!);
@@ -91,10 +98,26 @@ public static partial class MailSourceEndpoints
         var mailboxChanged = !string.Equals(source.Address, req.Address.Trim(), StringComparison.OrdinalIgnoreCase)
                              || !string.Equals(source.Folder, req.Folder.Trim(), StringComparison.Ordinal);
         // Pointing the credential at another mailbox is as sensitive as changing the credential (review M2).
-        if ((req.Credentials is not null || mailboxChanged) && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        if ((req.Credentials is not null || req.Gmail is not null || mailboxChanged) && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         if (await NameTakenAsync(db, req.Name, id, ct)) return Invalid("name", "Another mail source has this name.");
         var credentialsChanged = false;
-        if (req.Credentials is { } c)
+        if (source.Kind == MailSourceKind.Gmail && req.Gmail is { } gc)
+        {
+            var secret = GmailSecret(gc, source, clock.UtcNow);
+            if (secret.Error is { } error) return Invalid(error.Field, error.Message);
+            if (secret.Value is not null)
+            {
+                source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value);
+                source.CredentialSummary = secret.Summary;
+                source.ClientId = secret.ClientId;
+                source.AuthMethod = gc.Method;
+                source.AuthPendingEncrypted = null;
+                source.AuthStateHash = null;
+                credentialsChanged = true;
+                audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString());
+            }
+        }
+        else if (source.Kind == MailSourceKind.Graph && req.Credentials is { } c)
         {
             // An empty secret and certificate keep the stored one: the API never decrypts it (ADR 0003).
             var secret = Secret(c, required: false, clock.UtcNow);
@@ -178,7 +201,7 @@ public static partial class MailSourceEndpoints
         {
             if (enabled && !source.CanEnable)
                 return Problem(StatusCodes.Status409Conflict, "test_required", "Run a successful connection test before enabling the source.");
-            if (enabled && source.Kind != MailSourceKind.Graph)
+            if (enabled && source.Kind is not (MailSourceKind.Graph or MailSourceKind.Gmail))
                 return Problem(StatusCodes.Status409Conflict, "kind_unavailable", $"{source.Kind} sources are not available yet.");
             var now = clock.UtcNow;
             source.Enabled = enabled;
@@ -193,6 +216,108 @@ public static partial class MailSourceEndpoints
         }
         return TypedResults.Ok(await ViewAsync(db, source, ct));
     }
+
+    /// <summary>
+    /// Starts the Google consent (ADR 0019): a single-use state bound to this admin, and a PKCE verifier kept
+    /// encrypted. Returns the link the admin opens; Google then sends the browser to the loopback address, which the
+    /// admin pastes back into <see cref="GoogleCompleteAsync"/>.
+    /// </summary>
+    private static async Task<IResult> GoogleConnectAsync(Guid id, AppDbContext db, IClock clock, AuditLog audit, MailSourceSecrets secrets,
+        ICurrentRequest current, TalentReservoirSettings settings, HttpContext http, CancellationToken ct)
+    {
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        if (source is not { Kind: MailSourceKind.Gmail, AuthMethod: MailAuthMethod.OAuthConsent, ClientId: { Length: > 0 } clientId })
+            return Problem(StatusCodes.Status409Conflict, "not_oauth", "Only Gmail sources that sign in with Google consent can be connected.");
+        var state = Base64Url(RandomNumberGenerator.GetBytes(32));
+        var verifier = Base64Url(RandomNumberGenerator.GetBytes(32));
+        var challenge = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        source.AuthStateHash = SHA256.HashData(Encoding.ASCII.GetBytes(state));
+        source.AuthStateExpiresAt = clock.UtcNow + MailSource.AuthorizeLifetime;
+        source.AuthStateUserId = current.UserId;
+        source.AuthPendingEncrypted = secrets.ProtectPending(source.OrgId, source.Id, new MailAuthPending { Verifier = verifier });
+        audit.Record(AuditActions.MailSourceConsentStarted, "mail_source", source.Id.ToString());
+        await db.SaveChangesAsync(ct);
+        var url = GoogleConsent.AuthorizeUrl(settings.Google, clientId, source.Address, state, challenge);
+        return TypedResults.Ok(new GoogleConnectStart(url.AbsoluteUri, settings.Google.RedirectUri));
+    }
+
+    /// <summary>
+    /// The admin pasted the address Google sent the browser to. The state must be this admin's, unexpired and
+    /// unused; the code is kept encrypted and the Worker trades it for a refresh token during the connection test,
+    /// which starts now (the API never contacts Google, ADR 0003).
+    /// </summary>
+    private static async Task<IResult> GoogleCompleteAsync(Guid id, GoogleCompleteRequest req, AppDbContext db, IClock clock, AuditLog audit,
+        MailSourceSecrets secrets, ICurrentRequest current, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        var query = ParseReturn(req.ReturnUrl);
+        var given = SHA256.HashData(Encoding.ASCII.GetBytes(query.GetValueOrDefault("state") ?? ""));
+        if (source is not { AuthStateHash: { } expected } || !CryptographicOperations.FixedTimeEquals(given, expected)
+            || source.AuthStateUserId != current.UserId
+            || source.AuthStateExpiresAt is not { } expires || expires < clock.UtcNow)
+            return Problem(StatusCodes.Status400BadRequest, "invalid_state",
+                "This address does not belong to the consent started here, has expired or was already used. Click \"Connect Google account\" again.");
+
+        // Single use, whatever happens next.
+        source.AuthStateHash = null;
+        source.AuthStateExpiresAt = null;
+        if (query.GetValueOrDefault("code") is not { Length: > 0 and <= 2048 } code)
+        {
+            source.AuthPendingEncrypted = null;
+            audit.Record(AuditActions.MailSourceConsentFailed, "mail_source", source.Id.ToString());
+            await db.SaveChangesAsync(ct);
+            return Problem(StatusCodes.Status400BadRequest, "consent_failed", query.GetValueOrDefault("error") == "access_denied"
+                ? "The consent was cancelled or permission was not given."
+                : "The address has no authorization code. Copy the whole address from the browser after allowing access.");
+        }
+        var pending = secrets.UnprotectPending(source.OrgId, source.Id, source.AuthPendingEncrypted);
+        if (pending.Verifier is null)
+            return Problem(StatusCodes.Status400BadRequest, "invalid_state", "The consent could not be resumed. Click \"Connect Google account\" again.");
+        source.AuthPendingEncrypted = secrets.ProtectPending(source.OrgId, source.Id, pending with { Code = code });
+        // A new consent is a credential change: it must pass a test before the source runs (ADR 0009 §6).
+        source.ConfigVersion++;
+        source.Enabled = false;
+        source.LastError = null;
+        source.ConsecutiveFailures = 0;
+        source.TestStatus = MailSourceTestStatus.Pending;
+        source.TestRequestedAt = clock.UtcNow;
+        source.TestCompletedAt = null;
+        source.TestMessage = null;
+        source.TestLeaseUntil = null;
+        audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString(), new { consent = true });
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Json(await ViewAsync(db, source, ct), statusCode: StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>The query of the pasted loopback address (only its query is used; the host is not trusted).</summary>
+    private static Dictionary<string, string> ParseReturn(string url)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var q = url.Trim();
+        var i = q.IndexOf('?', StringComparison.Ordinal);
+        if (i >= 0) q = q[(i + 1)..];
+        var hash = q.IndexOf('#', StringComparison.Ordinal);
+        if (hash >= 0) q = q[..hash];
+        foreach (var pair in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=', StringComparison.Ordinal);
+            if (eq <= 0) continue;
+            try
+            {
+                result.TryAdd(Uri.UnescapeDataString(pair[..eq].Replace('+', ' ')), Uri.UnescapeDataString(pair[(eq + 1)..].Replace('+', ' ')));
+            }
+            catch (UriFormatException)
+            {
+                // ignore a malformed pair
+            }
+        }
+        return result;
+    }
+
+    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>Reads the whole folder again; messages already stored are skipped (unique keys), so nothing is duplicated.</summary>
     private static async Task<IResult> ResyncAsync(Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct)
@@ -235,7 +360,7 @@ public static partial class MailSourceEndpoints
         View(s, (await StatsAsync(db, [s.Id], ct)).GetValueOrDefault(s.Id));
 
     private static MailSourceView View(MailSource s, Stats? stats) => new(
-        s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.TenantId, s.ClientId, s.CredentialSummary, s.BackfillBefore,
+        s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.TenantId, s.ClientId, s.AuthMethod, s.CredentialSummary, s.BackfillBefore,
         s.LastSyncAt, s.LastSuccessAt, s.LastError, s.ConsecutiveFailures, s.NextSyncAt,
         s.TestStatus, s.TestMessage, s.TestRequestedAt, s.TestCompletedAt,
         stats?.Messages ?? 0, stats?.LastReceivedAt, s.CreatedAt, s.UpdatedAt);
@@ -246,7 +371,42 @@ public static partial class MailSourceEndpoints
         return db.MailSources.AnyAsync(s => s.Name == n && s.Id != except, ct);
     }
 
-    private sealed record SecretResult(MailSecret? Value, string? Summary, (string Field, string Message)? Error);
+    private sealed record SecretResult(MailSecret? Value, string? Summary, (string Field, string Message)? Error, string? ClientId = null);
+
+    /// <summary>
+    /// The Gmail credential from the request (ADR 0019). A service account needs its JSON key; an OAuth client needs
+    /// its ID and secret, and is connected afterwards. On update, everything empty with the same method keeps the
+    /// stored credential (the API cannot decrypt it to merge, ADR 0003).
+    /// </summary>
+    private static SecretResult GmailSecret(GmailCredentialsRequest req, MailSource? existing, DateTimeOffset now)
+    {
+        var keep = existing is not null && existing.AuthMethod == req.Method;
+        if (req.Method == MailAuthMethod.ServiceAccount)
+        {
+            if (Blank(req.ServiceAccountJson) is not { } json)
+                return keep ? new(null, null, null) : new(null, null, ("gmail.serviceAccountJson", "Upload the service account's JSON key."));
+            try
+            {
+                var key = GoogleKeyInspector.Read(json);
+                return new(new MailSecret { PrivateKeyPem = key.PrivateKeyPem, PrivateKeyId = key.PrivateKeyId },
+                    $"Service account key {key.PrivateKeyId[..Math.Min(8, key.PrivateKeyId.Length)]}…, saved {now:yyyy-MM-dd}", null, key.ClientEmail);
+            }
+            catch (MailSourceException e)
+            {
+                return new(null, null, ("gmail.serviceAccountJson", e.Message));
+            }
+        }
+        var clientId = Blank(req.ClientId);
+        var clientSecret = Blank(req.ClientSecret);
+        if (clientSecret is null)
+        {
+            if (keep && (clientId is null || string.Equals(clientId, existing!.ClientId, StringComparison.Ordinal))) return new(null, null, null);
+            return new(null, null, ("gmail.clientSecret", "Enter the OAuth client secret."));
+        }
+        if (clientId is null) return new(null, null, ("gmail.clientId", "Enter the OAuth client ID."));
+        // A new client means a new consent: the stored refresh token belonged to the old one.
+        return new(new MailSecret { ClientSecret = clientSecret }, "OAuth client saved; Google account not connected", null, clientId);
+    }
 
     /// <summary>The new secret from the request (null Value: none given), checked and described for the UI.</summary>
     private static SecretResult Secret(GraphCredentialsRequest req, bool required, DateTimeOffset now)
@@ -279,7 +439,7 @@ public static partial class MailSourceEndpoints
 
     public sealed record MailSourceView(
         Guid Id, string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode, bool Enabled, bool CanEnable,
-        string? TenantId, string? ClientId, string? CredentialSummary, DateTimeOffset? BackfillBefore,
+        string? TenantId, string? ClientId, MailAuthMethod AuthMethod, string? CredentialSummary, DateTimeOffset? BackfillBefore,
         DateTimeOffset? LastSyncAt, DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures, DateTimeOffset? NextSyncAt,
         MailSourceTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt,
         int MessageCount, DateTimeOffset? LastMessageAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
@@ -295,10 +455,34 @@ public static partial class MailSourceEndpoints
         public override string ToString() => $"GraphCredentialsRequest {{ TenantId = {TenantId}, ClientId = {ClientId} }}";
     }
 
-    public sealed record CreateMailSourceRequest(string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode, GraphCredentialsRequest? Credentials);
+    /// <param name="Method">ServiceAccount (Google Workspace, domain-wide delegation) or OAuthConsent.</param>
+    /// <param name="ServiceAccountJson">Write-only: the service account's JSON key file.</param>
+    /// <param name="ClientId">OAuth consent: the "Desktop app" OAuth client ID.</param>
+    /// <param name="ClientSecret">Write-only: the OAuth client secret.</param>
+    public sealed record GmailCredentialsRequest(MailAuthMethod Method, string? ServiceAccountJson, string? ClientId, string? ClientSecret)
+    {
+        public override string ToString() => $"GmailCredentialsRequest {{ Method = {Method}, ClientId = {ClientId} }}";
+    }
 
-    /// <param name="Credentials">Null keeps the stored credentials. Changing them needs step-up.</param>
-    public sealed record UpdateMailSourceRequest(string Name, string Address, string Folder, MailSourceMode Mode, GraphCredentialsRequest? Credentials);
+    /// <param name="Credentials">Microsoft 365 (Graph) sources.</param>
+    /// <param name="Gmail">Gmail sources.</param>
+    public sealed record CreateMailSourceRequest(string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode,
+        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null);
+
+    /// <param name="Credentials">Graph: null keeps the stored credentials. Changing them needs step-up.</param>
+    /// <param name="Gmail">Gmail: null keeps the stored credential. Changing it needs step-up.</param>
+    public sealed record UpdateMailSourceRequest(string Name, string Address, string Folder, MailSourceMode Mode,
+        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null);
+
+    /// <param name="Url">Open this in the browser and sign in with the mailbox's Google account.</param>
+    /// <param name="RedirectUri">Where Google sends the browser afterwards; paste that whole address back.</param>
+    public sealed record GoogleConnectStart(string Url, string RedirectUri);
+
+    /// <param name="ReturnUrl">The whole address the browser landed on after the consent.</param>
+    public sealed record GoogleCompleteRequest(string ReturnUrl)
+    {
+        public override string ToString() => "GoogleCompleteRequest { *** }";
+    }
 
     // ---- validation ------------------------------------------------------------------------------
 
@@ -340,9 +524,10 @@ public static partial class MailSourceEndpoints
         public CreateMailSourceValidator()
         {
             Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
-            RuleFor(x => x.Kind).Equal(MailSourceKind.Graph).WithErrorCode("kind_unavailable")
-                .WithMessage("Only Microsoft 365 (Graph) sources are available in this version.");
-            RuleFor(x => x.Credentials).NotNull().SetValidator(new GraphCredentialsValidator()!);
+            RuleFor(x => x.Kind).Must(k => k is MailSourceKind.Graph or MailSourceKind.Gmail).WithErrorCode("kind_unavailable")
+                .WithMessage("Only Microsoft 365 and Gmail sources are available in this version.");
+            RuleFor(x => x.Credentials).NotNull().SetValidator(new GraphCredentialsValidator()!).When(x => x.Kind == MailSourceKind.Graph);
+            RuleFor(x => x.Gmail).NotNull().SetValidator(new GmailCredentialsValidator()!).When(x => x.Kind == MailSourceKind.Gmail);
         }
     }
 
@@ -352,6 +537,28 @@ public static partial class MailSourceEndpoints
         {
             Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
             RuleFor(x => x.Credentials).SetValidator(new GraphCredentialsValidator()!).When(x => x.Credentials is not null);
+            RuleFor(x => x.Gmail).SetValidator(new GmailCredentialsValidator()!).When(x => x.Gmail is not null);
         }
     }
+
+    public sealed class GmailCredentialsValidator : AbstractValidator<GmailCredentialsRequest>
+    {
+        public GmailCredentialsValidator()
+        {
+            RuleFor(x => x.Method).Must(m => m is MailAuthMethod.ServiceAccount or MailAuthMethod.OAuthConsent)
+                .WithMessage("Choose a service account or Google consent.");
+            RuleFor(x => x.ServiceAccountJson).MaximumLength(GoogleKeyInspector.MaxJsonLength);
+            RuleFor(x => x.ClientId).MaximumLength(255).Must(c => string.IsNullOrWhiteSpace(c) || GoogleClientId().IsMatch(c.Trim()))
+                .WithMessage("Enter the OAuth client ID (it ends with .apps.googleusercontent.com).");
+            RuleFor(x => x.ClientSecret).MaximumLength(256).Must(NoControlChars).WithMessage("The client secret contains invalid characters.");
+        }
+    }
+
+    public sealed class GoogleCompleteValidator : AbstractValidator<GoogleCompleteRequest>
+    {
+        public GoogleCompleteValidator() => RuleFor(x => x.ReturnUrl).NotEmpty().MaximumLength(4096).Must(NoControlChars);
+    }
+
+    [GeneratedRegex(@"^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$")]
+    private static partial Regex GoogleClientId();
 }

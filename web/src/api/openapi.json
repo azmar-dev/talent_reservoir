@@ -1940,6 +1940,88 @@
         }
       }
     },
+    "/api/admin/mail-sources/{id}/google/connect": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "ConnectGoogleMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConnectStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mail-sources/{id}/google/complete": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "CompleteGoogleMailSource",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/mail-sources/{id}/messages": {
       "get": {
         "tags": [
@@ -6733,6 +6815,16 @@
                 "$ref": "#/components/schemas/GraphCredentialsRequest"
               }
             ]
+          },
+          "gmail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GmailCredentialsRequest"
+              }
+            ]
           }
         }
       },
@@ -7478,6 +7570,64 @@
         "type": "object",
         "properties": {
           "email": {
+            "type": "string"
+          }
+        }
+      },
+      "GmailCredentialsRequest": {
+        "required": [
+          "method",
+          "serviceAccountJson",
+          "clientId",
+          "clientSecret"
+        ],
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/MailAuthMethod"
+          },
+          "serviceAccountJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GoogleCompleteRequest": {
+        "required": [
+          "returnUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "returnUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "GoogleConnectStart": {
+        "required": [
+          "url",
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "redirectUri": {
             "type": "string"
           }
         }
@@ -8551,6 +8701,13 @@
           "EnrolmentRequired"
         ]
       },
+      "MailAuthMethod": {
+        "enum": [
+          "AppCredentials",
+          "ServiceAccount",
+          "OAuthConsent"
+        ]
+      },
       "MailMessageRow": {
         "required": [
           "id",
@@ -8663,6 +8820,7 @@
           "canEnable",
           "tenantId",
           "clientId",
+          "authMethod",
           "credentialSummary",
           "backfillBefore",
           "lastSyncAt",
@@ -8717,6 +8875,9 @@
               "null",
               "string"
             ]
+          },
+          "authMethod": {
+            "$ref": "#/components/schemas/MailAuthMethod"
           },
           "credentialSummary": {
             "type": [
@@ -11198,6 +11359,16 @@
               },
               {
                 "$ref": "#/components/schemas/GraphCredentialsRequest"
+              }
+            ]
+          },
+          "gmail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GmailCredentialsRequest"
               }
             ]
           }

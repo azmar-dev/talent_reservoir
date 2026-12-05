@@ -56,6 +56,9 @@ public sealed class TalentReservoirSettings
     public Uri GraphApiUrl { get; init; } = new("https://graph.microsoft.com/v1.0/");
     public Uri GraphLoginUrl { get; init; } = new("https://login.microsoftonline.com/");
 
+    /// <summary>Google endpoints for Gmail sources (ADR 0019). Server config only; tests point them at a fake.</summary>
+    public Mail.GoogleApiSettings Google { get; init; } = Mail.GoogleApiSettings.Default;
+
     /// <summary>Facebook and LinkedIn endpoints and versions (doc 07, ADR 0017). Server config only; tests point them at fakes.</summary>
     public SocialSettings Social { get; init; } = new();
 
@@ -111,6 +114,11 @@ public sealed class TalentReservoirSettings
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
             GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),
             GraphLoginUrl = Get("GRAPH_LOGIN_URL") is { Length: > 0 } loginUrl ? new Uri(loginUrl.TrimEnd('/') + "/") : new Uri("https://login.microsoftonline.com/"),
+            Google = new Mail.GoogleApiSettings(
+                Get("GMAIL_URL") is { Length: > 0 } gmailUrl ? new Uri(gmailUrl.TrimEnd('/') + "/") : Mail.GoogleApiSettings.Default.GmailBase,
+                Get("GOOGLE_TOKEN_URL") is { Length: > 0 } gTok ? new Uri(gTok) : Mail.GoogleApiSettings.Default.TokenUrl,
+                Get("GOOGLE_AUTH_URL") is { Length: > 0 } gAuth ? new Uri(gAuth) : Mail.GoogleApiSettings.Default.AuthorizeUrl,
+                Get("GOOGLE_REDIRECT_URI") is { Length: > 0 } gRedir ? gRedir : Mail.GoogleApiSettings.Default.RedirectUri),
             Social = new SocialSettings
             {
                 FacebookGraphUrl = Get("FACEBOOK_GRAPH_URL") is { Length: > 0 } fbg ? new Uri(fbg.TrimEnd('/') + "/") : new SocialSettings().FacebookGraphUrl,

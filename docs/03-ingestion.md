@@ -25,8 +25,9 @@ All sources are **read-only**. Admins add, edit, test and enable sources in the 
 
 ### 1.2 Gmail API
 
-- Workspace: service account with domain-wide delegation, scope `gmail.readonly`, impersonating the mailbox. Personal Gmail: OAuth installed-app flow done once by an admin in the UI (loopback redirect). The refresh token is stored encrypted.
-- Sync with `users.history.list` from the stored `historyId`. The first run uses `messages.list`.
+- Workspace: service account with domain-wide delegation, scope `gmail.readonly`, impersonating the mailbox. Personal Gmail (or Workspace without a service account): OAuth installed-app flow done once by an admin in the UI (loopback redirect, PKCE; the admin pastes the address the browser lands on). The refresh token is stored encrypted. Details: ADR 0019.
+- Sync with `users.history.list` from the stored `historyId` (`messageAdded` and `labelAdded` for the configured label). The first run notes the profile's `historyId`, then lists the label with `messages.list`. An expired position (404) lists the label again; stored messages are skipped.
+- The "folder" is a Gmail label: `INBOX` or a user label found by name. Message structure comes from `messages.get` as JSON (`format=full`, body data excluded), so nothing parses MIME (rule 1). Attachments are addressed by part ID, because Gmail's attachment IDs change between reads; files inside an attached email (`message/rfc822`) count, depth ≤ 2.
 
 ### 1.3 Generic IMAP (MailKit)
 

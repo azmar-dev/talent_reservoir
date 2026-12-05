@@ -872,6 +872,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mail-sources/{id}/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConnectGoogleMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mail-sources/{id}/google/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteGoogleMailSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/mail-sources/{id}/messages": {
         parameters: {
             query?: never;
@@ -2445,6 +2477,7 @@ export interface components {
             folder: string;
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
+            gmail?: null | components["schemas"]["GmailCredentialsRequest"];
         };
         CreatePostRequest: {
             channel: string;
@@ -2618,6 +2651,19 @@ export interface components {
         };
         ForgotPasswordRequest: {
             email: string;
+        };
+        GmailCredentialsRequest: {
+            method: components["schemas"]["MailAuthMethod"];
+            serviceAccountJson: null | string;
+            clientId: null | string;
+            clientSecret: null | string;
+        };
+        GoogleCompleteRequest: {
+            returnUrl: string;
+        };
+        GoogleConnectStart: {
+            url: string;
+            redirectUri: string;
         };
         GraphCredentialsRequest: {
             tenantId: string;
@@ -2866,6 +2912,8 @@ export interface components {
         };
         /** @enum {unknown} */
         LoginStatus: "SignedIn" | "TwoFactorRequired" | "EnrolmentRequired";
+        /** @enum {unknown} */
+        MailAuthMethod: "AppCredentials" | "ServiceAccount" | "OAuthConsent";
         MailMessageRow: {
             /** Format: uuid */
             id: string;
@@ -2902,6 +2950,7 @@ export interface components {
             canEnable: boolean;
             tenantId: null | string;
             clientId: null | string;
+            authMethod: components["schemas"]["MailAuthMethod"];
             credentialSummary: null | string;
             /** Format: date-time */
             backfillBefore: null | string;
@@ -3503,6 +3552,7 @@ export interface components {
             folder: string;
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
+            gmail?: null | components["schemas"]["GmailCredentialsRequest"];
         };
         UserSummary: {
             /** Format: uuid */
@@ -5039,6 +5089,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+        };
+    };
+    ConnectGoogleMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleConnectStart"];
+                };
+            };
+        };
+    };
+    CompleteGoogleMailSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSourceView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

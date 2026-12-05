@@ -21,7 +21,8 @@ internal sealed class MailSourceConfiguration : IEntityTypeConfiguration<MailSou
         b.Property(x => x.Address).IsRequired().HasColumnType("citext").HasMaxLength(320);
         b.Property(x => x.Folder).IsRequired().HasMaxLength(MailSource.MaxFolderLength).HasDefaultValue("Inbox");
         b.Property(x => x.TenantId).HasMaxLength(253);
-        b.Property(x => x.ClientId).HasMaxLength(64);
+        b.Property(x => x.ClientId).HasMaxLength(255); // Google client ids and service-account emails are long
+        b.Property(x => x.AuthMethod).HasConversion<string>().HasMaxLength(16);
         b.Property(x => x.ConfigEncrypted).IsRequired();
         b.Property(x => x.ConfigVersion).HasDefaultValue(1).IsConcurrencyToken();
         b.Property(x => x.CredentialSummary).HasMaxLength(200);

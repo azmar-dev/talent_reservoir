@@ -45,6 +45,15 @@ public sealed record MailCredentials
     public string? CertificatePfxBase64 { get; init; }
     public string? CertificatePassword { get; init; }
 
+    public MailAuthMethod AuthMethod { get; init; } = MailAuthMethod.AppCredentials;
+
+    /// <summary>Google service account: its RSA private key (PEM) and key id. ClientId holds its email.</summary>
+    public string? PrivateKeyPem { get; init; }
+    public string? PrivateKeyId { get; init; }
+
+    /// <summary>Google OAuth consent: the refresh token. ClientId/ClientSecret are the OAuth client's.</summary>
+    public string? RefreshToken { get; init; }
+
     public override string ToString() => "MailCredentials { *** }";
 }
 
@@ -54,8 +63,20 @@ public sealed record MailSecret
     public string? ClientSecret { get; init; }
     public string? CertificatePfxBase64 { get; init; }
     public string? CertificatePassword { get; init; }
+    public string? PrivateKeyPem { get; init; }
+    public string? PrivateKeyId { get; init; }
+    public string? RefreshToken { get; init; }
 
     public override string ToString() => "MailSecret { *** }";
+}
+
+/// <summary>A Google OAuth consent in progress (encrypted; the API may read it, unlike <see cref="MailSecret"/>).</summary>
+public sealed record MailAuthPending
+{
+    public string? Verifier { get; init; }
+    public string? Code { get; init; }
+
+    public override string ToString() => "MailAuthPending { *** }";
 }
 
 public sealed record SyncBatch(IReadOnlyList<RemoteMessage> Messages, string? NextState, bool HasMore);

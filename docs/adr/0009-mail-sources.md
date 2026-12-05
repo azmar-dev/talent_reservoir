@@ -49,7 +49,7 @@ Phase 3 connects CV mailboxes (doc 03 §1, doc 10). Several points were open or 
    - The Worker never parses MIME (rule 1), so `.eml` `$value` content of item attachments is not used.
 10. **Live attribution** uses the Phase 2 resolver (ADR 0008 §3), now `JobCodeResolver`, which is shared by the API's subject tester and the Worker. It tries the subject, then the body preview. Several different jobs at the same confidence count as ambiguous and give no match ("Needs attribution").
 11. **Permissions (doc 03 §1.1 correction):** with RBAC for Applications, `Mail.Read` must **not** be consented in Entra ID. Entra grants are tenant-wide and are added to the Exchange-scoped grant, not narrowed by it. `deploy/README-graph.md` gives the steps.
-12. **Only Microsoft 365 sources can be created** until Phase 12. Gmail and IMAP are stubs that fail their test and cannot be enabled.
+12. **Only Microsoft 365 sources can be created** until Phase 12. Gmail was added in Phase 12 (ADR 0019); IMAP is a stub until Phase 13.
 
 13. **Security review (2026-12-04):** no Critical findings. The fixes:
     - **H1, one email must never block a mailbox.** Provider text is cleaned with `MailText`: controls and bidi/invisible marks removed, lone surrogates replaced, and text cut at whole characters. Malformed JSON items are skipped. If a message's attachments cannot be listed, it is stored with `attachments_listed = false`, and Phase 4 lists them again. If the database refuses a page, its messages are stored one by one and the position still advances.

@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -99,8 +99,14 @@ function SourceCard({ source: s }: { source: MailSource }) {
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <Item label={t("admin.sources.mode")} value={t(`admin.sources.modes.${s.mode}`)} />
               <Item label={t("admin.sources.credential")} value={s.credentialSummary ?? "—"} />
-              <Item label={t("admin.sources.tenantId")} value={s.tenantId ?? "—"} mono />
-              <Item label={t("admin.sources.clientId")} value={s.clientId ?? "—"} mono />
+              {s.kind === "Gmail" ? (
+                <Item label={s.authMethod === "ServiceAccount" ? t("admin.sources.serviceAccount") : t("admin.sources.oauthClientId")} value={s.clientId ?? "—"} mono />
+              ) : (
+                <>
+                  <Item label={t("admin.sources.tenantId")} value={s.tenantId ?? "—"} mono />
+                  <Item label={t("admin.sources.clientId")} value={s.clientId ?? "—"} mono />
+                </>
+              )}
               <Item label={t("admin.sources.lastSuccess")} value={formatDateTime(s.lastSuccessAt, me?.timeZone)} />
               <Item label={t("admin.sources.messages")} value={`${s.messageCount}${s.lastMessageAt ? ` · ${formatDateTime(s.lastMessageAt, me?.timeZone)}` : ""}`} />
               {s.backfillBefore && <Item label={t("admin.sources.backfillBefore")} value={formatDateTime(s.backfillBefore, me?.timeZone)} />}
@@ -119,6 +125,7 @@ function SourceCard({ source: s }: { source: MailSource }) {
               {s.testMessage && <p className={s.testStatus === "Failed" ? "text-danger" : "text-muted-foreground"}>{s.testMessage}</p>}
               {!s.enabled && !s.canEnable && <p className="text-xs text-muted-foreground">{t("admin.sources.testFirst")}</p>}
             </div>
+            {s.kind === "Gmail" && s.authMethod === "OAuthConsent" && <GoogleConnect source={s} />}
             {error && <Alert>{error}</Alert>}
             <div className="flex flex-wrap items-center gap-2">
               <HelpButton topic="sources.actions" label={t("admin.sources.actionsLabel")} />
@@ -156,6 +163,72 @@ function SourceCard({ source: s }: { source: MailSource }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Google consent (ADR 0019): open Google's page, allow read-only access with the mailbox's account, then paste the
+ * address the browser ends up on. The Worker finishes the connection during the connection test that follows.
+ */
+function GoogleConnect({ source: s }: { source: MailSource }) {
+  const { t } = useTranslation();
+  const stepUp = useStepUp();
+  const queryClient = useQueryClient();
+  const [started, setStarted] = useState<{ url: string; redirectUri: string } | null>(null);
+  const [returnUrl, setReturnUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const returnId = useId();
+  const path = { params: { path: { id: s.id } } };
+  const connect = useMutation({
+    mutationFn: () => stepUp(() => call(() => api.POST("/api/admin/mail-sources/{id}/google/connect", path))),
+    onSuccess: (r) => {
+      setError(null);
+      setStarted(r);
+      window.open(r.url, "_blank", "noopener,noreferrer");
+    },
+    onError: (e) => !isCancelled(e) && setError(e.message),
+  });
+  const complete = useMutation({
+    mutationFn: () => call(() => api.POST("/api/admin/mail-sources/{id}/google/complete", { ...path, body: { returnUrl } })),
+    onSuccess: () => {
+      setStarted(null);
+      setReturnUrl("");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "mail-sources"] });
+    },
+    onError: (e) => setError(e.message),
+  });
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm" data-testid="google-connect">
+      <div className="flex flex-wrap items-center gap-2">
+        <HelpButton topic="sources.googleConnect" label={t("admin.sources.googleConnect")} />
+        <Button size="sm" variant="outline" disabled={connect.isPending} onClick={() => connect.mutate()}>
+          {t("admin.sources.googleConnect")}
+        </Button>
+      </div>
+      {started && (
+        <>
+          <p className="text-muted-foreground">{t("admin.sources.googleSteps", { redirect: started.redirectUri })}</p>
+          <p>
+            <a className="text-primary underline" href={started.url} target="_blank" rel="noopener noreferrer">
+              {t("admin.sources.googleOpenAgain")}
+            </a>
+          </p>
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center gap-1 font-medium">
+              <label htmlFor={returnId}>{t("admin.sources.googleReturnUrl")}</label>
+              <HelpButton topic="sources.googleReturnUrl" label={t("admin.sources.googleReturnUrl")} />
+            </span>
+            <Input id={returnId} autoComplete="off" spellCheck={false} placeholder={`${started.redirectUri}/?state=…&code=…`} value={returnUrl} onChange={(e) => setReturnUrl(e.target.value)} />
+          </div>
+          <div>
+            <Button size="sm" disabled={complete.isPending || returnUrl.trim() === ""} onClick={() => complete.mutate()}>
+              {t("admin.sources.googleFinish")}
+            </Button>
+          </div>
+        </>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
   );
 }
 
@@ -218,6 +291,7 @@ function Messages({ id }: { id: string }) {
 }
 
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const GOOGLE_CLIENT = /^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/;
 const DOMAIN = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+$/;
 
 function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => void }) {
@@ -228,20 +302,43 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
   const [formError, setFormError] = useState<string | null>(null);
   const [credentialType, setCredentialType] = useState<"certificate" | "secret">(source?.credentialSummary?.startsWith("Client secret") ? "secret" : "certificate");
   const [changeCredentials, setChangeCredentials] = useState(!editing);
+  const [kind, setKind] = useState<"Graph" | "Gmail">(source?.kind === "Gmail" ? "Gmail" : "Graph");
+  const [gmailMethod, setGmailMethod] = useState<"ServiceAccount" | "OAuthConsent">(source?.authMethod === "OAuthConsent" ? "OAuthConsent" : "ServiceAccount");
+  const kindId = useId();
+  // The resolver may outlive a render: it reads the current choices through a ref.
+  const choices = useRef({ kind, gmailMethod, changeCredentials });
+  choices.current = { kind, gmailMethod, changeCredentials };
 
-  const schema = z.object({
-    name: z.string().trim().min(1, t("validation.required")).max(100),
-    address: z.email(t("validation.email")),
-    folder: z.string().trim().min(1, t("validation.required")).max(200),
-    mode: z.enum(["Both", "Live", "Backfill"]),
-    credentials: z.object({
-      tenantId: z.string().trim().refine((v) => GUID.test(v) || DOMAIN.test(v), t("admin.sources.tenantIdInvalid")),
-      clientId: z.string().trim().regex(GUID, t("admin.sources.clientIdInvalid")),
-      clientSecret: z.string().max(1024),
-      certificatePfxBase64: z.string(),
-      certificatePassword: z.string().max(256),
-    }),
-  });
+  const schema = z
+    .object({
+      name: z.string().trim().min(1, t("validation.required")).max(100),
+      address: z.email(t("validation.email")),
+      folder: z.string().trim().min(1, t("validation.required")).max(200),
+      mode: z.enum(["Both", "Live", "Backfill"]),
+      credentials: z.object({
+        tenantId: z.string().trim(),
+        clientId: z.string().trim(),
+        clientSecret: z.string().max(1024),
+        certificatePfxBase64: z.string(),
+        certificatePassword: z.string().max(256),
+      }),
+      gmail: z.object({
+        serviceAccountJson: z.string().max(16 * 1024),
+        clientId: z.string().trim().max(255),
+        clientSecret: z.string().max(256),
+      }),
+    })
+    .superRefine((v, ctx) => {
+      const { kind, gmailMethod, changeCredentials } = choices.current;
+      if (!changeCredentials) return;
+      if (kind === "Graph") {
+        if (!GUID.test(v.credentials.tenantId) && !DOMAIN.test(v.credentials.tenantId))
+          ctx.addIssue({ code: "custom", path: ["credentials", "tenantId"], message: t("admin.sources.tenantIdInvalid") });
+        if (!GUID.test(v.credentials.clientId)) ctx.addIssue({ code: "custom", path: ["credentials", "clientId"], message: t("admin.sources.clientIdInvalid") });
+      } else if (gmailMethod === "OAuthConsent" && !GOOGLE_CLIENT.test(v.gmail.clientId)) {
+        ctx.addIssue({ code: "custom", path: ["gmail", "clientId"], message: t("admin.sources.oauthClientIdInvalid") });
+      }
+    });
   type Values = z.infer<typeof schema>;
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -251,6 +348,7 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
       folder: source?.folder ?? "Inbox",
       mode: (source?.mode ?? "Both") as MailSourceMode,
       credentials: { tenantId: source?.tenantId ?? "", clientId: source?.clientId ?? "", clientSecret: "", certificatePfxBase64: "", certificatePassword: "" },
+      gmail: { serviceAccountJson: "", clientId: source?.authMethod === "OAuthConsent" ? (source.clientId ?? "") : "", clientSecret: "" },
     },
   });
   const errors = form.formState.errors;
@@ -267,11 +365,20 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
             certificatePassword: credentialType === "certificate" ? c.certificatePassword || null : null,
           }
         : null;
-      const base = { name: v.name, address: v.address, folder: v.folder, mode: v.mode, credentials };
+      const gmail =
+        kind === "Gmail" && changeCredentials
+          ? {
+              method: gmailMethod,
+              serviceAccountJson: gmailMethod === "ServiceAccount" ? v.gmail.serviceAccountJson || null : null,
+              clientId: gmailMethod === "OAuthConsent" ? v.gmail.clientId || null : null,
+              clientSecret: gmailMethod === "OAuthConsent" ? v.gmail.clientSecret || null : null,
+            }
+          : null;
+      const base = { name: v.name, address: v.address, folder: v.folder, mode: v.mode, credentials: kind === "Graph" ? credentials : null, gmail };
       return stepUp(() =>
         editing
           ? call(() => api.PUT("/api/admin/mail-sources/{id}", { params: { path: { id: source.id } }, body: base }))
-          : call(() => api.POST("/api/admin/mail-sources", { body: { ...base, kind: "Graph" } })),
+          : call(() => api.POST("/api/admin/mail-sources", { body: { ...base, kind } })),
       );
     },
     onSuccess: () => {
@@ -291,6 +398,9 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
           "credentials.clientSecret",
           "credentials.certificatePfxBase64",
           "credentials.certificatePassword",
+          "gmail.serviceAccountJson",
+          "gmail.clientId",
+          "gmail.clientSecret",
         ]),
       );
     },
@@ -310,6 +420,29 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
             save.mutate(v);
           })}
         >
+          {!editing && (
+            <div className="flex flex-col gap-1 text-sm">
+              <span className="flex items-center gap-1 font-medium">
+                <label htmlFor={kindId}>{t("admin.sources.kind")}</label>
+                <HelpButton topic="sources.kind" label={t("admin.sources.kind")} />
+              </span>
+              <Select
+                id={kindId}
+                className="sm:w-80"
+                value={kind}
+                onChange={(e) => {
+                  const next = e.target.value as "Graph" | "Gmail";
+                  setKind(next);
+                  const folder = form.getValues("folder");
+                  if (next === "Gmail" && folder === "Inbox") form.setValue("folder", "INBOX");
+                  if (next === "Graph" && folder === "INBOX") form.setValue("folder", "Inbox");
+                }}
+              >
+                <option value="Graph">{t("admin.sources.kinds.Graph")}</option>
+                <option value="Gmail">{t("admin.sources.kinds.Gmail")}</option>
+              </Select>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field help="sources.name" label={t("admin.sources.name")} error={errors.name?.message}>
               <Input {...form.register("name")} />
@@ -317,7 +450,8 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
             <Field help="sources.address" label={t("admin.sources.address")} error={errors.address?.message} hint={t("admin.sources.addressHint")}>
               <Input type="email" autoComplete="off" {...form.register("address")} />
             </Field>
-            <Field help="sources.folder" label={t("admin.sources.folder")} error={errors.folder?.message} hint={t("admin.sources.folderHint")}>
+            <Field help="sources.folder" label={kind === "Gmail" ? t("admin.sources.label") : t("admin.sources.folder")} error={errors.folder?.message}
+              hint={kind === "Gmail" ? t("admin.sources.labelHint") : t("admin.sources.folderHint")}>
               <Input {...form.register("folder")} />
             </Field>
             <Field help="sources.mode" label={t("admin.sources.mode")} error={errors.mode?.message} hint={t("admin.sources.modeHint")}>
@@ -333,9 +467,14 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
 
           <fieldset className="flex flex-col gap-4 rounded-md border border-border p-4">
             <legend className="flex items-center gap-1 px-1 text-sm font-medium">
-              {t("admin.sources.credentials")} <HelpButton topic="sources.credentials" label={t("admin.sources.credentials")} />
+              {kind === "Gmail" ? t("admin.sources.googleCredentials") : t("admin.sources.credentials")}{" "}
+              {kind === "Gmail" ? (
+                <HelpButton topic="sources.googleCredentials" label={t("admin.sources.googleCredentials")} />
+              ) : (
+                <HelpButton topic="sources.credentials" label={t("admin.sources.credentials")} />
+              )}
             </legend>
-            <p className="text-xs text-muted-foreground">{t("admin.sources.credentialsHint")}</p>
+            <p className="text-xs text-muted-foreground">{kind === "Gmail" ? t("admin.sources.googleCredentialsHint") : t("admin.sources.credentialsHint")}</p>
             {editing && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={changeCredentials} onChange={(e) => setChangeCredentials(e.target.checked)} />
@@ -343,7 +482,48 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
                 <HelpButton topic="sources.changeCredentials" label={t("admin.sources.changeCredentials")} />
               </label>
             )}
-            {changeCredentials && (
+            {changeCredentials && kind === "Gmail" && (
+              <>
+                <div className="flex flex-wrap items-center gap-4 text-sm" role="radiogroup" aria-label={t("admin.sources.gmailMethod")} data-help-scope>
+                  <HelpButton topic="sources.gmailMethod" label={t("admin.sources.gmailMethod")} />
+                  <label className="flex items-center gap-2">
+                    <input type="radio" checked={gmailMethod === "ServiceAccount"} onChange={() => setGmailMethod("ServiceAccount")} />
+                    {t("admin.sources.useServiceAccount")}
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" checked={gmailMethod === "OAuthConsent"} onChange={() => setGmailMethod("OAuthConsent")} />
+                    {t("admin.sources.useConsent")}
+                  </label>
+                </div>
+                {gmailMethod === "ServiceAccount" ? (
+                  <Field help="sources.serviceAccountKey" label={t("admin.sources.serviceAccountKey")} error={errors.gmail?.serviceAccountJson?.message}
+                    hint={editing ? t("admin.sources.keepHint") : t("admin.sources.serviceAccountKeyHint")}>
+                    <Input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return form.setValue("gmail.serviceAccountJson", "");
+                        if (file.size > 16 * 1024) return form.setError("gmail.serviceAccountJson", { message: t("admin.sources.keyTooLarge") });
+                        form.clearErrors("gmail.serviceAccountJson");
+                        form.setValue("gmail.serviceAccountJson", await file.text());
+                      }}
+                    />
+                  </Field>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field help="sources.oauthClientId" label={t("admin.sources.oauthClientId")} error={errors.gmail?.clientId?.message}>
+                      <Input autoComplete="off" {...form.register("gmail.clientId")} />
+                    </Field>
+                    <Field help="sources.oauthClientSecret" label={t("admin.sources.oauthClientSecret")} error={errors.gmail?.clientSecret?.message}
+                      hint={editing ? t("admin.sources.keepHint") : t("admin.sources.oauthClientSecretHint")}>
+                      <Input type="password" autoComplete="new-password" {...form.register("gmail.clientSecret")} />
+                    </Field>
+                  </div>
+                )}
+              </>
+            )}
+            {changeCredentials && kind === "Graph" && (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field help="sources.tenantId" label={t("admin.sources.tenantId")} error={errors.credentials?.tenantId?.message}>
