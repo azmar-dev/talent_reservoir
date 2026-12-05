@@ -71,6 +71,9 @@ def test_long_titles_fit_above_the_footer():
     ({"text": dict(TEXT, code="")}, "Job ID"),
     ({"text": dict(TEXT, title="x" * 201)}, "longer"),
     ({"text": dict(TEXT, apply="a\u0080b")}, "control"),
+    ({"background": 123}, "colour"),
+    ({"logo_png": ["x"]}, "base64 string"),
+    ({"lang": ["en"]}, "language"),
 ])
 def test_rejects_bad_requests(change, detail):
     r = client.post("/images/job-card", json=_req(**change))
@@ -80,6 +83,8 @@ def test_rejects_bad_requests(change, detail):
 
 def test_rejects_bodies_that_are_not_json_or_too_large():
     assert client.post("/images/job-card", content=b"{nope", headers={"content-type": "application/json"}).status_code == 400
+    deep = b"[" * 100_000 + b"]" * 100_000
+    assert client.post("/images/job-card", content=deep, headers={"content-type": "application/json"}).status_code == 400
     assert client.post("/images/job-card", content=b"x" * (main.MAX_CARD_REQUEST_BYTES + 1)).status_code == 413
 
 

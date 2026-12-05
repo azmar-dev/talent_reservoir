@@ -92,6 +92,8 @@ def _clean(text: str, limit: int, field: str) -> str:
 def _logo(data_b64: str | None) -> Image.Image | None:
     if not data_b64:
         return None
+    if not isinstance(data_b64, str):
+        raise CardRejected("The logo must be a base64 string.")
     try:
         raw = base64.b64decode(data_b64, validate=True)
     except (binascii.Error, ValueError):
@@ -148,7 +150,7 @@ def render(text: CardText, *, width: int, height: int, rtl: bool, lang: str, bac
     if (width, height) not in SIZES:
         raise CardRejected("Unsupported card size.")
     for value, name in ((background, "background"), (accent, "accent")):
-        if value is not None and not HEX.match(value):
+        if value is not None and (not isinstance(value, str) or not HEX.match(value)):
             raise CardRejected(f"The {name} colour must look like #1A2B3C.")
     if not raqm_available():
         raise RuntimeError("Text shaping (raqm) is not available; Arabic text cannot be drawn correctly.")

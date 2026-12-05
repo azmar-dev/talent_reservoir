@@ -97,7 +97,7 @@ async def job_card(request: Request) -> Response:
             return JSONResponse(status_code=413, content={"detail": "The request is too large."})
     try:
         payload = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return JSONResponse(status_code=400, content={"detail": "The request is not valid JSON."})
     try:
         async with _image_slot:
