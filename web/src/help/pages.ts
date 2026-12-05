@@ -16,6 +16,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/admin\/organization/, "organization"],
   [/^\/admin\/audit/, "audit"],
   [/^\/me/, "me"],
+  [/^\/(login|accept-invite|setup-2fa|forgot-password|reset-password|confirm-email|lock-account)(\/|$)/, "account"],
 ];
 
 export function helpPageFor(pathname: string): string | null {

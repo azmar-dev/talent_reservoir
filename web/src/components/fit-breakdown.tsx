@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { HelpButton } from "@/help/help-button";
 
 type Criterion = Schemas["RubricCriterion"];
 
@@ -57,7 +58,9 @@ export function FitBreakdown({ jobId, applicationId, canOverride }: { jobId: str
         {f.knockoutFailed && <Badge variant="unhealthy">{t("fit.knockout")}</Badge>}
         {b.llmStatus === "NoProvider" && <Badge>{t("fit.noProvider")}</Badge>}
         {f.rubricVersion !== null && Number(f.rubricVersion) !== Number(f.currentRubricVersion) && <Badge variant="degraded">{t("fit.outdated")}</Badge>}
-        <span className="ms-auto text-xs text-muted-foreground">{t("fit.advisory")}</span>
+        <span className="ms-auto flex items-center gap-1 text-xs text-muted-foreground">
+          {t("fit.advisory")} <HelpButton topic="candidate.fit" label={t("fit.show")} />
+        </span>
       </div>
       {b.summary && <p className="text-sm">{b.summary}</p>}
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
@@ -135,6 +138,7 @@ function CriterionRow({
       {result.evidence && <p className="text-muted-foreground">“{result.evidence}”</p>}
       {editing && (
         <form
+          data-help-scope
           className="mt-1 flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();

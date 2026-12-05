@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
+import { HelpButton } from "@/help/help-button";
 import { cn } from "@/lib/utils";
 
 const CvViewer = lazy(() => import("@/components/cv-viewer"));
@@ -90,8 +91,9 @@ function CandidatePage() {
             {t(`candidates.tabs.${x}`)}
           </Link>
         ))}
+        <HelpButton topic={`candidate.tab-${tab}`} label={t(`candidates.tabs.${tab}`)} className="ms-1 self-center" />
       </nav>
-      <div role="tabpanel">
+      <div role="tabpanel" data-help-scope>
         {tab === "overview" && <Overview c={c} />}
         {tab === "cv" && <CvTab c={c} doc={doc} />}
         {tab === "applications" && <ApplicationsTab c={c} staff={staff} />}
@@ -132,6 +134,7 @@ function Header({ c }: { c: CandidateDetail }) {
           {c.code}
         </span>
         <StatusBadge status={c.status} />
+        <HelpButton topic="candidate.header" label={t("candidates.headerHelp")} />
         {c.tags.map((tag) => (
           <Badge key={tag}>{tag}</Badge>
         ))}
@@ -166,7 +169,9 @@ function Overview({ c }: { c: CandidateDetail }) {
       <div className="flex flex-col gap-5">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>{t("candidates.profile")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("candidates.profile")} <HelpButton topic="candidate.profile" label={t("candidates.profile")} />
+            </CardTitle>
             {c.canEdit && !editing && (
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
                 {t("common.edit")}
@@ -197,7 +202,9 @@ function Overview({ c }: { c: CandidateDetail }) {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>{t("candidates.experience")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("candidates.experience")} <HelpButton topic="candidate.experience" label={t("candidates.experience")} />
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {c.experience.length === 0 ? (
@@ -223,7 +230,9 @@ function Overview({ c }: { c: CandidateDetail }) {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>{t("candidates.education")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("candidates.education")} <HelpButton topic="candidate.education" label={t("candidates.education")} />
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {c.education.length === 0 ? (
@@ -249,7 +258,9 @@ function Overview({ c }: { c: CandidateDetail }) {
         <Skills c={c} />
         <Card>
           <CardHeader>
-            <CardTitle>{t("candidates.languages")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("candidates.languages")} <HelpButton topic="candidate.languages" label={t("candidates.languages")} />
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5">
             {c.languages.length === 0 && <span className="text-sm text-muted-foreground">{t("common.none")}</span>}
@@ -263,7 +274,9 @@ function Overview({ c }: { c: CandidateDetail }) {
         {c.certifications.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>{t("candidates.certifications")}</CardTitle>
+              <CardTitle className="flex items-center gap-1">
+              {t("candidates.certifications")} <HelpButton topic="candidate.certifications" label={t("candidates.certifications")} />
+            </CardTitle>
             </CardHeader>
             <CardContent>
               <ul className="text-sm">
@@ -356,22 +369,22 @@ function EditProfile({ c, onDone }: { c: CandidateDetail; onDone: () => void }) 
         save.mutate(undefined, { onSuccess: onDone });
       }}
     >
-      <Labelled label={t("candidates.fields.fullName")}>
+      <Labelled help="candidate.fullName" label={t("candidates.fields.fullName")}>
         <Input value={form.fullName} onChange={set("fullName")} maxLength={200} />
       </Labelled>
-      <Labelled label={t("candidates.fields.headline")}>
+      <Labelled help="candidate.headline" label={t("candidates.fields.headline")}>
         <Input value={form.headline} onChange={set("headline")} maxLength={300} />
       </Labelled>
-      <Labelled label={t("candidates.fields.city")}>
+      <Labelled help="candidate.city" label={t("candidates.fields.city")}>
         <Input value={form.locationCity} onChange={set("locationCity")} maxLength={120} />
       </Labelled>
-      <Labelled label={t("candidates.fields.country")}>
+      <Labelled help="candidate.country" label={t("candidates.fields.country")}>
         <Input value={form.locationCountry} onChange={set("locationCountry")} maxLength={120} />
       </Labelled>
-      <Labelled label={t("candidates.fields.years")}>
+      <Labelled help="candidate.years" label={t("candidates.fields.years")}>
         <Input type="number" min={0} max={80} step={0.1} value={form.yearsExperience} onChange={set("yearsExperience")} aria-invalid={!!errors.yearsExperience} />
       </Labelled>
-      <Labelled label={t("candidates.fields.education")}>
+      <Labelled help="candidate.educationLevel" label={t("candidates.fields.education")}>
         <Select value={form.educationLevel} onChange={set("educationLevel")}>
           <option value="">{t("common.none")}</option>
           {EDUCATION_LEVELS.map((l) => (
@@ -381,7 +394,7 @@ function EditProfile({ c, onDone }: { c: CandidateDetail; onDone: () => void }) 
           ))}
         </Select>
       </Labelled>
-      <Labelled label={t("candidates.fields.status")}>
+      <Labelled help="candidate.status" label={t("candidates.fields.status")}>
         <Select value={form.status} onChange={set("status")}>
           {CANDIDATE_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -390,7 +403,7 @@ function EditProfile({ c, onDone }: { c: CandidateDetail; onDone: () => void }) 
           ))}
         </Select>
       </Labelled>
-      <Labelled label={t("candidates.fields.tags")}>
+      <Labelled help="candidate.tags" label={t("candidates.fields.tags")}>
         <Input value={form.tags} onChange={set("tags")} placeholder={t("candidates.tagsHint")} />
       </Labelled>
       <p className="text-xs text-muted-foreground sm:col-span-2">{t("candidates.editHint")}</p>
@@ -407,10 +420,12 @@ function EditProfile({ c, onDone }: { c: CandidateDetail; onDone: () => void }) 
   );
 }
 
-function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
+function Labelled({ label, help, children }: { label: string; help: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="font-medium">{label}</span>
+      <span className="flex items-center gap-1 font-medium">
+        {label} <HelpButton topic={help} label={label} />
+      </span>
       {children}
     </label>
   );
@@ -426,7 +441,9 @@ function Skills({ c }: { c: CandidateDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("candidates.skills")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+              {t("candidates.skills")} <HelpButton topic="candidate.skills" label={t("candidates.skills")} />
+            </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-1.5" data-testid="candidate-skills">
@@ -544,6 +561,7 @@ function ApplicationCard({ a, staff }: { a: CandidateApplication; staff: boolean
             <span className="font-medium">{t("candidates.unassigned")}</span>
           )}
           <StageBadge stage={a.stage} />
+          <HelpButton topic="candidate.application" label={t("candidates.applicationHelp")} />
           <Badge variant={a.attribution === "Exact" || a.attribution === "Manual" ? "healthy" : a.attribution === "Unassigned" ? "neutral" : "degraded"} title={t("candidates.attributionHint")}>
             {t(`attribution.${a.attribution}`, { defaultValue: a.attribution })}
           </Badge>
@@ -566,7 +584,10 @@ function ApplicationCard({ a, staff }: { a: CandidateApplication; staff: boolean
         )}
         {a.jobId && (
           <label className="flex items-center gap-2 self-start text-sm">
-            <span>{staff ? t("candidates.changeStage") : t("candidates.suggestStage")}</span>
+            <span className="flex items-center gap-1">
+              {staff ? t("candidates.changeStage") : t("candidates.suggestStage")}{" "}
+              <HelpButton topic="candidate.stage" label={staff ? t("candidates.changeStage") : t("candidates.suggestStage")} />
+            </span>
             <Select className="h-8 w-auto" value={staff ? a.stage : (a.suggestedStage ?? a.stage)} onChange={(e) => change.mutate(e.target.value as Stage)} disabled={change.isPending}>
               {STAGES.map((s) => (
                 <option key={s} value={s}>

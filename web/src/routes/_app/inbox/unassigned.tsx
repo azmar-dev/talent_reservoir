@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
+import { HelpButton } from "@/help/help-button";
 import { Table, Td, Th } from "@/components/ui/table";
 
 type JobOption = { id: string; title: string; code: string };
@@ -70,7 +71,7 @@ function InboxPage() {
         <h1 className="text-2xl font-semibold">{t("inbox.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("inbox.intro")}</p>
       </div>
-      <nav className="flex flex-wrap gap-1 border-b border-border" aria-label={t("inbox.filterLabel")}>
+      <nav className="flex flex-wrap items-center gap-1 border-b border-border" aria-label={t("inbox.filterLabel")}>
         {INBOX_FILTERS.map((f) => (
           <Link
             key={f}
@@ -84,6 +85,7 @@ function InboxPage() {
             {t(`inbox.filters.${f}`)}
           </Link>
         ))}
+        <HelpButton topic="inbox.filters" label={t("inbox.filterLabel")} className="ms-1" />
       </nav>
       {inbox.isError && <Alert>{t("common.error")}</Alert>}
       {inbox.data && rows.length === 0 && (
@@ -91,7 +93,8 @@ function InboxPage() {
       )}
       {rows.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 p-2 text-sm" data-testid="inbox-bulk">
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 p-2 text-sm" data-testid="inbox-bulk" data-help-scope>
+            <HelpButton topic="inbox.bulk" label={t("inbox.bulkHelp")} />
             <span className="tabular-nums" aria-live="polite">
               {t("inbox.selected", { count: selected.size, total })}
             </span>
@@ -112,7 +115,10 @@ function InboxPage() {
             )}
             {(assignMany.isError || acceptMany.isError) && <span role="alert" className="text-danger">{(assignMany.error ?? acceptMany.error)?.message}</span>}
           </div>
-          <Table>
+          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+            <HelpButton topic="inbox.assign" label={t("inbox.assignHelp")} /> {t("inbox.assignHelp")}
+          </div>
+          <Table data-help-scope>
             <thead>
               <tr>
                 <Th className="w-8">

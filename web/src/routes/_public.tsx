@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/components/theme-provider";
+import { PageHelpButton } from "@/help/help-sidebar";
 
 /** Centered card layout for sign-in and link pages, branded with the organization's logo (ADR 0007). */
 export const Route = createFileRoute("/_public")({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/_public")({
         <main className="w-full max-w-md rounded-lg border border-border bg-background p-6 shadow-sm">
           <Outlet />
         </main>
+        <PageHelpButton className="mt-3 text-muted-foreground" />
       </div>
     );
   },

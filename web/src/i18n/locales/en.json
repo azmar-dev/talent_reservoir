@@ -612,7 +612,8 @@
     "noOpenJobs": "No open jobs.",
     "applicants": "Applicants",
     "new": "New",
-    "suggestions": "Suggestions"
+    "suggestions": "Suggestions",
+    "countsHelp": "What these numbers mean"
   },
   "errors": {
     "forbidden": "You do not have permission to view this page.",
@@ -957,7 +958,9 @@
       "who": "Who",
       "what": "What",
       "system": "System"
-    }
+    },
+    "headerHelp": "Candidate code, status, contacts and history",
+    "applicationHelp": "Application, stage and how it was matched"
   },
   "stage": {
     "New": "New",
@@ -1080,7 +1083,9 @@
     "accept": "Accept",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pages}}"
+    "pageOf": "Page {{page}} of {{pages}}",
+    "bulkHelp": "Assigning several CVs at once",
+    "assignHelp": "Assigning a CV and AI suggestions"
   },
   "settings": {
     "title": "Settings",

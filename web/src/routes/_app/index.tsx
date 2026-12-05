@@ -10,6 +10,7 @@ import { StatusPanel } from "@/components/status-panel";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 
@@ -45,6 +46,9 @@ function HomePage() {
         </form>
       </div>
       {dashboard.isError && <Alert>{t("common.error")}</Alert>}
+      <div className="-mb-3 flex items-center gap-1 text-sm text-muted-foreground">
+        <HelpButton topic="dashboard.counts" label={t("home.countsHelp")} /> {t("home.countsHelp")}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="dashboard-stats">
         <Stat label={t("home.receivedToday")} value={d?.receivedToday} />
         <Stat label={t("home.receivedWeek")} value={d?.receivedWeek} />
@@ -63,7 +67,9 @@ function HomePage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>{t("home.openJobs")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("home.openJobs")} <HelpButton topic="dashboard.openJobs" label={t("home.openJobs")} />
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {d && d.openJobs.length === 0 ? (

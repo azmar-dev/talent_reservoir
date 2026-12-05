@@ -15,6 +15,7 @@ import { useTheme } from "@/components/theme-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input, Select } from "@/components/ui/input";
 import { applyServerErrors, formatDateTime, timeZones } from "@/lib/forms";
 
@@ -22,11 +23,13 @@ export const Route = createFileRoute("/_app/me")({ component: ProfilePage });
 
 const accountQuery = { queryKey: ["account"], queryFn: () => call(() => api.GET("/api/account")) };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {title} <HelpButton topic={help} label={title} />
+        </CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
@@ -79,7 +82,7 @@ function ProfileSection({ account }: { account: Schemas["AccountResponse"] }) {
     },
   });
   return (
-    <Section title={t("me.profile.title")}>
+    <Section help="me.profile" title={t("me.profile.title")}>
       <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))}>
         {message && <Alert variant={message.ok ? "success" : "error"}>{message.text}</Alert>}
         <Field help="me.displayName" label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
@@ -124,7 +127,7 @@ function EmailSection({ account }: { account: Schemas["AccountResponse"] }) {
     },
   });
   return (
-    <Section title={t("me.email.title")}>
+    <Section help="me.email" title={t("me.email.title")}>
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -170,7 +173,7 @@ function PasswordSection() {
     },
   });
   return (
-    <Section title={t("me.password.title")}>
+    <Section help="me.password" title={t("me.password.title")}>
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -228,7 +231,7 @@ function AuthenticatorSection({ account }: { account: Schemas["AccountResponse"]
   };
 
   return (
-    <Section title={t("me.authenticator.title")}>
+    <Section help="me.authenticator" title={t("me.authenticator.title")}>
       {codes ? (
         <RecoveryCodes codes={codes} email={me?.email ?? account.email} onDone={finish} />
       ) : setup ? (
@@ -283,7 +286,7 @@ function SessionsSection() {
   });
   const list = sessions.data ?? [];
   return (
-    <Section title={t("me.sessions.title")}>
+    <Section help="me.sessions" title={t("me.sessions.title")}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">{t("me.sessions.intro")}</p>
         {message && <Alert variant="success">{message}</Alert>}
@@ -335,7 +338,7 @@ function AppearanceSection() {
     { value: "system", label: t("me.appearance.system") },
   ] as const;
   return (
-    <Section title={t("me.appearance.title")}>
+    <Section help="me.appearance" title={t("me.appearance.title")}>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm text-muted-foreground">{t("me.appearance.intro")}</legend>
         {options.map((o) => (

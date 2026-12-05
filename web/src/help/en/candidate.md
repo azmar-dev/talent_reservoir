@@ -1,0 +1,139 @@
+# Candidate
+
+One person in the reservoir: their profile, every CV they sent, every application, the emails, your team's notes and the history of changes. A candidate who sends a CV again (for the same or another job) is recognised and added to this page, not created twice.
+
+## Candidate code, status, contacts and history {#header}
+
+- **Code** (`C-000123`): the candidate's permanent ID. You can search for it.
+- **Status:** see [Status](#status).
+- **Tags:** your team's own labels.
+- **Email and phone:** click one to copy it. Contact details are never sent to an AI provider.
+- **Received … times / first seen / last seen:** how often and when this person's CVs arrived.
+
+## Overview {#tab-overview}
+
+The profile read from the CV, with experience, education, languages, certifications and skills. Most of it is filled in by the AI from the CV text; you can correct any field with **Edit**.
+
+## Profile {#profile}
+
+The main facts about the candidate. A field marked **Edited** was changed by hand: a newer CV or a new AI extraction will not overwrite it. **Use AI value** undoes your change.
+
+**Profile quality** (0–100) measures how complete the CV is, not how good the candidate is: contact details, dated experience, education, at least 5 skills, certifications, languages, a sensible length, and how recent the last role is. It is used only to order equally relevant search results.
+
+## Name {#fullName}
+
+The candidate's name as it should be shown. If the CV gave no clear name, "(name not found)" is shown until you enter one.
+
+## Headline {#headline}
+
+A one-line summary, usually the current or target role, for example "Senior Accountant, 8 years in oil & gas".
+
+## City {#city}
+
+Where the candidate lives or wants to work. It feeds the **Location** filter in search.
+
+## Country {#country}
+
+The country of the city above. It describes location only; it is never used for scoring.
+
+## Years of experience {#years}
+
+Total years of work experience. The AI calculates it from the dated work history; correct it here if the CV is unclear. It is used by the **Years of experience** filter and rubric criteria.
+
+## Highest education {#educationLevel}
+
+The highest completed level, from High school to PhD. Used by the **Education** filter and rubric criteria.
+
+## Status {#status}
+
+| Status | Meaning |
+|---|---|
+| **Active** | The normal state. |
+| **Do not contact** | The candidate asked not to be contacted, or should not be for now. |
+| **Hired** | Hired, by any job. |
+| **Blocked** | Must not be considered again. Use it sparingly and add a note saying why. |
+
+Status changes are recorded in the activity history. They never delete anything.
+
+## Tags {#tags}
+
+Your own labels, separated by commas, for example `referral, talent pool 2026`. Tags can be filtered in search.
+
+## Experience {#experience}
+
+Jobs from the CV, newest first, with employer, title and dates.
+
+## Education {#education}
+
+Degrees and diplomas from the CV, with institution, field and year.
+
+## Languages {#languages}
+
+Languages and levels as stated in the CV. A language without a level counts as *partly met* for a rubric that asks for a level.
+
+## Certifications {#certifications}
+
+Professional certifications from the CV, such as ACCA or PMP.
+
+## Skills {#skills}
+
+Skills from the CV (*From the CV*) and skills added by hand (*Added by hand*). Add a missing skill with **Add**: it is kept when the CV is read again. Skills added by hand can be removed with their ×; skills from the CV come from the CV itself and cannot be removed here.
+
+Different spellings of one skill can be merged by an Admin under Admin → **Settings**.
+
+## CV {#tab-cv}
+
+The CV as a **safe PDF**: a clean copy made in an isolated sandbox. The original attachment is never shown, so nothing in it can run on your computer.
+
+- **Version:** when the candidate sent several CVs, choose which one to view; the newest is the *current* one.
+- *Text was read with OCR* means the CV was a scan or photo; its text may contain mistakes.
+- *File removed by policy* means the organization's file policy removed old files; everything read from it is kept.
+
+Viewing a CV is recorded in the audit log.
+
+## Applications {#tab-applications}
+
+One card per job the candidate applied to, with its stage, how it was matched to the job, and the fit score. **Add to job** adds the candidate to another open job, for example after finding them in search.
+
+## Application, stage and how it was matched {#application}
+
+How the application was tied to its job:
+
+| Badge | Meaning |
+|---|---|
+| **Job ID in subject** | The email subject had the exact Job ID. |
+| **Probable job ID** | The Job ID had a missing or wrong check character, but named an open job. |
+| **Inferred** | Matched later from the subject wording or by the AI (backlog). |
+| **Assigned by hand** | Someone chose the job in the Unassigned inbox or here. |
+| **Unassigned** | No job yet. The CV is still in the reservoir and searchable. |
+
+The stars show the fit score (advice only); *Knockout not met* means an essential criterion is not met.
+
+## Stage {#stage}
+
+Where the application stands: New, Shortlisted, Interview, Offer, Hired, Rejected or Withdrawn.
+
+- Recruiters and Admins change it directly.
+- Hiring managers **suggest** a stage; a recruiter sees the suggestion and clicks **Accept**.
+
+Only people reject candidates; the AI never does. Every change is recorded.
+
+## Fit breakdown {#fit}
+
+How the score was reached, criterion by criterion: **Met**, **Partly met**, **Not met** or **Unknown**, with the evidence quoted from the CV, and who judged it (**Rules**, **AI** or **Overridden**).
+
+The score is advice only; people decide. If a judgement is wrong, click **Override** (Recruiters and Admins), choose the right status and give a reason. The score is recalculated at once; the override is kept when the job is re-scored and is recorded in the audit log.
+
+*Rubric changed since scoring* means the job's rubric was edited; re-scoring runs in the background. *Some criteria need AI (no provider)* means no AI provider is routed for scoring, so those criteria stay unknown.
+
+## Emails {#tab-emails}
+
+Every email that brought this candidate's CVs: date, mailbox, subject and job. **Sent by someone else** marks an email whose sender is not one of the candidate's own addresses, for example an agency, a colleague forwarding a CV, or a resend from another account.
+
+## Notes {#tab-notes}
+
+Notes for your team about this candidate, for example interview impressions. Recruiters and Admins see every note; Hiring managers see only their own. You can delete your own notes; Admins can delete any. Do not write sensitive personal information (health, religion, family situation) in notes.
+
+## Activity {#tab-activity}
+
+The history of changes to this candidate: stage changes, edits, merges, CV views and more, with who did it and when. "System" means an automatic step. Visible to Recruiters and Admins.

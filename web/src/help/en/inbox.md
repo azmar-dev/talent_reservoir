@@ -1,0 +1,29 @@
+# Unassigned CVs
+
+CVs whose email named no job, so {{product}} could not tell which job they are for. They are already in the reservoir and searchable; assigning them to a job adds them to that job's applicants and scores them against its rubric.
+
+You may also leave a CV unassigned: it stays in the reservoir for future searches.
+
+## Show {#filters}
+
+| Tab | Shows |
+|---|---|
+| **All** | Every unassigned CV. |
+| **Historical mail** | CVs from the backlog import, marked *Historical*. |
+| **New mail** | CVs that arrived after the mailbox was connected. |
+| **AI suggestions** | CVs for which the AI suggested a job that you have not accepted yet. |
+
+## Assigning a CV and AI suggestions {#assign}
+
+For one CV: choose the job in its row and click **Assign**. Only open, closed and legacy jobs are offered.
+
+When the AI suggested a job (Backlog page → *AI attribution*), the row says **AI suggests … (78 %)**: the job and how confident the AI was. Click **Accept** to assign it, or choose another job. Ignoring a suggestion changes nothing.
+
+Click a name to open the candidate's page and CV before deciding. Every assignment is recorded in the audit log.
+
+## Assigning several CVs at once {#bulk}
+
+1. Tick the CVs (the box in the header ticks every CV on this page).
+2. Either choose a job in **Job for the selected CVs** and click **Assign selected**, or click **Accept AI suggestions** to accept the suggestion on each selected CV that has one.
+
+Up to 500 at a time. The result says how many were **assigned** and how many **skipped**: a CV is skipped when someone assigned it meanwhile, or (when accepting suggestions) when it has no suggestion.

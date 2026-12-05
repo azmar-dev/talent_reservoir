@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { fetchHealth, fetchSystemInfo, type HealthState } from "@/api/health";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 
 const variant = { Healthy: "healthy", Degraded: "degraded", Unhealthy: "unhealthy" } as const;
 const Icon = { Healthy: CircleCheck, Degraded: TriangleAlert, Unhealthy: CircleAlert } as const;
@@ -33,7 +34,9 @@ export function StatusPanel({ refetchIntervalMs = 5000 }: { refetchIntervalMs?: 
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
-          <CardTitle>{t("status.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("status.title")} <HelpButton topic="dashboard.status" label={t("status.title")} />
+          </CardTitle>
           {health.data && (
             <span className="flex items-center gap-2 text-sm">
               {t("status.overall")} <StateBadge state={health.data.status} />

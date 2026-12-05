@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { HelpButton } from "@/help/help-button";
 import {
   clean,
   FACET_KEYS,
@@ -79,7 +80,10 @@ function SearchPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t("search.title")}</h1>
-        <SavedSearches params={params} onOpen={set} />
+        <div className="flex flex-wrap items-center gap-1" data-help-scope>
+          <SavedSearches params={params} onOpen={set} />
+          <HelpButton topic="candidates.saved" label={t("search.saved")} />
+        </div>
       </div>
       <div className="flex flex-col gap-2">
         <div className="relative">
@@ -104,9 +108,11 @@ function SearchPage() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <HelpButton topic="candidates.search" label={t("search.label")} />
           <label className="inline-flex items-center gap-2">
             <input type="checkbox" checked={!!params.deep} onChange={(e) => set({ ...params, deep: e.target.checked || undefined, page: undefined })} />
             {t("search.deep")}
+            <HelpButton topic="candidates.deep" label={t("search.deep")} />
           </label>
           <span className="text-xs text-muted-foreground">{t("search.fairUse")}</span>
         </div>
@@ -154,7 +160,9 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
           {result ? t("search.summary", { count: total, ms: Number(result.processingTimeMs) }) : t("common.loading")}
         </p>
         <label className="flex items-center gap-2">
-          <span className="text-muted-foreground">{t("search.sort")}</span>
+          <span className="flex items-center gap-1 text-muted-foreground">
+            {t("search.sort")} <HelpButton topic="candidates.sort" label={t("search.sort")} />
+          </span>
           <Select className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
             {SORTS.filter((s) => showFit || s !== "best_fit_score:desc").map((s) => (
               <option key={s} value={s}>
@@ -262,7 +270,7 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
   const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
 
   return (
-    <aside aria-label={t("search.filters")} className="flex flex-col gap-4">
+    <aside aria-label={t("search.filters")} className="flex flex-col gap-4" data-help-scope>
       {hasFilters(params) && (
         <Button variant="ghost" size="sm" className="self-start" onClick={() => set({ q: params.q, sort: params.sort })}>
           <X className="size-4" aria-hidden /> {t("search.clear")}
@@ -272,11 +280,14 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={params.mode === "any"} onChange={(e) => set({ ...params, mode: e.target.checked ? "any" : undefined, page: undefined })} />
           {t("search.anySkill")}
+          <HelpButton topic="candidates.anySkill" label={t("search.anySkill")} />
         </label>
       </FacetGroup>
       <FacetGroup name="titles_normalized" label={t("search.facets.titles")} facets={facets} params={params} set={set} />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t("search.yearsRange")}</legend>
+        <legend className="mb-1 flex items-center gap-1 text-sm font-medium">
+          {t("search.yearsRange")} <HelpButton topic="candidates.years" label={t("search.yearsRange")} />
+        </legend>
         <div className="flex items-center gap-2">
           <Input type="number" min={0} max={80} step={0.5} aria-label={t("search.yearsMin")} placeholder={t("search.min")} value={params.yMin ?? ""}
             onChange={(e) => set({ ...params, yMin: num(e.target.value), page: undefined })} />
@@ -286,7 +297,9 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
         </div>
       </fieldset>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{t("search.educationMin")}</span>
+        <span className="flex items-center gap-1 font-medium">
+          {t("search.educationMin")} <HelpButton topic="candidates.education" label={t("search.educationMin")} />
+        </span>
         <Select value={params.edu ?? ""} onChange={(e) => set({ ...params, edu: num(e.target.value), page: undefined })}>
           <option value="">{t("search.any")}</option>
           {EDUCATION_LEVELS.map((level, i) => (
@@ -300,7 +313,9 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
       <FacetGroup name="languages" label={t("search.facets.languages")} facets={facets} params={params} set={set} />
       <FacetGroup name="location_city" label={t("search.facets.cities")} facets={facets} params={params} set={set} />
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{t("search.appliedJob")}</span>
+        <span className="flex items-center gap-1 font-medium">
+          {t("search.appliedJob")} <HelpButton topic="candidates.job" label={t("search.appliedJob")} />
+        </span>
         <Select value={params.jobs?.[0] ?? ""} onChange={(e) => set({ ...params, jobs: e.target.value ? [e.target.value] : undefined, page: undefined })}>
           <option value="">{t("search.anyJob")}</option>
           {(jobs.data ?? []).map((j) => (
@@ -311,13 +326,17 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
         </Select>
       </label>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t("search.receivedDate")}</legend>
+        <legend className="mb-1 flex items-center gap-1 text-sm font-medium">
+          {t("search.receivedDate")} <HelpButton topic="candidates.received" label={t("search.receivedDate")} />
+        </legend>
         <Input type="date" aria-label={t("search.receivedFrom")} value={params.from ?? ""} onChange={(e) => set({ ...params, from: e.target.value || undefined, page: undefined })} />
         <Input type="date" aria-label={t("search.receivedTo")} value={params.to ?? ""} onChange={(e) => set({ ...params, to: e.target.value || undefined, page: undefined })} />
       </fieldset>
       {staff && (
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">{t("search.minFit")}</span>
+          <span className="flex items-center gap-1 font-medium">
+            {t("search.minFit")} <HelpButton topic="candidates.fit" label={t("search.minFit")} />
+          </span>
           <Input type="number" min={1} max={100} value={params.fit ?? ""} onChange={(e) => set({ ...params, fit: num(e.target.value), page: undefined })} />
         </label>
       )}
@@ -350,7 +369,9 @@ function FacetGroup({
 
   return (
     <fieldset className="flex flex-col gap-1" data-testid={`facet-${name}`}>
-      <legend className="mb-1 text-sm font-medium">{label}</legend>
+      <legend className="mb-1 flex items-center gap-1 text-sm font-medium">
+        {label} <HelpButton topic={`candidates.facet-${name}`} label={label} />
+      </legend>
       {children}
       {searchable && Object.keys(counts).length > 8 && (
         <Input className="h-8" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("search.filterValues")} aria-label={t("search.filterValuesOf", { name: label })} />
