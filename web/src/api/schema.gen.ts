@@ -1688,6 +1688,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/social": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSocial"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveSocialOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveSocialAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConnectSocialAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteSocialConnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChooseSocialPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckSocialAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/{channel}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DisconnectSocialAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListJobPosts"];
+        put?: never;
+        post: operations["CreateJobPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["EditJobPost"];
+        post?: never;
+        delete: operations["DeleteJobPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/regenerate-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RegenerateJobPostText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/regenerate-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RegenerateJobPostImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublishJobPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScheduleJobPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelJobPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/mark-posted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkJobPostPosted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJobPostImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2034,6 +2306,21 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        ChannelStatus: {
+            channel: string;
+            capability: components["schemas"]["SocialCapability"];
+            pageName: null | string;
+            pageUrl: null | string;
+            /** Format: int32 */
+            maxChars: number | string;
+            /** Format: int32 */
+            cardWidth: number | string;
+            /** Format: int32 */
+            cardHeight: number | string;
+        };
+        ChoosePageRequest: {
+            pageId: string;
+        };
         ClusterMember: {
             key: string;
             /** Format: int32 */
@@ -2081,6 +2368,9 @@ export interface components {
             /** Format: date-time */
             resolvedAt: null | string;
         };
+        ConnectStart: {
+            authorizeUrl: string;
+        };
         ContactRow: {
             kind: string;
             value: string;
@@ -2107,6 +2397,10 @@ export interface components {
             folder: string;
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
+        };
+        CreatePostRequest: {
+            channel: string;
+            language: string;
         };
         CriterionResult: {
             id: string;
@@ -2167,6 +2461,9 @@ export interface components {
             isPrimary: boolean;
             file: string;
             extractionStatus: string;
+        };
+        EditPostRequest: {
+            content: string;
         };
         EducationRow: {
             level: string;
@@ -2376,6 +2673,42 @@ export interface components {
         };
         /** @enum {unknown} */
         JobMatch: "Exact" | "Probable" | "Inferred" | "Manual" | "None";
+        /** @enum {unknown} */
+        JobPostKind: "Opening" | "Filled";
+        /** @enum {unknown} */
+        JobPostStatus: "Draft" | "Scheduled" | "Publishing" | "Published" | "Failed" | "ManualPending";
+        JobPostsView: {
+            jobCode: string;
+            jobOpen: boolean;
+            channels: components["schemas"]["ChannelStatus"][];
+            posts: components["schemas"]["JobPostView"][];
+            languages: string[];
+        };
+        JobPostView: {
+            /** Format: uuid */
+            id: string;
+            channel: string;
+            kind: components["schemas"]["JobPostKind"];
+            language: string;
+            status: components["schemas"]["JobPostStatus"];
+            content: string;
+            textStatus: components["schemas"]["PostWorkStatus"];
+            imageStatus: components["schemas"]["PostWorkStatus"];
+            imageUrl: null | string;
+            textModel: null | string;
+            textPromptVersion: null | string;
+            /** Format: date-time */
+            scheduledAt: null | string;
+            /** Format: date-time */
+            publishedAt: null | string;
+            externalUrl: null | string;
+            error: null | string;
+            problem: null | string;
+            /** Format: int32 */
+            length: number | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         JobRef: {
             /** Format: uuid */
             jobId: string;
@@ -2520,6 +2853,9 @@ export interface components {
              */
             remaining: number | string;
         };
+        MarkPostedRequest: {
+            url: string;
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -2587,10 +2923,15 @@ export interface components {
             /** Format: double */
             aiMonthlyBudgetUsd?: null | number | string;
             aiStrictRedaction?: boolean;
+            socialAnnounceFilled?: boolean;
         };
         OverrideRequest: {
             status: string;
             note: null | string;
+        };
+        PageChoice: {
+            id: string;
+            name: string;
         };
         PipelineAttachmentRow: {
             /** Format: uuid */
@@ -2630,6 +2971,8 @@ export interface components {
             /** Format: int32 */
             infectedUnacknowledged: number | string;
         };
+        /** @enum {unknown} */
+        PostWorkStatus: "None" | "Pending" | "Ready" | "Failed";
         ProfileRequest: {
             displayName: string;
             phone: null | string;
@@ -2769,6 +3112,10 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        ScheduleRequest: {
+            /** Format: date-time */
+            at: string;
+        };
         SearchFilters: {
             skills?: null | string[];
             skillsMode?: null | string;
@@ -2903,6 +3250,46 @@ export interface components {
             canonicalId: null | string;
             /** Format: int32 */
             candidates: number | string;
+        };
+        SocialAccountView: {
+            channel: string;
+            capability: components["schemas"]["SocialCapability"];
+            connectState: components["schemas"]["SocialConnectState"];
+            appId: null | string;
+            hasAppSecret: boolean;
+            pageId: null | string;
+            pageName: null | string;
+            pageUrl: null | string;
+            pageChoices: components["schemas"]["PageChoice"][];
+            /** Format: date-time */
+            lastCheckAt: null | string;
+            lastError: null | string;
+            /** Format: date-time */
+            tokenExpiresAt: null | string;
+            apiAvailable: boolean;
+            redirectUri: string;
+        };
+        SocialCallbackRequest: {
+            state: string;
+            code: null | string;
+            error: null | string;
+        };
+        /** @enum {unknown} */
+        SocialCapability: "NotConfigured" | "Api" | "ManualOnly";
+        /** @enum {unknown} */
+        SocialConnectState: "None" | "Authorizing" | "Exchanging" | "ChoosingPage" | "Connected" | "Failed";
+        SocialOptionsRequest: {
+            announceFilled: boolean;
+        };
+        SocialOverview: {
+            channels: components["schemas"]["SocialAccountView"][];
+            announceFilled: boolean;
+        };
+        SocialSettingsRequest: {
+            appId: null | string;
+            appSecret: null | string;
+            organizationId: null | string;
+            pageUrl: null | string;
         };
         SpendRow: {
             key: string;
@@ -5962,6 +6349,531 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AttributionQueued"];
                 };
+            };
+        };
+    };
+    GetSocial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialOverview"];
+                };
+            };
+        };
+    };
+    SaveSocialOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialOverview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SaveSocialAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialAccountView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ConnectSocialAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectStart"];
+                };
+            };
+        };
+    };
+    CompleteSocialConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialAccountView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ChooseSocialPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoosePageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialAccountView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CheckSocialAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialAccountView"];
+                };
+            };
+        };
+    };
+    DisconnectSocialAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialAccountView"];
+                };
+            };
+        };
+    };
+    ListJobPosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostsView"];
+                };
+            };
+        };
+    };
+    CreateJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    EditJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditPostRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegenerateJobPostText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+        };
+    };
+    RegenerateJobPostImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+        };
+    };
+    PublishJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+        };
+    };
+    ScheduleJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelJobPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+        };
+    };
+    MarkJobPostPosted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkPostedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJobPostImage: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

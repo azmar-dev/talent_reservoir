@@ -26,6 +26,7 @@ import { Route as AppAdminBacklogRouteImport } from './routes/_app/admin/backlog
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
 import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
+import { Route as AppAdminSocialRouteImport } from './routes/_app/admin/social'
 import { Route as AppAdminSourcesRouteImport } from './routes/_app/admin/sources'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCandidatesIndexRouteImport } from './routes/_app/candidates/index'
@@ -36,6 +37,7 @@ import { Route as AppJobsJobIdRouteImport } from './routes/_app/jobs/$jobId'
 import { Route as AppJobsNewRouteImport } from './routes/_app/jobs/new'
 import { Route as PublicLoginIndexRouteImport } from './routes/_public/login/index'
 import { Route as PublicLogin2faRouteImport } from './routes/_public/login/2fa'
+import { Route as AppAdminSocialCallbackChannelRouteImport } from './routes/_app/admin/social_.callback.$channel'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -120,6 +122,11 @@ const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminSocialRoute = AppAdminSocialRouteImport.update({
+  id: '/social',
+  path: '/social',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminSourcesRoute = AppAdminSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -171,6 +178,12 @@ const PublicLogin2faRoute = PublicLogin2faRouteImport.update({
   path: '/login/2fa',
   getParentRoute: () => PublicRoute,
 } as any)
+const AppAdminSocialCallbackChannelRoute =
+  AppAdminSocialCallbackChannelRouteImport.update({
+    id: '/social_/callback/$channel',
+    path: '/social/callback/$channel',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -188,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
+  '/admin/social': typeof AppAdminSocialRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
@@ -198,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/candidates/': typeof AppCandidatesIndexRoute
   '/jobs/': typeof AppJobsIndexRoute
   '/login/': typeof PublicLoginIndexRoute
+  '/admin/social/callback/$channel': typeof AppAdminSocialCallbackChannelRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -215,6 +230,7 @@ export interface FileRoutesByTo {
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
+  '/admin/social': typeof AppAdminSocialRoute
   '/admin/sources': typeof AppAdminSourcesRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
@@ -225,6 +241,7 @@ export interface FileRoutesByTo {
   '/candidates': typeof AppCandidatesIndexRoute
   '/jobs': typeof AppJobsIndexRoute
   '/login': typeof PublicLoginIndexRoute
+  '/admin/social/callback/$channel': typeof AppAdminSocialCallbackChannelRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -245,6 +262,7 @@ export interface FileRoutesById {
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
   '/_app/admin/settings': typeof AppAdminSettingsRoute
+  '/_app/admin/social': typeof AppAdminSocialRoute
   '/_app/admin/sources': typeof AppAdminSourcesRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
@@ -255,6 +273,7 @@ export interface FileRoutesById {
   '/_app/candidates/': typeof AppCandidatesIndexRoute
   '/_app/jobs/': typeof AppJobsIndexRoute
   '/_public/login/': typeof PublicLoginIndexRoute
+  '/_app/admin/social_/callback/$channel': typeof AppAdminSocialCallbackChannelRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -274,6 +293,7 @@ export interface FileRouteTypes {
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/users'
     | '/candidates/$candidateId'
@@ -284,6 +304,7 @@ export interface FileRouteTypes {
     | '/candidates/'
     | '/jobs/'
     | '/login/'
+    | '/admin/social/callback/$channel'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -301,6 +322,7 @@ export interface FileRouteTypes {
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/users'
     | '/candidates/$candidateId'
@@ -311,6 +333,7 @@ export interface FileRouteTypes {
     | '/candidates'
     | '/jobs'
     | '/login'
+    | '/admin/social/callback/$channel'
   id:
     | '__root__'
     | '/_app'
@@ -330,6 +353,7 @@ export interface FileRouteTypes {
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
     | '/_app/admin/settings'
+    | '/_app/admin/social'
     | '/_app/admin/sources'
     | '/_app/admin/users'
     | '/_app/candidates/$candidateId'
@@ -340,6 +364,7 @@ export interface FileRouteTypes {
     | '/_app/candidates/'
     | '/_app/jobs/'
     | '/_public/login/'
+    | '/_app/admin/social_/callback/$channel'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -468,6 +493,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminSettingsRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/social': {
+      id: '/_app/admin/social'
+      path: '/social'
+      fullPath: '/admin/social'
+      preLoaderRoute: typeof AppAdminSocialRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/sources': {
       id: '/_app/admin/sources'
       path: '/sources'
@@ -538,6 +570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicLogin2faRouteImport
       parentRoute: typeof PublicRoute
     }
+    '/_app/admin/social_/callback/$channel': {
+      id: '/_app/admin/social_/callback/$channel'
+      path: '/social/callback/$channel'
+      fullPath: '/admin/social/callback/$channel'
+      preLoaderRoute: typeof AppAdminSocialCallbackChannelRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
   }
 }
 
@@ -548,8 +587,10 @@ interface AppAdminRouteChildren {
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
   AppAdminSettingsRoute: typeof AppAdminSettingsRoute
+  AppAdminSocialRoute: typeof AppAdminSocialRoute
   AppAdminSourcesRoute: typeof AppAdminSourcesRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppAdminSocialCallbackChannelRoute: typeof AppAdminSocialCallbackChannelRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
@@ -559,8 +600,10 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,
   AppAdminSettingsRoute: AppAdminSettingsRoute,
+  AppAdminSocialRoute: AppAdminSocialRoute,
   AppAdminSourcesRoute: AppAdminSourcesRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
+  AppAdminSocialCallbackChannelRoute: AppAdminSocialCallbackChannelRoute,
 }
 
 const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(

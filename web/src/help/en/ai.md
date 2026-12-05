@@ -1,6 +1,6 @@
 # AI
 
-{{product}} uses a hosted AI model (there is no GPU on the server) for four jobs: reading CVs into a structured profile, scoring candidates against a job's rubric, matching historical emails to jobs, and (later) writing job posts. This page sets up **providers** (who answers), **routing** (which provider does which job), the **budget**, and shows **spend**.
+{{product}} uses a hosted AI model (there is no GPU on the server) for four jobs: reading CVs into a structured profile, scoring candidates against a job's rubric, matching historical emails to jobs, and writing job posts for Facebook and LinkedIn. This page sets up **providers** (who answers), **routing** (which provider does which job), the **budget**, and shows **spend**.
 
 What is sent, and what never is:
 
@@ -135,7 +135,7 @@ Which provider does each job. Work for a purpose with no provider waits (nothing
 | **CV extraction** | Reads each CV once into a structured profile. Most of the cost. |
 | **Job fit scoring** | Scores an application against the job's rubric, with evidence per criterion. |
 | **Job attribution** | Suggests which job a historical email was for (Backlog page). |
-| **Job post writing** | Drafts job posts (comes with social publishing). |
+| **Job post writing** | Drafts Facebook and LinkedIn posts from the job's fields on the job's Publish tab. It never sees the careers email; without a provider, a fixed template is used. |
 
 **Fallback:** used when the main provider is unavailable or refuses a call. When a fallback may train on data, text for that purpose is redacted as for the stricter of the two.
 

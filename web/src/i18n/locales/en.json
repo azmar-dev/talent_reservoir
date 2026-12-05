@@ -77,7 +77,8 @@
     "candidates": "Candidates",
     "inbox": "Unassigned",
     "settings": "Settings",
-    "backlog": "Backlog"
+    "backlog": "Backlog",
+    "social": "Social"
   },
   "auth": {
     "login": {
@@ -591,6 +592,62 @@
       "tokensOut": "Output tokens",
       "cost": "Cost",
       "statusLabel": "Provider status"
+    },
+    "social": {
+      "title": "Social publishing",
+      "intro": "Connect the organization's Facebook Page and LinkedIn page so job posts can be published from each job's Publish tab. Without a connection, posts are made by hand.",
+      "channel": {
+        "facebook": "Facebook",
+        "linkedin": "LinkedIn"
+      },
+      "statusLabel": "Connection status",
+      "capability": {
+        "Api": "Publishing automatically",
+        "ManualOnly": "Manual posting",
+        "NotConfigured": "Not connected"
+      },
+      "state": {
+        "Authorizing": "Waiting for sign-in",
+        "Exchanging": "Connecting…",
+        "ChoosingPage": "Choose a Page",
+        "Failed": "Connection failed",
+        "None": "",
+        "Connected": "Connected"
+      },
+      "postingTo": "Posting to {{page}}",
+      "notConnected": "Not connected",
+      "linkedinManual": "LinkedIn publishing through the API is turned off on this server (it needs LinkedIn's approval of the organization's app). LinkedIn posts are made by hand: the Publish tab gives the text and image to post.",
+      "redirectUri": "Redirect address",
+      "copy": "Copy",
+      "copied": "Copied",
+      "checkedAt": "Last checked {{at}}",
+      "connect": "Connect {{channel}}",
+      "connectHelp": "Connect",
+      "reconnect": "Connect again",
+      "check": "Check now",
+      "disconnect": "Disconnect",
+      "saved": "Saved.",
+      "secretKeep": "Leave empty to keep the stored secret.",
+      "pageUrl": "Page address",
+      "fb": {
+        "appId": "Meta App ID",
+        "appSecret": "Meta App secret",
+        "pageUrlHint": "For example https://www.facebook.com/examplepage. Used by \"Open page\" when posting by hand."
+      },
+      "li": {
+        "appId": "LinkedIn Client ID",
+        "appSecret": "LinkedIn Client secret",
+        "organizationId": "LinkedIn organization ID",
+        "organizationIdHint": "The number in the page's admin address: linkedin.com/company/<number>/admin",
+        "pageUrlHint": "For example https://www.linkedin.com/company/example. Used by \"Open page\" when posting by hand."
+      },
+      "choosePage": "Which Page should posts go to?",
+      "usePage": "Use this Page",
+      "options": "Options",
+      "announceFilled": "When a job closes, post a short \"position filled\" update where its opening was published",
+      "callbackMissing": "This page is only reached after signing in with Facebook or LinkedIn. Start from Administration → Social.",
+      "finishing": "Finishing the connection…",
+      "back": "Back to Social publishing"
     }
   },
   "home": {
@@ -793,7 +850,74 @@
     "tabs": {
       "label": "Job sections",
       "details": "Details",
-      "applicants": "Applicants"
+      "applicants": "Applicants",
+      "publish": "Publish"
+    },
+    "publish": {
+      "notOpen": "Posts can be prepared now; publishing needs the job to be Open.",
+      "channels": "Channels",
+      "capability": {
+        "Api": "automatic",
+        "ManualOnly": "by hand",
+        "NotConfigured": "by hand (not connected)"
+      },
+      "none": "No posts yet.",
+      "new": "New post",
+      "channel": "Channel",
+      "language": "Language",
+      "languages": {
+        "en": "English",
+        "ar": "Arabic",
+        "ckb": "Kurdish (Sorani)"
+      },
+      "create": "Create post",
+      "createHint": "The AI writes the text (or a fixed template is used when no AI is set up for post writing) and the image card is drawn. Both can be changed before publishing.",
+      "filled": "Position filled",
+      "statusLabel": "Post status",
+      "status": {
+        "Draft": "Draft",
+        "Scheduled": "Scheduled",
+        "Publishing": "Publishing…",
+        "Published": "Published",
+        "Failed": "Failed",
+        "ManualPending": "Waiting to be posted by hand"
+      },
+      "text": "Text",
+      "writing": "Writing the text…",
+      "counter": "{{count}} / {{max}} characters",
+      "missingCode": "The Job ID {{code}} is missing: the post cannot be published without it.",
+      "saveText": "Save text",
+      "rewrite": "Write again",
+      "card": "Image card",
+      "cardAlt": "Job card for {{code}}",
+      "drawing": "Drawing the card…",
+      "drawFailed": "The card could not be drawn. Try again, or post without it.",
+      "noCard": "No card.",
+      "redraw": "Draw again",
+      "byTemplate": "Written from the fixed template (no AI is set up for post writing).",
+      "byAi": "Written by AI ({{model}}, {{prompt}}). Check it before publishing.",
+      "byPerson": "Edited by a person.",
+      "publishNow": "Publish now",
+      "retry": "Try again",
+      "postByHand": "Post by hand",
+      "scheduleAt": "Publish at",
+      "schedule": "Schedule",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "publishedAt": "Published {{at}}.",
+      "view": "View on {{channel}}",
+      "scheduledFor": "Will be published {{at}}.",
+      "publishing": "Publishing…",
+      "manualTitle": "Post it on {{channel}} by hand",
+      "copyText": "Copy text",
+      "downloadImage": "Download image",
+      "openPage": "Open {{channel}}",
+      "postUrl": "Address of the post you made",
+      "postUrlHint": {
+        "facebook": "Open the post on Facebook and copy its address (https://www.facebook.com/…).",
+        "linkedin": "Open the post on LinkedIn and copy its address (https://www.linkedin.com/feed/update/…)."
+      },
+      "markPosted": "Mark as posted"
     }
   },
   "search": {

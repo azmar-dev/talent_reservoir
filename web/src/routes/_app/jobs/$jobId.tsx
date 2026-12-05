@@ -8,6 +8,7 @@ import { api, call, type Schemas } from "@/api/client";
 import { jobAccessQuery, jobQuery, statusVariant, type JobDetail, type JobStatus } from "@/api/jobs";
 import { ApplicantsBoard } from "@/components/applicants-board";
 import { JobForm } from "@/components/job-form";
+import { JobPublish } from "@/components/job-publish";
 import { RubricEditor } from "@/components/rubric-editor";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/jobs/$jobId")({
-  validateSearch: (raw: Record<string, unknown>): { tab?: "applicants" } => (raw.tab === "applicants" ? { tab: "applicants" } : {}),
+  validateSearch: (raw: Record<string, unknown>): { tab?: "applicants" | "publish" } =>
+    raw.tab === "applicants" || raw.tab === "publish" ? { tab: raw.tab } : {},
   component: JobPage,
 });
 
@@ -66,14 +68,14 @@ function JobPage() {
         {staff && <StatusActions job={j} />}
       </div>
       <nav role="tablist" aria-label={t("jobs.tabs.label")} className="flex items-center gap-1 border-b border-border">
-        {(["details", "applicants"] as const).map((x) => (
+        {(staff ? (["details", "applicants", "publish"] as const) : (["details", "applicants"] as const)).map((x) => (
           <Link
             key={x}
             role="tab"
             aria-selected={(tab ?? "details") === x}
             to="/jobs/$jobId"
             params={{ jobId }}
-            search={x === "applicants" ? { tab: "applicants" } : {}}
+            search={x === "details" ? {} : { tab: x }}
             replace
             className={cn("-mb-px border-b-2 border-transparent px-3 py-2 text-sm", (tab ?? "details") === x ? "border-primary font-medium" : "text-muted-foreground")}
           >
@@ -81,9 +83,12 @@ function JobPage() {
           </Link>
         ))}
         <HelpButton topic="job.applicants" label={t("jobs.tabs.applicants")} className="ms-1" />
+        {staff && <HelpButton topic="job.publish" label={t("jobs.tabs.publish")} />}
       </nav>
       {tab === "applicants" ? (
         <ApplicantsBoard jobId={j.id} staff={staff} />
+      ) : tab === "publish" && staff ? (
+        <JobPublish jobId={j.id} />
       ) : (
         <>
       {!j.editable && <Alert variant="info">{t("jobs.readOnly")}</Alert>}

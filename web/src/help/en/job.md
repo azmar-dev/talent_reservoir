@@ -157,3 +157,86 @@ How much the criterion counts, 1 (a little) to 5 (a lot). A criterion of weight 
 ## Knockout {#criterion-knockout}
 
 For essential *must have* criteria only. If a knockout criterion is **unmet**, the score is capped at 40 (at most 2 stars) whatever the rest, so the candidate sorts below those who meet it. It still never rejects anyone, and an *unknown* answer does not trigger it.
+
+## Publish {#publish}
+
+The **Publish** tab (Recruiters and Administrators) makes Facebook and LinkedIn posts for this job. Each post is for one channel and one language. {{product}} writes the text and draws an image card. You check and edit them, then publish: automatically when the channel is connected (Administration → Social), otherwise by hand.
+
+**Every post must contain this job's Job ID.** Applicants put it in their email's subject, which is how their CV is filed under this job. A post without it cannot be published, scheduled or marked as posted.
+
+![How a job post is made and published](/help/diagrams/social-flow.svg)
+
+## Channels {#publishChannels}
+
+How each channel publishes right now:
+
+| Value | Meaning |
+|---|---|
+| **automatic** | Connected: **Publish now** and **Schedule** send the post. |
+| **by hand** | Not connected, or LinkedIn's API is not approved yet. **Post by hand** shows the steps: copy the text, download the image, post it, paste the post's address. |
+| **by hand (not connected)** | Nothing is set up in Administration → Social. Same steps. |
+
+## Channel {#postChannel}
+
+**Facebook** or **LinkedIn**. The card is sized for the channel (1200 × 630 for Facebook, 1200 × 627 for LinkedIn). The text limit is 2,000 characters for Facebook and 3,000 for LinkedIn.
+
+## Language {#postLanguage}
+
+| Value | Text and card |
+|---|---|
+| **English** | Left to right. |
+| **Arabic** | Right to left, Arabic text and labels. |
+| **Kurdish (Sorani)** | Right to left, Kurdish (Arabic script) text and labels. |
+
+Write one post per language if you want several. The Job ID is always written in Latin letters and digits, exactly as shown, in every language.
+
+## Post status {#postStatus}
+
+| Value | Meaning |
+|---|---|
+| **Draft** | Being prepared. Text and card can change. |
+| **Scheduled** | Will be published automatically at the time shown. **Cancel** returns it to Draft. |
+| **Publishing…** | Being sent now. |
+| **Published** | On the page. **View on …** opens it. Published posts cannot be changed or deleted here. |
+| **Failed** | Not published; the reason is shown. Fix it and **Try again**. If the message says publishing was interrupted, open the page first: the post may already be there. {{product}} never sends a post twice by itself. |
+| **Waiting to be posted by hand** | Follow the steps shown, then **Mark as posted**. |
+
+## Text {#postText}
+
+The post's text. Below it you see who wrote it: the AI (with the model and prompt version), the fixed template (when no AI is set up for **Job post writing** in Administration → AI), or a person.
+
+- The AI only gets the job's title, location, type, seniority, description and requirements. Contact details are removed first. It never gets the careers email.
+- The line telling people how to apply is added by {{product}}, not the AI: "To apply, email your CV to *careers email* with the subject: *Job ID – Title*" (in the post's language). The careers email comes from Administration → Organization.
+- The counter shows the length against the channel's limit. A red note means the Job ID is missing.
+
+Always read AI text before publishing: it is a draft, not a decision.
+
+## Write again {#postRewrite}
+
+Asks the AI (or the template) for a new text. It replaces the current text, including your edits. To keep your version, don't use it.
+
+## Image card {#postCard}
+
+A picture shown with the post: the organization's logo (or name), "We're hiring", the job title, location and type, the Job ID and the careers email. It uses the colours from Administration → Organization (the primary colour as background). It is drawn in the isolated sandbox, like every uploaded file. **Draw again** redraws it, for example after changing the logo, colours or job title.
+
+## Publish now {#postPublish}
+
+- **Connected channel**: sends the post now. It is sent once; if something goes wrong the post shows **Failed** with the reason, and you decide whether to try again.
+- **Not connected**: **Post by hand** starts the manual steps.
+
+Publishing needs the job to be **Open**, the Job ID in the text, and the text and card finished.
+
+## Publish at {#postSchedule}
+
+Pick a date and time (your browser's time zone), at least 2 minutes and at most 90 days ahead, then **Schedule**. Only for connected channels. The post goes out within a minute of that time.
+
+## Post by hand {#postManual}
+
+1. **Copy text** copies the post's text.
+2. **Download image** saves the card.
+3. **Open …** opens the page (the page address from Administration → Social, if set). Create the post there with the text and image.
+4. Open the post you made, copy its address, paste it, and click **Mark as posted**.
+
+## Address of the post you made {#postUrl}
+
+The `https://` address of the post on Facebook (`https://www.facebook.com/…`) or LinkedIn (`https://www.linkedin.com/feed/update/…`). Other sites are not accepted. It is stored with the post and recorded in the audit log.

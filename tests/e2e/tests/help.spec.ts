@@ -126,11 +126,15 @@ test("every input on every page has help beside it", async ({ page }) => {
   await auditHelp(page, "job details and rubric");
   await page.getByRole("tab", { name: "Applicants" }).click();
   await auditHelp(page, "job applicants");
+  await page.getByRole("tab", { name: "Publish" }).click();
+  await page.getByTestId("post-create").click();
+  await expect(page.getByTestId("post-text")).not.toHaveValue("", { timeout: 60_000 });
+  await auditHelp(page, "job publish");
 
   await nav("Unassigned");
   await auditHelp(page, "inbox");
 
-  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Settings", "Organization", "Audit log"]) {
+  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Social", "Settings", "Organization", "Audit log"]) {
     await nav(name);
     await auditHelp(page, name);
   }

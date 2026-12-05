@@ -91,6 +91,9 @@ function AppLayout() {
                   <Link to="/admin/ai" className={navLink}>
                     {t("nav.ai")}
                   </Link>
+                  <Link to="/admin/social" className={navLink}>
+                    {t("nav.social")}
+                  </Link>
                   <Link to="/admin/settings" className={navLink}>
                     {t("nav.settings")}
                   </Link>
