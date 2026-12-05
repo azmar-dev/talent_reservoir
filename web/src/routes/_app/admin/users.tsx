@@ -8,6 +8,7 @@ import { z } from "zod";
 import { useMe } from "@/api/auth";
 import { api, call, type Schemas } from "@/api/client";
 import { Field } from "@/components/field";
+import { HelpButton } from "@/help/help-button";
 import { isCancelled, useStepUp } from "@/components/step-up";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -46,11 +47,16 @@ function UsersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{t("admin.users.title")}</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        {t("admin.users.title")} <HelpButton topic="users.roles" label={t("admin.users.roleHelp")} />
+      </h1>
       <InviteForm onInvited={refresh} />
       {error && <Alert>{error}</Alert>}
-      <Card>
+      <Card data-help-scope>
         <CardContent className="pt-5">
+          <div className="mb-2 flex items-center gap-1 text-sm text-muted-foreground">
+            <HelpButton topic="users.manage" label={t("admin.users.manageHelp")} /> {t("admin.users.manageHelp")}
+          </div>
           {users.isError && <Alert>{users.error.message}</Alert>}
           <Table data-testid="users-table">
             <thead>
@@ -148,7 +154,9 @@ function UsersPage() {
       {(invites.data?.length ?? 0) > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>{t("admin.users.pending")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+              {t("admin.users.pending")} <HelpButton topic="users.pending" label={t("admin.users.pending")} />
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
@@ -204,7 +212,9 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("admin.users.invite")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {t("admin.users.invite")} <HelpButton topic="users.invite" label={t("admin.users.invite")} />
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form

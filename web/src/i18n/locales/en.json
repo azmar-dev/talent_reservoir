@@ -230,7 +230,9 @@
       "pending": "Pending invitations",
       "expires": "Expires",
       "revoke": "Revoke",
-      "you": "you"
+      "you": "you",
+      "roleHelp": "Roles and what each can do",
+      "manageHelp": "Status, two-factor sign-in and account actions"
     },
     "roles": {
       "Admin": "Administrator",

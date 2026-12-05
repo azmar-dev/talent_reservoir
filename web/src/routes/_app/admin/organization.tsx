@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { api, call, uploadFile, type Schemas } from "@/api/client";
 import { Field } from "@/components/field";
+import { HelpButton } from "@/help/help-button";
 import { useTheme } from "@/components/theme-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,9 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("admin.org.appearance")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("admin.org.appearance")} <HelpButton topic="organization.appearance" label={t("admin.org.appearance")} />
+          </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t("admin.org.appearanceIntro")}</p>
@@ -352,9 +355,11 @@ function LogoSlots() {
   }, [activeIds, queryClient]);
 
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{t("admin.org.logos")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {t("admin.org.logos")} <HelpButton topic="organization.logos" label={t("admin.org.logos")} />
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">{t("admin.org.logosIntro")}</p>
