@@ -39,7 +39,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
     private const string PageToken = "EAAG-page-token-777";
     private const string LinkedInToken = "AQX-linkedin-access-token";
     private readonly WireMockServer _fake = WireMockServer.Start();
-    private readonly MemoryStore _store = new();
+    private readonly MemoryObjectStore _store = new();
     private readonly FakeLlm _llm = new();
     private readonly TestApi _api;
 
@@ -323,7 +323,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         var multipart = Encoding.Latin1.GetString(sent.BodyAsBytes ?? Encoding.UTF8.GetBytes(sent.Body ?? ""));
         Assert.Contains(code, multipart, StringComparison.Ordinal);
         Assert.Contains("appsecret_proof", multipart, StringComparison.Ordinal);
-        Assert.Contains(PostRenderStage.ImageKeyFor(org, SHA256.HashData(png)), _store.Keys);
+        Assert.Contains(PostRenderStage.ImageKeyFor(org, SHA256.HashData(png)), _store.Keys(Application.Abstractions.Buckets.Media));
         Assert.True(await DbAsync(org, db => db.AuditLog.AnyAsync(a => a.Action == AuditActions.JobPostPublished && a.EntityId == postId.ToString())));
 
         // A second run (a duplicate job) sends nothing; published posts cannot be changed or deleted.
@@ -659,23 +659,4 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         public Task<ILlmProvider?> ProviderForAsync(string purpose, CancellationToken ct) => Task.FromResult<ILlmProvider?>(llm.Enabled ? llm : null);
     }
 
-    private sealed class MemoryStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-        public IEnumerable<string> Keys => _objects.Keys.Select(k => k[(k.IndexOf('/', StringComparison.Ordinal) + 1)..]);
-        public byte[] Get(string bucket, string key) => _objects[$"{bucket}/{key}"];
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(_objects.ContainsKey($"{bucket}/{key}"));
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct) => Task.FromResult(Get(bucket, key));
-
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) =>
-            Task.FromResult(_objects.TryGetValue($"{bucket}/{key}", out var b) ? new StoredObject(new MemoryStream(b), "image/png", b.Length) : null);
-    }
 }

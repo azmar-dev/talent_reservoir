@@ -1960,6 +1960,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStorageReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/storage/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateFileLifecycle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2514,6 +2546,16 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {unknown} */
+        FileLifecycleMode: "KeepCompressed" | "PurgeFiles";
+        FileLifecycleSettings: {
+            mode?: components["schemas"]["FileLifecycleMode"];
+            /** Format: int32 */
+            archiveAfterMonths?: number | string;
+            /** Format: int32 */
+            purgeAfterMonths?: number | string;
+            keepSanitizedPdfWhenPurging?: boolean;
+        };
         FitBreakdown: {
             /** Format: int32 */
             rubricVersion?: number | string;
@@ -2752,6 +2794,38 @@ export interface components {
             proficiency: string;
             source: string;
         };
+        LastRunView: {
+            /** Format: date */
+            runOn: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int32 */
+            archived: number | string;
+            /** Format: int32 */
+            purged: number | string;
+            /** Format: int32 */
+            missing: number | string;
+            /** Format: int32 */
+            failed: number | string;
+        };
+        LifecycleRequest: {
+            mode: string;
+            /** Format: int32 */
+            archiveAfterMonths: number | string;
+            /** Format: int32 */
+            purgeAfterMonths: number | string;
+            keepSanitizedPdfWhenPurging: boolean;
+        };
+        LifecycleView: {
+            mode: string;
+            /** Format: int32 */
+            archiveAfterMonths: number | string;
+            /** Format: int32 */
+            purgeAfterMonths: number | string;
+            keepSanitizedPdfWhenPurging: boolean;
+        };
         /** @enum {unknown} */
         LlmProviderDataPolicy: "NoTraining" | "TrainingAllowed";
         /** @enum {unknown} */
@@ -2924,6 +2998,7 @@ export interface components {
             aiMonthlyBudgetUsd?: null | number | string;
             aiStrictRedaction?: boolean;
             socialAnnounceFilled?: boolean;
+            fileLifecycle?: components["schemas"]["FileLifecycleSettings"];
         };
         OverrideRequest: {
             status: string;
@@ -3327,6 +3402,18 @@ export interface components {
             /** Format: date-time */
             validUntil: string;
         };
+        StorageReport: {
+            tiers: components["schemas"]["TierUsage"][];
+            /** Format: int64 */
+            originalBytes: number | string;
+            /** Format: int64 */
+            storedBytes: number | string;
+            /** Format: double */
+            savingsRatio: number | string;
+            lifecycle: components["schemas"]["LifecycleView"];
+            lastRun: null | components["schemas"]["LastRunView"];
+            timeZone: string;
+        };
         SubjectMatch: {
             found: string;
             /** Format: uuid */
@@ -3377,6 +3464,15 @@ export interface components {
         TextSegment: {
             text: string;
             match: boolean;
+        };
+        TierUsage: {
+            tier: string;
+            /** Format: int64 */
+            files: number | string;
+            /** Format: int64 */
+            originalBytes: number | string;
+            /** Format: int64 */
+            storedBytes: number | string;
         };
         TokenRequest: {
             token: string;
@@ -6874,6 +6970,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetStorageReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageReport"];
+                };
+            };
+        };
+    };
+    UpdateFileLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

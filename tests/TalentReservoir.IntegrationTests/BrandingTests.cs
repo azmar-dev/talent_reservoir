@@ -22,7 +22,7 @@ public sealed class BrandingTests : IDisposable
 {
     private static readonly string[] En = ["en"];
     private static readonly byte[] FakePng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
-    private readonly FakeStore _store = new();
+    private readonly MemoryObjectStore _store = new();
     private readonly FakeScanner _scanner = new();
     private readonly FakeNormalizer _normalizer = new();
     private readonly TestApi _api;
@@ -135,8 +135,8 @@ public sealed class BrandingTests : IDisposable
         Assert.Equal("no-store", missing.Headers.CacheControl!.ToString());
 
         // The original bytes stay in quarantine; only the normalized PNG is in the media bucket.
-        Assert.Contains(_store.Keys, k => k.StartsWith(Buckets.Quarantine + "/", StringComparison.Ordinal));
-        Assert.Contains(_store.Keys, k => k.StartsWith(Buckets.Media + "/", StringComparison.Ordinal) && k.EndsWith(".png", StringComparison.Ordinal));
+        Assert.Contains(_store.AllKeys, k => k.StartsWith(Buckets.Quarantine + "/", StringComparison.Ordinal));
+        Assert.Contains(_store.AllKeys, k => k.StartsWith(Buckets.Media + "/", StringComparison.Ordinal) && k.EndsWith(".png", StringComparison.Ordinal));
         Assert.True(await AuditedAsync(org, AuditActions.BrandingImageReady));
 
         // Removing it stops serving it.
@@ -240,7 +240,7 @@ public sealed class BrandingTests : IDisposable
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge,
             (await UploadAsync(admin.Client, "icon", new byte[MediaAsset.MaxUploadBytes + 1], "image/png")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await UploadAsync(admin.Client, "banner", [1], "image/png")).StatusCode);
-        Assert.Empty(_store.Keys);
+        Assert.Empty(_store.AllKeys);
     }
 
     [Fact]
@@ -277,24 +277,6 @@ public sealed class BrandingTests : IDisposable
 
     public void Dispose() => _api.Dispose();
 
-    private sealed class FakeStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-        public IEnumerable<string> Keys => _objects.Keys;
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(_objects.ContainsKey($"{bucket}/{key}"));
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct) => Task.FromResult(_objects[$"{bucket}/{key}"]);
-
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) =>
-            Task.FromResult(_objects.TryGetValue($"{bucket}/{key}", out var b) ? new StoredObject(new MemoryStream(b), "image/png", b.Length) : null);
-    }
 
     private sealed class FakeScanner : IVirusScanner
     {

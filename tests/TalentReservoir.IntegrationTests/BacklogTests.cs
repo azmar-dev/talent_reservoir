@@ -40,7 +40,7 @@ public sealed class BacklogTests : IDisposable
     {
         s.AddThreatPipeline(PipelineSettings.Default);
         s.RemoveAll<IObjectStore>();
-        s.AddSingleton<IObjectStore>(new MemoryStore());
+        s.AddSingleton<IObjectStore>(new MemoryObjectStore());
         s.RemoveAll<ILlmProviderRouter>();
         s.AddSingleton<ILlmProviderRouter>(new Router(_llm));
         s.RemoveAll<ILlmProviderFactory>();
@@ -416,21 +416,4 @@ public sealed class BacklogTests : IDisposable
         public Task<ILlmProvider?> ProviderForAsync(string purpose, CancellationToken ct) => Task.FromResult<ILlmProvider?>(provider);
     }
 
-    private sealed class MemoryStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(_objects.ContainsKey($"{bucket}/{key}"));
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct) => Task.FromResult(_objects[$"{bucket}/{key}"]);
-
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) =>
-            Task.FromResult(_objects.TryGetValue($"{bucket}/{key}", out var bytes) ? new StoredObject(new MemoryStream(bytes), "application/pdf", bytes.Length) : null);
-    }
 }

@@ -54,6 +54,18 @@ public sealed class S3ObjectStore(IAmazonS3 s3) : IObjectStore
         }
     }
 
+    public async Task DeleteAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            await s3.DeleteObjectAsync(bucket, key, ct); // S3 answers 204 for a missing key too
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            // already gone
+        }
+    }
+
     /// <summary>Disposes the S3 response together with its body stream.</summary>
     private sealed class ResponseOwningStream(GetObjectResponse response) : Stream
     {

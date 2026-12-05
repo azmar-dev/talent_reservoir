@@ -7,6 +7,7 @@ using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Candidates;
+using TalentReservoir.Infrastructure.Files;
 using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Persistence;
 using static TalentReservoir.Api.Endpoints.EndpointHelpers;
@@ -121,19 +122,17 @@ public static class CandidateEndpoints
 
     /// <summary>The sanitized PDF of a CV version (rule 2: never the original). Opened by pdf.js in the app; audited.</summary>
     private static async Task<IResult> PdfAsync(Guid id, Guid documentId, HttpContext http, ICurrentRequest current, CandidateWorkspace w,
-        IObjectStore store, CancellationToken ct)
+        FileStorage files, CancellationToken ct)
     {
-        var (error, key) = await w.PdfAsync(id, documentId, await ScopeAsync(http, current, w, ct), ct);
+        var (error, file) = await w.PdfAsync(id, documentId, await ScopeAsync(http, current, w, ct), ct);
         switch (error)
         {
             case WorkspaceError.FileGone:
                 return Problem(StatusCodes.Status410Gone, "file_purged", "File removed by policy — data retained.");
-            case WorkspaceError.FileArchived:
-                return Problem(StatusCodes.Status409Conflict, "file_archived", "This file is in the archive tier.");
             case not WorkspaceError.None:
                 return TypedResults.NotFound();
         }
-        var pdf = await store.OpenAsync(Buckets.Clean, key!, ct);
+        var pdf = await files.OpenAsync(file!, "application/pdf", ct); // hot, or decompressed from the archive
         if (pdf is null) return Problem(StatusCodes.Status410Gone, "file_missing", "The file is missing from storage.");
         http.Response.RegisterForDisposeAsync(pdf);
         // An attachment, so a direct visit downloads instead of rendering; the app reads it with fetch.

@@ -28,6 +28,9 @@ public sealed partial record OrgSettings
     /// <summary>When a job with published posts closes, post a short "position filled" update (doc 07 §2). Off by default.</summary>
     public bool SocialAnnounceFilled { get; init; }
 
+    /// <summary>What happens to stored files as they age (doc 03 §8). Data in the database is never removed by it.</summary>
+    public Files.FileLifecycleSettings FileLifecycle { get; init; } = new();
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -60,6 +63,7 @@ public sealed partial record OrgSettings
             errors["cvLanguages"] = "ISO 639-1 codes, at least one.";
         if (AiMonthlyBudgetUsd is < 0 or > 1_000_000)
             errors["aiMonthlyBudgetUsd"] = "0 to 1,000,000 USD, or empty for no cap.";
+        FileLifecycle.Validate(errors);
         return errors;
     }
 

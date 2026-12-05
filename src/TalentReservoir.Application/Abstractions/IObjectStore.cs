@@ -11,6 +11,9 @@ public interface IObjectStore
 
     /// <summary>Opens an object for streaming to a client, or null when it does not exist.</summary>
     Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct);
+
+    /// <summary>Removes an object; nothing happens when it does not exist (safe to re-run).</summary>
+    Task DeleteAsync(string bucket, string key, CancellationToken ct);
 }
 
 public sealed record StoredObject(Stream Content, string ContentType, long Length) : IAsyncDisposable

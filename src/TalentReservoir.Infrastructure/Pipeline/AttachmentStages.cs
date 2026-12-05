@@ -9,6 +9,7 @@ using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Mail;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
+using TalentReservoir.Infrastructure.Files;
 using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Security;
@@ -89,7 +90,7 @@ public sealed class MessageAttachmentsStage(
 /// Nothing here opens the file (rule 1).
 /// </summary>
 public sealed partial class AttachmentFetchStage(
-    AppDbContext db, IEnumerable<IMailSource> sources, MailSourceSecrets secrets, IObjectStore store, PipelineScheduler scheduler,
+    AppDbContext db, IEnumerable<IMailSource> sources, MailSourceSecrets secrets, IObjectStore store, FileStorage files, PipelineScheduler scheduler,
     AttachmentTransitions transitions, IClock clock, ILogger<AttachmentFetchStage> logger) : IPipelineStage
 {
     public string Kind => PipelineKinds.AttachmentFetch;
@@ -123,12 +124,19 @@ public sealed partial class AttachmentFetchStage(
 
         var type = FileSignature.Detect(bytes.AsSpan(0, Math.Min(bytes.Length, FileSignature.HeadLength)));
         var key = StoredFile.KeyFor(attachment.OrgId, sha);
-        if (!await store.ExistsAsync(Buckets.Quarantine, key, ct))
+        // An archived file keeps its archive copy; a purged one gets its bytes back (doc 03 §8).
+        var known = await files.FindAsync(sha, ct);
+        if (FileStorage.NeedsHotCopy(known) && !await store.ExistsAsync(Buckets.Quarantine, key, ct))
         {
             using var body = new MemoryStream(bytes, writable: false);
             await store.PutAsync(Buckets.Quarantine, key, body, "application/octet-stream", ct);
         }
-        var file = await EnsureStoredFileAsync(attachment.OrgId, sha, bytes.LongLength, type?.Mime, type?.Extension, key, ct);
+        var file = known ?? await EnsureStoredFileAsync(attachment.OrgId, sha, bytes.LongLength, type?.Mime, type?.Extension, key, ct);
+        if (file.Tier == StorageTier.Purged)
+        {
+            FileStorage.Rehydrated(file, StorageTier.Quarantine, key);
+            await db.SaveChangesAsync(ct);
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         attachment.FileSha256 = sha;
@@ -208,7 +216,7 @@ public sealed partial class AttachmentFetchStage(
 /// an admin alert (audit entry plus the alert list on Admin → Pipeline).
 /// </summary>
 public sealed partial class AttachmentScanStage(
-    AppDbContext db, IObjectStore store, IVirusScanner scanner, PipelineScheduler scheduler, AttachmentTransitions transitions,
+    AppDbContext db, FileStorage files, IVirusScanner scanner, PipelineScheduler scheduler, AttachmentTransitions transitions,
     IClock clock, ILogger<AttachmentScanStage> logger) : IPipelineStage
 {
     public string Kind => PipelineKinds.AttachmentScan;
@@ -221,7 +229,7 @@ public sealed partial class AttachmentScanStage(
 
         if (file.AvStatus is not (AvStatus.Clean or AvStatus.Infected))
         {
-            var bytes = await QuarantineReader.ReadVerifiedAsync(store, file, ct);
+            var bytes = await QuarantineReader.ReadVerifiedAsync(files, file, ct);
             var verdict = await scanner.ScanAsync(bytes, ct); // VirusScanException → retry (fail closed)
             // ClamAV flags every encrypted PDF; with HeuristicScanPrecedence off a real signature would have won, and a PDF
             // that opens without a password was scanned in full. The extractor decides whether it needs one (ADR 0010).
@@ -268,7 +276,7 @@ public sealed partial class AttachmentScanStage(
 /// cv-clean and creates the cv_documents row. A file already extracted is linked without calling the extractor.
 /// </summary>
 public sealed partial class AttachmentExtractStage(
-    AppDbContext db, IObjectStore store, IDocumentExtractor extractor, AttachmentTransitions transitions, PipelineSettings settings,
+    AppDbContext db, IObjectStore store, FileStorage files, IDocumentExtractor extractor, AttachmentTransitions transitions, PipelineSettings settings,
     PipelineScheduler scheduler, IIdGenerator ids, IClock clock, ILogger<AttachmentExtractStage> logger) : IPipelineStage
 {
     public string Kind => PipelineKinds.AttachmentExtract;
@@ -289,7 +297,7 @@ public sealed partial class AttachmentExtractStage(
             return StageOutcome.Done;
         }
 
-        var bytes = await QuarantineReader.ReadVerifiedAsync(store, file, ct);
+        var bytes = await QuarantineReader.ReadVerifiedAsync(files, file, ct);
         var result = await extractor.ExtractAsync(bytes, settings.MaxPages, ct); // ExtractorUnavailableException → retry
         if (result.Rejected)
         {
@@ -329,7 +337,8 @@ public sealed partial class AttachmentExtractStage(
 
         var pdfSha = SHA256.HashData(result.SanitizedPdf);
         var pdfKey = StoredFile.KeyFor(attachment.OrgId, pdfSha);
-        if (!await store.ExistsAsync(Buckets.Clean, pdfKey, ct))
+        var knownPdf = await files.FindAsync(pdfSha, ct);
+        if (FileStorage.NeedsHotCopy(knownPdf) && !await store.ExistsAsync(Buckets.Clean, pdfKey, ct))
         {
             using var pdf = new MemoryStream(result.SanitizedPdf, writable: false);
             await store.PutAsync(Buckets.Clean, pdfKey, pdf, "application/pdf", ct);
@@ -346,6 +355,10 @@ public sealed partial class AttachmentExtractStage(
                 OrgId = attachment.OrgId, Sha256 = pdfSha, SizeBytes = result.SanitizedPdf.LongLength, MimeDetected = "application/pdf",
                 OriginalExt = "pdf", Tier = StorageTier.Clean, ObjectKey = pdfKey, AvStatus = AvStatus.Clean, CreatedAt = now,
             });
+        }
+        else if (knownPdf is { Tier: StorageTier.Purged })
+        {
+            FileStorage.Rehydrated(knownPdf, StorageTier.Clean, pdfKey); // the same sanitized PDF again: its bytes are back
         }
         var document = new CvDocument
         {
@@ -482,10 +495,10 @@ public sealed class AttachmentTransitions(AppDbContext db, AuditLog audit, ICloc
 
 internal static class QuarantineReader
 {
-    /// <summary>Reads an original from cv-quarantine and checks it still matches its hash (bytes only, never opened).</summary>
-    public static async Task<byte[]> ReadVerifiedAsync(IObjectStore store, StoredFile file, CancellationToken ct)
+    /// <summary>Reads an original (hot or archived) and checks it still matches its hash (bytes only, never opened).</summary>
+    public static async Task<byte[]> ReadVerifiedAsync(FileStorage files, StoredFile file, CancellationToken ct)
     {
-        var bytes = await store.ReadAllAsync(Buckets.Quarantine, StoredFile.KeyFor(file.OrgId, file.Sha256), StoredFile.MaxBytes, ct);
+        var bytes = await files.ReadAllAsync(file, ct) ?? throw new InvalidOperationException("The file's bytes are no longer stored.");
         if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(file.Sha256))
             throw new InvalidOperationException("Quarantined bytes do not match their hash.");
         return bytes;

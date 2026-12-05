@@ -154,8 +154,8 @@ public static class AdminEndpoints
             return TypedResults.ValidationProblem(errors.ToDictionary(e => "settings." + e.Key, e => new[] { e.Value }));
         var org = await db.Organizations.SingleAsync(o => o.Id == tenant.OrgId, ct);
         var before = OrgSettings.FromJson(org.SettingsJson);
-        // The logo is uploaded separately (Phase 10); keep the stored key.
-        var settings = req.Settings;
+        // The file lifecycle is changed only on Admin → Storage (it can remove file bytes, so it needs step-up there).
+        var settings = req.Settings with { FileLifecycle = before.FileLifecycle };
         org.Name = req.Name.Trim();
         org.SettingsJson = settings.ToJson();
         audit.Record(AuditActions.OrganizationSettingsChanged, "organization", org.Id.ToString(), new { before = before.ToJson(), after = org.SettingsJson });

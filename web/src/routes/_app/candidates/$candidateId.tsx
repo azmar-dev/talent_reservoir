@@ -508,8 +508,6 @@ function CvTab({ c, doc }: { c: CandidateDetail; doc?: string }) {
       )}
       {current.file === "Purged" ? (
         <Alert variant="info">{t("cv.purged")}</Alert>
-      ) : current.file === "Archived" ? (
-        <Alert variant="info">{t("cv.archived")}</Alert>
       ) : (
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t("cv.loading")}</p>}>
           <CvViewer candidateId={c.id} documentId={current.id} />

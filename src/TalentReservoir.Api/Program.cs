@@ -123,6 +123,7 @@ app.MapCandidateEndpoints();
 app.MapBacklogEndpoints();
 app.MapSocialEndpoints();
 app.MapJobPostEndpoints();
+app.MapStorageEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

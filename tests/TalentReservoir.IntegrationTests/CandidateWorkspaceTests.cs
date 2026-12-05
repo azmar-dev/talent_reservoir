@@ -30,7 +30,7 @@ namespace TalentReservoir.IntegrationTests;
 public sealed class CandidateWorkspaceTests : IDisposable
 {
     private readonly TestApi _api;
-    private readonly MemoryStore _store = new();
+    private readonly MemoryObjectStore _store = new();
 
     public CandidateWorkspaceTests(PostgresFixture pg) => _api = new TestApi(pg, services: s =>
     {
@@ -429,21 +429,4 @@ public sealed class CandidateWorkspaceTests : IDisposable
         Assert.False(merged.GetProperty("canEdit").GetBoolean());
     }
 
-    private sealed class MemoryStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(_objects.ContainsKey($"{bucket}/{key}"));
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct) => Task.FromResult(_objects[$"{bucket}/{key}"]);
-
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) =>
-            Task.FromResult(_objects.TryGetValue($"{bucket}/{key}", out var bytes) ? new StoredObject(new MemoryStream(bytes), "application/pdf", bytes.Length) : null);
-    }
 }

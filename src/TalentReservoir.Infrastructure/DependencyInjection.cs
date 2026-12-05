@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddSingleton<SandboxProbes>();
         services.AddSearch();
         services.AddSingleton<IObjectStore, S3ObjectStore>();
+        services.AddScoped<Files.FileStorage>(); // transparent hot/archive reads, archive and purge (doc 03 §8)
+        services.AddScoped<Files.FileLifecycleDue>();
+        services.AddScoped<Files.FileLifecycleSweep>();
 
         if (useDataProtection)
             AddDataProtection(services, settings, environment);

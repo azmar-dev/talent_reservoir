@@ -18,6 +18,7 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         b.HasIndex(x => x.Slug).IsUnique();
         b.Property(x => x.SettingsJson).HasColumnName("settings").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
         b.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
+        b.Property(x => x.FileLifecycleLastRunJson).HasColumnName("file_lifecycle_last_run").HasColumnType("jsonb");
     }
 }
 

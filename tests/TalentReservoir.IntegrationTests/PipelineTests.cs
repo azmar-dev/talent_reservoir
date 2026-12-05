@@ -28,7 +28,7 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
 {
     private readonly TestApi _api;
     private readonly FakeMailbox _mailbox = new();
-    private readonly MemoryStore _store = new();
+    private readonly MemoryObjectStore _store = new();
     private readonly RecordingScanner _scanner;
     private readonly RecordingExtractor _extractor;
 
@@ -530,32 +530,6 @@ public sealed class PipelineTests : IClassFixture<SandboxFixture>, IDisposable
         public Task<ConnectionTestResult> TestAsync(MailSourceConfig config, CancellationToken ct) => Task.FromResult(new ConnectionTestResult(true, "ok"));
     }
 
-    private sealed class MemoryStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-
-        public bool Has(string bucket, string key) => _objects.ContainsKey($"{bucket}/{key}");
-        public byte[] Get(string bucket, string key) => _objects[$"{bucket}/{key}"];
-        public IEnumerable<string> Keys(string bucket) => _objects.Keys.Where(k => k.StartsWith(bucket + "/", StringComparison.Ordinal));
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(Has(bucket, key));
-
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct)
-        {
-            var bytes = Get(bucket, key);
-            return bytes.LongLength > maxBytes ? throw new InvalidOperationException("Too large.") : Task.FromResult(bytes);
-        }
-
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) =>
-            Task.FromResult(_objects.TryGetValue($"{bucket}/{key}", out var b) ? new StoredObject(new MemoryStream(b), "application/octet-stream", b.Length) : null);
-    }
 
     private sealed class RecordingScanner(IVirusScanner inner) : IVirusScanner
     {

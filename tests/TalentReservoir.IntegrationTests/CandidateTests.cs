@@ -44,7 +44,7 @@ public sealed partial class CandidateTests : IDisposable
             s.RemoveAll<IMailSource>();
             s.AddSingleton<IMailSource>(_mailbox);
             s.RemoveAll<IObjectStore>();
-            s.AddSingleton<IObjectStore>(new MemoryStore());
+            s.AddSingleton<IObjectStore>(new MemoryObjectStore());
             s.RemoveAll<IVirusScanner>();
             s.AddSingleton<IVirusScanner>(new CleanScanner());
             s.RemoveAll<IDocumentExtractor>();
@@ -648,19 +648,4 @@ public sealed partial class CandidateTests : IDisposable
         public Task<ConnectionTestResult> TestAsync(MailSourceConfig config, CancellationToken ct) => Task.FromResult(new ConnectionTestResult(true, "ok"));
     }
 
-    private sealed class MemoryStore : IObjectStore
-    {
-        private readonly ConcurrentDictionary<string, byte[]> _objects = new();
-
-        public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct)
-        {
-            using var ms = new MemoryStream();
-            await content.CopyToAsync(ms, ct);
-            _objects[$"{bucket}/{key}"] = ms.ToArray();
-        }
-
-        public Task<bool> ExistsAsync(string bucket, string key, CancellationToken ct) => Task.FromResult(_objects.ContainsKey($"{bucket}/{key}"));
-        public Task<byte[]> ReadAllAsync(string bucket, string key, long maxBytes, CancellationToken ct) => Task.FromResult(_objects[$"{bucket}/{key}"]);
-        public Task<StoredObject?> OpenAsync(string bucket, string key, CancellationToken ct) => throw new NotSupportedException();
-    }
 }

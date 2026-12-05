@@ -11,4 +11,10 @@ public sealed class Organization : IAuditedEntity
     public string SettingsJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <summary>The org-local date the nightly file lifecycle pass last finished (doc 03 §8). Operational state only.</summary>
+    public DateOnly? FileLifecycleRunOn { get; set; }
+
+    /// <summary>Counts from the last finished pass (JSON), shown in Admin → Storage.</summary>
+    public string? FileLifecycleLastRunJson { get; set; }
 }

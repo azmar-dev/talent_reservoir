@@ -112,4 +112,6 @@ public static class AuditActions
     public const string JobPostDeleted = "job_post.deleted";
     public const string JobPostCancelled = "job_post.cancelled";
     public const string SocialPageChosen = "social.page_chosen";
+    public const string FilesLifecycleRun = "files.lifecycle_run";
+    public const string FileLifecycleChanged = "files.lifecycle_changed";
 }

@@ -57,7 +57,7 @@ public sealed record ApplicantRow(Guid ApplicationId, Guid CandidateId, string C
 public sealed record CandidateEdit(string? FullName, string? Headline, string? LocationCity, string? LocationCountry, decimal? YearsExperience,
     EducationLevel? EducationLevel, CandidateStatus Status, string[] Tags);
 
-public enum WorkspaceError { None, NotFound, Forbidden, Conflict, NoDocument, FileGone, FileArchived }
+public enum WorkspaceError { None, NotFound, Forbidden, Conflict, NoDocument, FileGone }
 
 /// <summary>
 /// The candidate screens (doc 08): profile, CV versions, applications, emails, notes and activity, plus stage changes,
@@ -137,7 +137,7 @@ public sealed class CandidateWorkspace(
     };
 
     /// <summary>The sanitized PDF's object key for a CV version the viewer may see (users never get originals, rule 2).</summary>
-    public async Task<(WorkspaceError Error, string? Key)> PdfAsync(Guid candidateId, Guid documentId, List<Guid>? scope, CancellationToken ct)
+    public async Task<(WorkspaceError Error, StoredFile? File)> PdfAsync(Guid candidateId, Guid documentId, List<Guid>? scope, CancellationToken ct)
     {
         if (!await CanSeeAsync(candidateId, scope, ct)) return (WorkspaceError.NotFound, null);
         var allowed = scope is null
@@ -147,10 +147,9 @@ public sealed class CandidateWorkspace(
         var sha = await db.CvDocuments.AsNoTracking().Where(d => d.Id == documentId).Select(d => d.SanitizedPdfSha256).SingleAsync(ct);
         var file = await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(f => f.Sha256 == sha, ct);
         if (file is null || file.Tier == StorageTier.Purged) return (WorkspaceError.FileGone, null);
-        if (file.Tier == StorageTier.Archive) return (WorkspaceError.FileArchived, null); // transparent restore: Phase 11
         audit.Record(AuditActions.CvViewed, "candidate", candidateId.ToString(), new { document = documentId });
         await db.SaveChangesAsync(ct);
-        return (WorkspaceError.None, file.ObjectKey ?? StoredFile.KeyFor(file.OrgId, file.Sha256));
+        return (WorkspaceError.None, file); // archived files are read back transparently (doc 03 §8)
     }
 
     public async Task<List<CandidateApplicationRow>> ApplicationsAsync(Guid candidateId, List<Guid>? scope, CancellationToken ct)

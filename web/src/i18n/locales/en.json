@@ -78,7 +78,8 @@
     "inbox": "Unassigned",
     "settings": "Settings",
     "backlog": "Backlog",
-    "social": "Social"
+    "social": "Social",
+    "storage": "Storage"
   },
   "auth": {
     "login": {
@@ -648,6 +649,41 @@
       "callbackMissing": "This page is only reached after signing in with Facebook or LinkedIn. Start from Administration → Social.",
       "finishing": "Finishing the connection…",
       "back": "Back to Social publishing"
+    },
+    "storage": {
+      "title": "Storage",
+      "intro": "How much space stored files take, and what happens to them as they get older. Candidate data in the database is never removed by these settings.",
+      "usage": "Usage",
+      "tier": "Where",
+      "files": "Files",
+      "originalSize": "Original size",
+      "storedSize": "Space used",
+      "tiers": {
+        "Quarantine": "Originals",
+        "Clean": "Safe PDFs",
+        "Archive": "Compressed archive",
+        "Purged": "Removed by policy"
+      },
+      "savings": "Using {{stored}} for {{original}} of files ({{percent}}% saved by compression).",
+      "savingsLabel": "Space saved",
+      "lastRun": "Last nightly run finished {{at}}: {{archived}} archived, {{purged}} removed.",
+      "running": "Tonight's run is in progress (started {{at}}): {{archived}} archived, {{purged}} removed so far.",
+      "neverRun": "The nightly run has not run yet. It starts at 02:00 in the organization's time zone.",
+      "problems": "{{missing}} missing, {{failed}} failed: see the help.",
+      "lastRunLabel": "Nightly run",
+      "policy": "File lifecycle",
+      "policyIntro": "Applies every night from 02:00 in the organization's time zone. The candidate's text, profile, applications and search entry are always kept.",
+      "mode": "Policy",
+      "modes": {
+        "KeepCompressed": "Keep everything, compress old files",
+        "PurgeFiles": "Remove old files after a time"
+      },
+      "archiveAfterMonths": "Compress files older than (months)",
+      "purgeAfterMonths": "Remove files older than (months)",
+      "keepSanitized": "Safe PDFs",
+      "keepSanitizedHint": "Keep the safe PDF people open; remove only the original attachment",
+      "purgeWarning": "Removed files cannot be brought back from the app (only from backups, until those age out). The candidate's data stays, but the CV can no longer be opened if its safe PDF is removed.",
+      "saved": "Saved."
     }
   },
   "home": {
@@ -1112,7 +1148,6 @@
   },
   "cv": {
     "purged": "File removed by policy — data retained.",
-    "archived": "This file is in the archive tier; viewing archived files arrives with a later update.",
     "failed": "The CV could not be shown.",
     "loading": "Loading CV…",
     "pages_one": "{{count}} page",

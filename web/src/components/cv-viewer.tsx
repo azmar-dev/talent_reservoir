@@ -43,7 +43,6 @@ export default function CvViewer({ candidateId, documentId }: { candidateId: str
       .catch((e: unknown) => {
         if (abort.signal.aborted) return;
         if (e instanceof CvFileError && e.code === "file_purged") setError(t("cv.purged"));
-        else if (e instanceof CvFileError && e.code === "file_archived") setError(t("cv.archived"));
         else setError(t("cv.failed"));
       });
     return () => {

@@ -2602,6 +2602,14 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<string>("FileLifecycleLastRunJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("file_lifecycle_last_run");
+
+                    b.Property<DateOnly?>("FileLifecycleRunOn")
+                        .HasColumnType("date")
+                        .HasColumnName("file_lifecycle_run_on");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

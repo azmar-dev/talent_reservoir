@@ -28,6 +28,7 @@ import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeli
 import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
 import { Route as AppAdminSocialRouteImport } from './routes/_app/admin/social'
 import { Route as AppAdminSourcesRouteImport } from './routes/_app/admin/sources'
+import { Route as AppAdminStorageRouteImport } from './routes/_app/admin/storage'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCandidatesIndexRouteImport } from './routes/_app/candidates/index'
 import { Route as AppCandidatesCandidateIdRouteImport } from './routes/_app/candidates/$candidateId'
@@ -132,6 +133,11 @@ const AppAdminSourcesRoute = AppAdminSourcesRouteImport.update({
   path: '/sources',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminStorageRoute = AppAdminStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AppAdminSettingsRoute
   '/admin/social': typeof AppAdminSocialRoute
   '/admin/sources': typeof AppAdminSourcesRoute
+  '/admin/storage': typeof AppAdminStorageRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
   '/inbox/unassigned': typeof AppInboxUnassignedRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AppAdminSettingsRoute
   '/admin/social': typeof AppAdminSocialRoute
   '/admin/sources': typeof AppAdminSourcesRoute
+  '/admin/storage': typeof AppAdminStorageRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
   '/inbox/unassigned': typeof AppInboxUnassignedRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_app/admin/settings': typeof AppAdminSettingsRoute
   '/_app/admin/social': typeof AppAdminSocialRoute
   '/_app/admin/sources': typeof AppAdminSourcesRoute
+  '/_app/admin/storage': typeof AppAdminStorageRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/candidates/$candidateId': typeof AppCandidatesCandidateIdRoute
   '/_app/inbox/unassigned': typeof AppInboxUnassignedRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/social'
     | '/admin/sources'
+    | '/admin/storage'
     | '/admin/users'
     | '/candidates/$candidateId'
     | '/inbox/unassigned'
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/social'
     | '/admin/sources'
+    | '/admin/storage'
     | '/admin/users'
     | '/candidates/$candidateId'
     | '/inbox/unassigned'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/_app/admin/settings'
     | '/_app/admin/social'
     | '/_app/admin/sources'
+    | '/_app/admin/storage'
     | '/_app/admin/users'
     | '/_app/candidates/$candidateId'
     | '/_app/inbox/unassigned'
@@ -507,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminSourcesRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/storage': {
+      id: '/_app/admin/storage'
+      path: '/storage'
+      fullPath: '/admin/storage'
+      preLoaderRoute: typeof AppAdminStorageRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/users': {
       id: '/_app/admin/users'
       path: '/users'
@@ -589,6 +608,7 @@ interface AppAdminRouteChildren {
   AppAdminSettingsRoute: typeof AppAdminSettingsRoute
   AppAdminSocialRoute: typeof AppAdminSocialRoute
   AppAdminSourcesRoute: typeof AppAdminSourcesRoute
+  AppAdminStorageRoute: typeof AppAdminStorageRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminSocialCallbackChannelRoute: typeof AppAdminSocialCallbackChannelRoute
 }
@@ -602,6 +622,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminSettingsRoute: AppAdminSettingsRoute,
   AppAdminSocialRoute: AppAdminSocialRoute,
   AppAdminSourcesRoute: AppAdminSourcesRoute,
+  AppAdminStorageRoute: AppAdminStorageRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminSocialCallbackChannelRoute: AppAdminSocialCallbackChannelRoute,
 }

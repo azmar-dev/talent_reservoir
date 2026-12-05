@@ -4689,6 +4689,66 @@
           }
         }
       }
+    },
+    "/api/admin/storage": {
+      "get": {
+        "tags": [
+          "Storage"
+        ],
+        "operationId": "GetStorageReport",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/storage/lifecycle": {
+      "put": {
+        "tags": [
+          "Storage"
+        ],
+        "operationId": "UpdateFileLifecycle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageReport"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7130,6 +7190,39 @@
           }
         }
       },
+      "FileLifecycleMode": {
+        "enum": [
+          "KeepCompressed",
+          "PurgeFiles"
+        ]
+      },
+      "FileLifecycleSettings": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/FileLifecycleMode"
+          },
+          "archiveAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "purgeAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "keepSanitizedPdfWhenPurging": {
+            "type": "boolean"
+          }
+        }
+      },
       "FitBreakdown": {
         "type": "object",
         "properties": {
@@ -8203,6 +8296,133 @@
           }
         }
       },
+      "LastRunView": {
+        "required": [
+          "runOn",
+          "startedAt",
+          "finishedAt",
+          "archived",
+          "purged",
+          "missing",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "runOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "archived": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "purged": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "missing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LifecycleRequest": {
+        "required": [
+          "mode",
+          "archiveAfterMonths",
+          "purgeAfterMonths",
+          "keepSanitizedPdfWhenPurging"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "archiveAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "purgeAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "keepSanitizedPdfWhenPurging": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LifecycleView": {
+        "required": [
+          "mode",
+          "archiveAfterMonths",
+          "purgeAfterMonths",
+          "keepSanitizedPdfWhenPurging"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "archiveAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "purgeAfterMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "keepSanitizedPdfWhenPurging": {
+            "type": "boolean"
+          }
+        }
+      },
       "LlmProviderDataPolicy": {
         "enum": [
           "NoTraining",
@@ -8850,6 +9070,9 @@
           },
           "socialAnnounceFilled": {
             "type": "boolean"
+          },
+          "fileLifecycle": {
+            "$ref": "#/components/schemas/FileLifecycleSettings"
           }
         }
       },
@@ -10593,6 +10816,66 @@
           }
         }
       },
+      "StorageReport": {
+        "required": [
+          "tiers",
+          "originalBytes",
+          "storedBytes",
+          "savingsRatio",
+          "lifecycle",
+          "lastRun",
+          "timeZone"
+        ],
+        "type": "object",
+        "properties": {
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierUsage"
+            }
+          },
+          "originalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "storedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "savingsRatio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lifecycle": {
+            "$ref": "#/components/schemas/LifecycleView"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LastRunView"
+              }
+            ]
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        }
+      },
       "SubjectMatch": {
         "required": [
           "found",
@@ -10778,6 +11061,44 @@
           }
         }
       },
+      "TierUsage": {
+        "required": [
+          "tier",
+          "files",
+          "originalBytes",
+          "storedBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "originalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "storedBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "TokenRequest": {
         "required": [
           "token"
@@ -10919,6 +11240,9 @@
     },
     {
       "name": "Job posts"
+    },
+    {
+      "name": "Storage"
     }
   ]
 }

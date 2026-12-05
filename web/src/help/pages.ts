@@ -13,6 +13,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/admin\/backlog/, "backlog"],
   [/^\/admin\/ai/, "ai"],
   [/^\/admin\/social/, "social"],
+  [/^\/admin\/storage/, "storage"],
   [/^\/admin\/settings/, "settings"],
   [/^\/admin\/organization/, "organization"],
   [/^\/admin\/audit/, "audit"],
