@@ -21,14 +21,15 @@ public sealed class PipelineScheduler(AppDbContext db, ITenantContext tenant, II
     /// Claims due jobs of one kind, live mail before backlog (FOR UPDATE SKIP LOCKED: safe with several workers).
     /// Backlog-priority jobs of the held stages are claimed only for orgs whose backlog import is Running (ADR 0015).
     /// </summary>
+    // The selection is a MATERIALIZED CTE: as an `IN (subquery LIMIT n FOR UPDATE SKIP LOCKED)` Postgres may re-run the
+    // subquery when a row changes under it (EvalPlanQual) and claim more than n jobs.
     public Task<List<Claimed>> ClaimAsync(string kind, int max, string workerId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var stale = now - Lease;
         if (PipelineKinds.BacklogHeld.Contains(kind))
             return db.Database.SqlQuery<Claimed>($"""
-                UPDATE pipeline_jobs SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = attempts + 1
-                WHERE id IN (
+                WITH picked AS MATERIALIZED (
                     SELECT id FROM pipeline_jobs j
                     WHERE kind = {kind}
                       AND ((status = 'Pending' AND run_after <= {now}) OR (status = 'Running' AND locked_at < {stale}))
@@ -37,18 +38,21 @@ public sealed class PipelineScheduler(AppDbContext db, ITenantContext tenant, II
                     ORDER BY priority, run_after
                     LIMIT {max}
                     FOR UPDATE SKIP LOCKED)
-                RETURNING id, org_id, kind, entity_id, attempts, locked_at
+                UPDATE pipeline_jobs p SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = p.attempts + 1
+                FROM picked WHERE p.id = picked.id
+                RETURNING p.id, p.org_id, p.kind, p.entity_id, p.attempts, p.locked_at
                 """).ToListAsync(ct);
         return db.Database.SqlQuery<Claimed>($"""
-            UPDATE pipeline_jobs SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = attempts + 1
-            WHERE id IN (
+            WITH picked AS MATERIALIZED (
                 SELECT id FROM pipeline_jobs
                 WHERE kind = {kind}
                   AND ((status = 'Pending' AND run_after <= {now}) OR (status = 'Running' AND locked_at < {stale}))
                 ORDER BY priority, run_after
                 LIMIT {max}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id, kind, entity_id, attempts, locked_at
+            UPDATE pipeline_jobs p SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = p.attempts + 1
+            FROM picked WHERE p.id = picked.id
+            RETURNING p.id, p.org_id, p.kind, p.entity_id, p.attempts, p.locked_at
             """).ToListAsync(ct);
     }
 
