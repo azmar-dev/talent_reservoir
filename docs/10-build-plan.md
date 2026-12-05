@@ -126,6 +126,8 @@ Work strictly in order. Each phase ends with its acceptance criteria passing, a 
 
 **Accept:** a Facebook post publishes to a test Page. The LinkedIn ManualOnly flow works end to end. A post without the Job ID is blocked.
 
+**As built (ADR 0017):** the job card is drawn in the extractor sandbox (Pillow) instead of with SkiaSharp. Posts are in English, Arabic or Kurdish (Sorani). Facebook and LinkedIn are tested against simulated APIs (WireMock); the live post on a test Page is done once the organization's Meta app exists (deploy/README-social.md, "Checking the first live post").
+
 ## Phase 11 — Hardening, lifecycle, performance
 **Read:** 03 §8, 05 §1, 06 §9, 09
 - File lifecycle: archive (zstd 19 + verify), transparent restore, optional purge, storage report.

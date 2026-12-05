@@ -48,10 +48,13 @@ jobs
 
 job_code_sequences(org_id, year, last_seq)   -- pk (org_id, year); incremented in the creating transaction
 
-job_posts                               -- social publishing (doc 07)
-  id, org_id, job_id, channel: Facebook | LinkedIn,
-  status: Draft | Scheduled | Published | Failed | ManualPending,
-  content text, image_key, scheduled_at, published_at, external_id, external_url, error
+job_posts                               -- social publishing (doc 07, ADR 0017)
+  id, org_id, job_id (same-org FK), channel: Facebook | LinkedIn, kind: Opening | Filled, language: en | ar | ckb,
+  status: Draft | Scheduled | Publishing | Published | Failed | ManualPending,
+  content text, text_status / image_status: None | Pending | Ready | Failed,
+  text_model, text_prompt_version (AI author, "template", or null after a person's edit; rule 5),
+  image_key (media bucket, content-addressed), scheduled_at, send_started_at (set just before sending; a post
+  is never re-sent once set), published_at, external_id, external_url, error, created_by, published_by
 ```
 
 ### Job code
@@ -253,11 +256,16 @@ llm_batch_items                         -- ADR 0015: one backlog LLM request wai
 llm_routes(org_id, purpose: extraction|scoring|attribution|post_writing, provider_id, fallback_provider_id)
   primary key (org_id, purpose)
 
-social_accounts                         -- doc 07
-  id, org_id, channel: Facebook | LinkedIn, external_id (page/org id), display_name,
-  token_encrypted bytea, refresh_token_encrypted bytea null, token_expires_at,
-  capability: Api | ManualOnly | NotConfigured, last_check_at, last_error
-  unique (org_id, channel, external_id)
+social_accounts                         -- doc 07, ADR 0017
+  id, org_id, channel: Facebook | LinkedIn, app_id, app_secret_encrypted bytea,
+  external_id (page/org id), display_name, page_url (https on the channel's domain, for manual posting),
+  token_encrypted bytea, refresh_token_encrypted bytea null, token_expires_at, refresh_token_expires_at,
+  capability: Api | ManualOnly | NotConfigured,
+  connect_state: None | Authorizing | Exchanging | ChoosingPage | Connected | Failed,
+  state_hash bytea (SHA-256 of the OAuth state), state_expires_at, state_user_id,
+  pending_encrypted bytea (PKCE verifier, code, Facebook user token while a Page is chosen), page_choices jsonb,
+  last_check_at, last_error
+  unique (org_id, channel)                -- one page per channel (as built)
 
 user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by,
              user_id null)              -- set for a setup link to an existing user (2FA reset, ADR 0006)
