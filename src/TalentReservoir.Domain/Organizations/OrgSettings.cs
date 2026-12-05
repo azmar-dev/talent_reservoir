@@ -25,6 +25,9 @@ public sealed partial record OrgSettings
     /// <summary>Also replace current employers with [EMPLOYER_n] for TrainingAllowed providers (doc 04 §3.3).</summary>
     public bool AiStrictRedaction { get; init; }
 
+    /// <summary>When a job with published posts closes, post a short "position filled" update (doc 07 §2). Off by default.</summary>
+    public bool SocialAnnounceFilled { get; init; }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,

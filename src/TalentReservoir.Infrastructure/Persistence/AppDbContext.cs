@@ -78,6 +78,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<Domain.Backlog.BacklogImport> BacklogImports => Set<Domain.Backlog.BacklogImport>();
     public DbSet<LlmBatch> LlmBatches => Set<LlmBatch>();
     public DbSet<LlmBatchItem> LlmBatchItems => Set<LlmBatchItem>();
+    public DbSet<Domain.Social.SocialAccount> SocialAccounts => Set<Domain.Social.SocialAccount>();
+    public DbSet<Domain.Social.JobPost> JobPosts => Set<Domain.Social.JobPost>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).
