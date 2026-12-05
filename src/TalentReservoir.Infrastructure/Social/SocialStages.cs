@@ -93,6 +93,9 @@ public sealed class SocialConnectStage(
                     if (pending.Code is null || pending.Verifier is null) throw new SocialApiException("The connection attempt is incomplete. Connect again.", SocialFailure.Auth);
                     var shortLived = await facebook.ExchangeCodeAsync(a.AppId!, appSecret, redirect, pending.Code, pending.Verifier, ct);
                     userToken = (await facebook.LongLivedAsync(a.AppId!, appSecret, shortLived.AccessToken, ct)).AccessToken;
+                    // The code is single-use: keep what it bought before the next call can fail and be retried (review P10 L4).
+                    a.PendingEncrypted = secrets.ProtectPending(a, new SocialPending { UserToken = userToken });
+                    await db.SaveChangesAsync(ct);
                 }
                 var pages = await facebook.PagesAsync(userToken, appSecret, ct);
                 FacebookPage? page;
@@ -119,10 +122,15 @@ public sealed class SocialConnectStage(
             else
             {
                 if (!settings.Social.LinkedInApiEnabled) throw new SocialApiException("LinkedIn API publishing is turned off on this server.", SocialFailure.Rejected);
-                if (pending.Code is null) throw new SocialApiException("The connection attempt is incomplete. Connect again.", SocialFailure.Auth);
-                var token = await linkedIn.ExchangeCodeAsync(a.AppId!, appSecret, redirect, pending.Code, ct);
-                Store(a, token);
-                await linkedIn.CheckAsync(a.ExternalId!, token.AccessToken, ct); // the token can act for this organization
+                if (!pending.Exchanged)
+                {
+                    if (pending.Code is null) throw new SocialApiException("The connection attempt is incomplete. Connect again.", SocialFailure.Auth);
+                    Store(a, await linkedIn.ExchangeCodeAsync(a.AppId!, appSecret, redirect, pending.Code, ct));
+                    a.PendingEncrypted = secrets.ProtectPending(a, new SocialPending { Exchanged = true }); // single-use code (review P10 L4)
+                    await db.SaveChangesAsync(ct);
+                }
+                var accessToken = secrets.Unprotect(a, SocialSecrets.Fields.Token, a.TokenEncrypted!);
+                await linkedIn.CheckAsync(a.ExternalId!, accessToken, ct); // the token can act for this organization
             }
             a.ClearFlow();
             a.ConnectState = SocialConnectState.Connected;

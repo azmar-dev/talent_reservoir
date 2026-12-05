@@ -418,6 +418,35 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
     }
 
     [Fact]
+    public async Task A_retry_after_a_failure_following_the_code_exchange_does_not_reuse_the_single_use_code()
+    {
+        var org = await NewOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        await StepUpAsync(admin);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/social/linkedin",
+            new { appId = "86abcdef", appSecret = LinkedInSecret, organizationId = "424242", pageUrl = "https://www.linkedin.com/company/example" }), HttpStatusCode.OK);
+        _fake.Given(Request.Create().WithPath("/oauth/v2/accessToken").UsingPost()).RespondWith(Response.Create().WithBodyAsJson(new
+        {
+            access_token = LinkedInToken, expires_in = 5184000, refresh_token = "AQX-refresh", refresh_token_expires_in = 31536000,
+        }));
+        // The check after the exchange fails once (LinkedIn briefly down), then works.
+        _fake.Given(Request.Create().WithPath("/rest/posts").UsingGet()).InScenario("check").WillSetStateTo("up")
+            .RespondWith(Response.Create().WithStatusCode(503));
+        _fake.Given(Request.Create().WithPath("/rest/posts").UsingGet()).InScenario("check").WhenStateIs("up")
+            .RespondWith(Response.Create().WithBodyAsJson(new { elements = Array.Empty<object>() }));
+        var url = (await admin.Client.PostJsonAsync("/api/admin/social/linkedin/connect")).GetProperty("authorizeUrl").GetString()!;
+        await TestClient.EnsureAsync(await admin.Client.PostAsync("/api/admin/social/linkedin/callback", new { state = Query(url)["state"], code = "li-code" }), HttpStatusCode.OK);
+        var id = await DbAsync(org, db => db.SocialAccounts.Where(a => a.Channel == SocialChannel.LinkedIn).Select(a => a.Id).SingleAsync());
+
+        await Assert.ThrowsAnyAsync<Exception>(() => RunAsync(org, PipelineKinds.SocialConnect, id)); // transient: the runner retries
+        await RunAsync(org, PipelineKinds.SocialConnect, id);
+
+        var account = await DbAsync(org, db => db.SocialAccounts.AsNoTracking().SingleAsync(a => a.Id == id));
+        Assert.Equal(SocialConnectState.Connected, account.ConnectState);
+        Assert.Equal(1, _fake.LogEntries.Count(e => e.RequestMessage!.Path == "/oauth/v2/accessToken")); // the code was used once
+    }
+
+    [Fact]
     public async Task LinkedIn_with_API_access_uploads_the_card_and_creates_the_post()
     {
         var org = await NewOrgAsync();

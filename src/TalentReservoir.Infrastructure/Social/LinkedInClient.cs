@@ -143,8 +143,9 @@ public sealed class LinkedInClient(HttpClient http, TalentReservoirSettings sett
 
     private static async Task<JsonElement> EnsureAsync(HttpResponseMessage resp, string? secret, CancellationToken ct)
     {
-        if (resp.Content.Headers.ContentLength > MaxResponseBytes) throw new SocialApiException("LinkedIn sent an unexpectedly large answer.", SocialFailure.Transient);
-        var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
+        // Bounded even without a Content-Length (chunked answers), review P10 L3.
+        var bytes = await Http.HttpBodies.ReadBoundedAsync(resp.Content, MaxResponseBytes, ct)
+            ?? throw new SocialApiException("LinkedIn sent an unexpectedly large answer.", SocialFailure.Transient);
         JsonElement json = default;
         if (bytes.Length > 0)
         {

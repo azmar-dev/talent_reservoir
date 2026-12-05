@@ -79,6 +79,17 @@ public sealed class SecureTokenTests
     }
 
     [Fact]
+    public void Peppered_recovery_code_hash_is_keyed_and_marked()
+    {
+        const string pepper = "0123456789abcdef0123456789abcdef";
+        var peppered = SecureTokens.HashRecoveryCode("abcde-12345", pepper);
+        Assert.StartsWith("h1:", peppered, StringComparison.Ordinal);
+        Assert.Equal(peppered, SecureTokens.HashRecoveryCode("ABCDE12345", pepper));
+        Assert.NotEqual(peppered, SecureTokens.HashRecoveryCode("abcde-12345", pepper + "x"));
+        Assert.NotEqual(peppered[3..], SecureTokens.HashRecoveryCode("abcde-12345")); // not the plain hash
+    }
+
+    [Fact]
     public void Tokens_are_url_safe_and_unique()
     {
         var a = SecureTokens.NewToken();

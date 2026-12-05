@@ -6,7 +6,8 @@ namespace TalentReservoir.Infrastructure.Mail;
 
 /// <summary>
 /// Worker system job (ADR 0002): claims due mail sources across orgs with a lease (SKIP LOCKED, safe with several
-/// workers) and returns routing columns only. Each claimed source is then handled under its own tenant.
+/// workers) and returns routing columns only. The pick is a MATERIALIZED CTE so the LIMIT is evaluated once
+/// (an IN subquery can be re-run per row and claim more than asked, as found in the pipeline queue). Each claimed source is then handled under its own tenant.
 /// </summary>
 public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
 {
@@ -20,15 +21,16 @@ public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
     {
         var now = clock.UtcNow;
         return db.Database.SqlQuery<Claimed>($"""
-            UPDATE mail_sources SET sync_lease_until = {now + SyncLease}
-            WHERE id IN (
+            WITH picked AS MATERIALIZED (
                 SELECT id FROM mail_sources
                 WHERE enabled AND (next_sync_at IS NULL OR next_sync_at <= {now})
                   AND (sync_lease_until IS NULL OR sync_lease_until < {now})
                 ORDER BY next_sync_at NULLS FIRST
                 LIMIT {max}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id, sync_lease_until AS lease
+            UPDATE mail_sources s SET sync_lease_until = {now + SyncLease}
+            FROM picked WHERE s.id = picked.id
+            RETURNING s.id, s.org_id, s.sync_lease_until AS lease
             """).ToListAsync(ct);
     }
 
@@ -37,14 +39,15 @@ public sealed class MailSourceClaimer(AppDbContext db, IClock clock)
     {
         var now = clock.UtcNow;
         return db.Database.SqlQuery<Claimed>($"""
-            UPDATE mail_sources SET test_lease_until = {now + TestLease}
-            WHERE id IN (
+            WITH picked AS MATERIALIZED (
                 SELECT id FROM mail_sources
                 WHERE test_status = 'Pending' AND (test_lease_until IS NULL OR test_lease_until < {now})
                 ORDER BY test_requested_at
                 LIMIT {max}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id, test_lease_until AS lease
+            UPDATE mail_sources s SET test_lease_until = {now + TestLease}
+            FROM picked WHERE s.id = picked.id
+            RETURNING s.id, s.org_id, s.test_lease_until AS lease
             """).ToListAsync(ct);
     }
 }

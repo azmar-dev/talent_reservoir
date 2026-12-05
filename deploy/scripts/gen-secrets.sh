@@ -28,6 +28,7 @@ put garage_rpc_secret       "$(rand_hex 32)"
 put garage_admin_token      "$(rand_hex 32)"
 put garage_metrics_token    "$(rand_hex 32)"
 put dp_cert_password        "$(rand_hex 24)"
+put recovery_pepper         "$(rand_hex 32)"       # HMAC key for recovery-code hashes (API only)
 
 if [[ ! -s secrets/dp-cert.pfx ]]; then
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

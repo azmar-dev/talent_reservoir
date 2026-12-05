@@ -29,6 +29,8 @@ var settings = TalentReservoirSettings.From(builder.Configuration, allowPlainSec
 if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing")
     && settings.ProductionNetworkProblems() is { Count: > 0 } networkProblems)
     throw new InvalidOperationException(string.Join(" ", networkProblems));
+if (!builder.Environment.IsDevelopment() && settings.RecoveryCodePepper is not { Length: >= 32 })
+    throw new InvalidOperationException("TALENT_RESERVOIR_RECOVERY_PEPPER_FILE must name a secret of at least 32 characters (deploy/scripts/gen-secrets.sh creates it).");
 
 builder.Services.AddSerilog((_, c) => LoggingSetup.Configure(c, builder.Configuration, "api"));
 builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment);

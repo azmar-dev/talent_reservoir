@@ -140,8 +140,9 @@ public sealed class FacebookClient(HttpClient http, TalentReservoirSettings sett
 
     private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage resp, CancellationToken ct)
     {
-        if (resp.Content.Headers.ContentLength > MaxResponseBytes) throw new SocialApiException("Facebook sent an unexpectedly large answer.", SocialFailure.Transient);
-        var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
+        // Bounded even without a Content-Length (chunked answers), review P10 L3.
+        var bytes = await Http.HttpBodies.ReadBoundedAsync(resp.Content, MaxResponseBytes, ct)
+            ?? throw new SocialApiException("Facebook sent an unexpectedly large answer.", SocialFailure.Transient);
         if (bytes.Length == 0) return default;
         try
         {

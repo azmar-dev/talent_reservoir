@@ -28,14 +28,15 @@ public sealed class MediaAssetProcessor(AppDbContext db, IServiceScopeFactory sc
         var now = clock.UtcNow;
         // Raw SQL (allow-listed in SystemJobs): claims across orgs, returns only id and org_id.
         var claimed = await db.Database.SqlQuery<Claimed>($"""
-            UPDATE media_assets SET next_attempt_at = {now + Lease}, attempts = attempts + 1
-            WHERE id IN (
+            WITH picked AS MATERIALIZED (
                 SELECT id FROM media_assets
                 WHERE status = 'Pending' AND next_attempt_at <= {now}
                 ORDER BY next_attempt_at
                 LIMIT {BatchSize}
                 FOR UPDATE SKIP LOCKED)
-            RETURNING id, org_id
+            UPDATE media_assets m SET next_attempt_at = {now + Lease}, attempts = m.attempts + 1
+            FROM picked WHERE m.id = picked.id
+            RETURNING m.id, m.org_id
             """).ToListAsync(ct);
 
         foreach (var item in claimed)

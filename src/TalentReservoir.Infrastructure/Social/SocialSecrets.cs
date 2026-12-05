@@ -12,6 +12,8 @@ public sealed record SocialPending
     public string? Verifier { get; init; }
     public string? Code { get; init; }
     public string? UserToken { get; init; }
+    /// <summary>LinkedIn: the code was exchanged and the token stored on the account (a retry must not reuse the code).</summary>
+    public bool Exchanged { get; init; }
 }
 
 /// <summary>
