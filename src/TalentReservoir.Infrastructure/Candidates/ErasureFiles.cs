@@ -28,6 +28,10 @@ public static class ErasureJournal
         e.Id, e.OrgId, e.CandidateIds, e.CandidateCodes, [.. e.FileSha256s.Select(Convert.ToHexStringLower)], e.MessageIds,
         [.. e.MessageKeys.Select(Convert.ToHexStringLower)], e.ErasedAt, e.ErasedBy), Json);
 
+    /// <summary>A SHA-256 written as 64 hex characters; anything else makes the line invalid (review P11 L4).</summary>
+    private static byte[] Hash(string? hex) =>
+        hex is { Length: 64 } ? Convert.FromHexString(hex) : throw new FormatException("A hash must be 64 hex characters.");
+
     /// <summary>Reads a journal; the same erasure may appear more than once (re-applied), the lines are merged by ID.</summary>
     public static async Task<List<ErasureEntry>> ReadAsync(TextReader reader, CancellationToken ct)
     {
@@ -44,11 +48,11 @@ public static class ErasureJournal
                 entry = new ErasureEntry
                 {
                     Id = line.Id, OrgId = line.OrgId, CandidateIds = line.CandidateIds ?? [], CandidateCodes = line.CandidateCodes ?? [],
-                    FileSha256s = [.. (line.FileSha256s ?? []).Select(Convert.FromHexString)], MessageIds = line.MessageIds ?? [],
-                    MessageKeys = [.. (line.MessageKeys ?? []).Select(Convert.FromHexString)], ErasedAt = line.ErasedAt, ErasedBy = line.ErasedBy,
+                    FileSha256s = [.. (line.FileSha256s ?? []).Select(Hash)], MessageIds = line.MessageIds ?? [],
+                    MessageKeys = [.. (line.MessageKeys ?? []).Select(Hash)], ErasedAt = line.ErasedAt, ErasedBy = line.ErasedBy,
                 };
             }
-            catch (Exception e) when (e is JsonException or FormatException)
+            catch (Exception e) when (e is JsonException or FormatException or ArgumentException)
             {
                 throw new InvalidDataException($"Erasure journal line {number} is not valid.", e);
             }

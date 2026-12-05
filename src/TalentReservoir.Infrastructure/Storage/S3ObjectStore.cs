@@ -54,6 +54,20 @@ public sealed class S3ObjectStore(IAmazonS3 s3) : IObjectStore
         }
     }
 
+    public async IAsyncEnumerable<StoredObjectInfo> ListAsync(string bucket, string prefix,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        var request = new ListObjectsV2Request { BucketName = bucket, Prefix = prefix, MaxKeys = 1000 };
+        while (true)
+        {
+            var page = await s3.ListObjectsV2Async(request, ct);
+            foreach (var o in page.S3Objects ?? [])
+                yield return new StoredObjectInfo(o.Key, o.LastModified is { } at ? new DateTimeOffset(at.ToUniversalTime(), TimeSpan.Zero) : DateTimeOffset.MinValue);
+            if (page.IsTruncated != true || string.IsNullOrEmpty(page.NextContinuationToken)) yield break;
+            request.ContinuationToken = page.NextContinuationToken;
+        }
+    }
+
     public async Task DeleteAsync(string bucket, string key, CancellationToken ct)
     {
         try

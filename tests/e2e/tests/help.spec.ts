@@ -130,7 +130,7 @@ test("every input on every page has help beside it", async ({ page }) => {
   await auditHelp(page, "job applicants");
   await page.getByRole("tab", { name: "Publish" }).click();
   await page.getByTestId("post-create").click();
-  await expect(page.getByTestId("post-text")).not.toHaveValue("", { timeout: 60_000 });
+  await expect(page.getByTestId("post-text").first()).not.toHaveValue("", { timeout: 60_000 });
   await auditHelp(page, "job publish");
 
   await nav("Unassigned");

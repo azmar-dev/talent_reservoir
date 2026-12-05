@@ -36,7 +36,7 @@ test("admin adds a mailbox source with step-up and cannot enable it untested", a
   await expect(card.getByText("Disabled")).toBeVisible();
   await expect(card.getByText("Not tested")).toBeVisible();
   await expect(card.getByText(/^Client secret, saved/)).toBeVisible();
-  await expect(card.getByRole("button", { name: "Enable" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Enable", exact: true })).toBeDisabled();
   await expect(page.locator("body")).not.toContainText(clientSecret);
 
   // Renaming does not touch the credentials, so it needs no step-up and keeps the stored secret.

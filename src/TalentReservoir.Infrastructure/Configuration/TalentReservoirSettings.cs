@@ -74,7 +74,7 @@ public sealed class TalentReservoirSettings
     public override string ToString() =>
         $"{nameof(TalentReservoirSettings)} {{ Meili = {MeiliUrl}, S3 = {S3Endpoint}, Clamd = {Clamd}, Extractor = {ExtractorUrl} }}";
 
-    public static readonly string[] Buckets = ["cv-quarantine", "cv-clean", "cv-archive", "media"];
+    public static readonly string[] Buckets = ["cv-quarantine", "cv-clean", "cv-archive", "cv-archive-originals", "media", "media-uploads"];
 
     /// <param name="allowPlainSecrets">Only Development may take secrets from plain variables (review L5).</param>
     private static int Workers(string? value, int fallback) =>

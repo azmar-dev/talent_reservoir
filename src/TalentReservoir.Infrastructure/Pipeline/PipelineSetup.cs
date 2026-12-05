@@ -28,6 +28,7 @@ public static class PipelineSetup
         services.AddScoped<PipelineScheduler>();
         // The nightly file lifecycle pass (doc 03 §8) and branding object sweep: Worker only, like the stages they queue.
         services.AddScoped<MediaOrphanSweep>();
+        services.AddScoped<Files.FileOrphanSweep>();
         services.AddScoped<Files.FileLifecycleDue>();
         services.AddScoped<Files.FileLifecycleSweep>();
         services.AddScoped<AttachmentTransitions>();

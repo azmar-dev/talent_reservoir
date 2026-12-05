@@ -59,7 +59,7 @@ test("an admin searches the reservoir, filters, opens a CV, works an application
   await expect(application).toBeVisible();
   await application.getByText("Fit breakdown").click();
   await expect(application.getByTestId("fit-breakdown")).toBeVisible({ timeout: 30_000 });
-  await application.getByLabel("Stage").selectOption("Shortlisted");
+  await application.getByLabel("Stage", { exact: true }).selectOption("Shortlisted");
   await expect(application.getByText("Shortlisted").first()).toBeVisible();
 
   // Notes.

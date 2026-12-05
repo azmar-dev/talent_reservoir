@@ -195,7 +195,6 @@ public sealed class ErasureTests : IDisposable
             return await db.SaveChangesAsync();
         });
         _store.Set(Application.Abstractions.Buckets.Clean, StoredFile.KeyFor(org, target.Pdf), pdf);
-
         // apply-erasures reads the journal kept outside the database.
         List<ErasureEntry> journal;
         using (var reader = new StreamReader(_api.JournalPath)) journal = await ErasureJournal.ReadAsync(reader, default);
@@ -216,5 +215,36 @@ public sealed class ErasureTests : IDisposable
         Assert.False(_store.Has(Application.Abstractions.Buckets.Clean, StoredFile.KeyFor(org, target.Pdf)));
         // Running it again finds nothing that came back.
         Assert.False(await InOrgAsync(org, (_, sp) => sp.GetRequiredService<CandidateEraser>().ReapplyAsync(entry, default)));
+    }
+
+    [Fact]
+    public async Task A_reapply_keeps_a_later_submission_of_the_same_file()
+    {
+        // Review P11 L3: after an erasure the person applies again with the same file. A later re-apply (after a
+        // restore) must not strip that new email of its attachment: a hash links an email to the erased person only
+        // when it arrived before the erasure.
+        var (org, admin, people) = await WorldAsync();
+        var target = people[0];
+        await StepUpAsync(admin);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/candidates/{target.Candidate}/erase",
+            new { code = target.Code, reason = "NoLongerNeeded" }), HttpStatusCode.NoContent);
+        var entry = await InOrgAsync(org, (db, _) => db.ErasureLog.AsNoTracking().SingleAsync());
+
+        var later = Guid.CreateVersion7();
+        await InOrgAsync(org, async (db, _) =>
+        {
+            var source = await db.MailSources.Select(s => s.Id).FirstAsync();
+            db.MailMessages.Add(new MailMessage { Id = later, SourceId = source, ProviderMessageId = "applied-again", ReceivedAt = DateTimeOffset.UtcNow.AddMinutes(1), CreatedAt = DateTimeOffset.UtcNow });
+            db.StoredFiles.Add(new StoredFile { Sha256 = target.File, SizeBytes = 1000, Tier = StorageTier.Quarantine, AvStatus = AvStatus.Clean, CreatedAt = DateTimeOffset.UtcNow });
+            var again = AttachmentFor(later, target);
+            again.DocumentId = null; // not processed yet
+            db.Attachments.Add(again);
+            return await db.SaveChangesAsync();
+        });
+
+        await InOrgAsync(org, (_, sp) => sp.GetRequiredService<CandidateEraser>().ReapplyAsync(entry, default));
+
+        Assert.True(await InOrgAsync(org, (db, _) => db.MailMessages.AnyAsync(m => m.Id == later)));
+        Assert.True(await InOrgAsync(org, (db, _) => db.Attachments.AnyAsync(a => a.MessageId == later)));
     }
 }

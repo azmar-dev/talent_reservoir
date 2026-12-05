@@ -77,6 +77,8 @@ The Worker builds a new index and swaps it in, so search keeps working during th
 - *Purged* means the storage policy removed the file (Admin → **Storage**). That is expected.
 - Anything else means the bytes are missing from Garage. Restore that bucket from the file mirror: `docker compose run --rm -v ~/backup-identity.txt:/identity:ro backup restore-files` copies only missing objects back. Then run `trcli verify-restore --sample 200`.
 
+**Worker warning "… CV objects have no stored_files row; … none were deleted."** The nightly orphan sweep found more unexplained files than failed stages could leave behind. Usually the database was restored from an older dump than the files. Re-apply erasures and check the restore (`trcli verify-restore`). The sweep deletes nothing until the numbers look normal again.
+
 ---
 
 ## Backups
@@ -87,7 +89,7 @@ What is backed up (doc 09 §4):
 |---|---|---|
 | Database | `pg_dump -Fc`, encrypted with age | `$BACKUP_DIR/postgres/`. Kept: 30 daily and 12 monthly |
 | Erasure journal + Data Protection key ring | tar, encrypted with age | `$BACKUP_DIR/config/`. Same retention |
-| Files (all 4 buckets) | one age file per object (content-addressed, so each object is encrypted once). Objects that were purged or erased are removed from the mirror too | `$BACKUP_DIR/files/` |
+| Files (all 6 buckets) | one age file per object (content-addressed, so each object is encrypted once). Objects that were purged or erased move to `files/.removed/<date>/` and are deleted after 30 days | `$BACKUP_DIR/files/` |
 | Garage data | ZFS snapshots (`scripts/zfs-snapshot.sh`), optionally `zfs send` to a backup pool | 14 daily, 6 monthly |
 | `deploy/secrets` and `.env` | `scripts/backup-secrets.sh` (root), encrypted with age | `$BACKUP_DIR/secrets/`. Run it on every change; kept forever |
 | Meilisearch | not backed up: rebuilt with `reindex` | — |
@@ -112,6 +114,11 @@ What is backed up (doc 09 §4):
 6. Run the restore test (below) the same week.
 
 **Before every upgrade**, run `scripts/backup.sh`.
+
+**"N of M mirrored objects are no longer anywhere in storage."** The backup exits 3. It has saved the new objects, but it refuses to remove more than 5% of a bucket's mirror in one run. Files moved by the lifecycle archive do not count.
+1. Check that the data disk is mounted (`df $DATA_DIR`) and that Garage shows its objects. Do not "fix" this by forcing.
+2. Only when the removal is expected (a large purge that the storage policy started), run it once with `TALENT_RESERVOIR_BACKUP_FORCE_PRUNE=1 scripts/backup.sh`.
+3. Removed objects stay in `files/.removed/` for 30 days either way.
 
 ### Monthly restore test
 

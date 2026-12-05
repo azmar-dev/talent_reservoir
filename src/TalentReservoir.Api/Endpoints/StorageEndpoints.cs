@@ -108,7 +108,7 @@ public static class StorageEndpoints
     {
         public LifecycleValidator()
         {
-            RuleFor(x => x.Mode).Must(m => Enum.TryParse<FileLifecycleMode>(m, out _) && !int.TryParse(m, out _))
+            RuleFor(x => x.Mode).Must(m => Enum.GetNames<FileLifecycleMode>().Contains(m, StringComparer.Ordinal)) // exact: no "A, B" lists
                 .WithMessage("KeepCompressed or PurgeFiles.");
             RuleFor(x => x.ArchiveAfterMonths).InclusiveBetween(1, FileLifecycleSettings.MaxMonths);
             RuleFor(x => x.PurgeAfterMonths).InclusiveBetween(1, FileLifecycleSettings.MaxMonths);

@@ -74,6 +74,7 @@ jobs:
           docker build -f deploy/docker/api.Dockerfile -t talent-reservoir/api:ci .
           docker build -f deploy/docker/worker.Dockerfile -t talent-reservoir/worker:ci .
           docker build -t talent-reservoir/extractor:ci extractor
+          docker build -f deploy/docker/backup.Dockerfile -t talent-reservoir/backup:ci .
       - name: Validate compose
         run: |
           mkdir -p deploy/secrets && for s in meili_master_key meili_search_key postgres_bootstrap_password postgres_owner_password postgres_app_password s3_access_key s3_secret_key s3_api_access_key s3_api_secret_key garage_rpc_secret garage_admin_token garage_metrics_token dp-cert.pfx dp_cert_password recovery_pepper; do touch deploy/secrets/$s; done
@@ -99,6 +100,14 @@ jobs:
         with:
           scan-type: image
           image-ref: talent-reservoir/extractor:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: talent-reservoir/backup:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

@@ -104,7 +104,8 @@ public sealed class FileLifecycleTests : IDisposable
         Assert.NotNull(archived.ArchivedAt);
         Assert.True(archived.CompressedSizeBytes < archived.SizeBytes / 4);
         Assert.False(_store.Has(Buckets.Quarantine, StoredFile.KeyFor(org, original)));
-        var packed = _store.Get(Buckets.Archive, archived.ObjectKey!);
+        Assert.False(_store.Has(Buckets.Archive, archived.ObjectKey!)); // an original: never where the API can read it
+        var packed = _store.Get(Buckets.ArchiveOriginals, archived.ObjectKey!);
         Assert.Equal(0xFD2FB528u, BitConverter.ToUInt32(packed, 0)); // a zstd frame
         Assert.Equal(original, SHA256.HashData(ArchiveCodec.Decompress(packed, archived.SizeBytes)));
 
@@ -144,7 +145,7 @@ public sealed class FileLifecycleTests : IDisposable
         var file = await FileAsync(org, original);
         var bytes = _store.Get(Buckets.Quarantine, StoredFile.KeyFor(org, original));
         // A crash between deleting the hot copy and recording the tier.
-        _store.Set(Buckets.Archive, StoredFile.KeyFor(org, original) + ".zst", ArchiveCodec.Compress(bytes));
+        _store.Set(Buckets.ArchiveOriginals, StoredFile.KeyFor(org, original) + ".zst", ArchiveCodec.Compress(bytes));
         await _store.DeleteAsync(Buckets.Quarantine, StoredFile.KeyFor(org, original), default);
 
         // Reads already fall back to the archive copy.
@@ -214,7 +215,7 @@ public sealed class FileLifecycleTests : IDisposable
         MediaAsset Asset(string seed, bool active, MediaStatus status, DateTimeOffset at)
         {
             var sha = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed));
-            _store.Set(Buckets.Quarantine, MediaAsset.QuarantineKey(org, sha), [1]);
+            _store.Set(Buckets.MediaUploads, MediaAsset.QuarantineKey(org, sha), [1]);
             var result = status == MediaStatus.Ready ? MediaAsset.ResultKeyFor(org, sha) : null;
             if (result is not null) _store.Set(Buckets.Media, result, [2]);
             return new MediaAsset
@@ -234,9 +235,60 @@ public sealed class FileLifecycleTests : IDisposable
         Assert.True(_store.Has(Buckets.Media, current.ResultKey!));
         Assert.False(_store.Has(Buckets.Media, replaced.ResultKey!));
         Assert.True(_store.Has(Buckets.Media, recent.ResultKey!)); // replaced only two days ago
-        Assert.False(_store.Has(Buckets.Quarantine, MediaAsset.QuarantineKey(org, current.SourceSha256)));
-        Assert.True(_store.Has(Buckets.Quarantine, MediaAsset.QuarantineKey(org, waiting.SourceSha256))); // still to be processed
+        Assert.False(_store.Has(Buckets.MediaUploads, MediaAsset.QuarantineKey(org, current.SourceSha256)));
+        Assert.True(_store.Has(Buckets.MediaUploads, MediaAsset.QuarantineKey(org, waiting.SourceSha256))); // still to be processed
         Assert.Equal(4, await InOrgAsync(org, (db, _) => db.MediaAssets.CountAsync())); // rows stay
+    }
+
+    [Fact]
+    public async Task The_nightly_pass_removes_cv_objects_no_row_accounts_for()
+    {
+        var (org, _, docs) = await WorldAsync();
+        var kept = await OriginalAsync(org);
+        var keptKey = StoredFile.KeyFor(org, kept);
+        _store.Age(Buckets.Quarantine, keptKey, TimeSpan.FromDays(5));
+        // A sanitized PDF written by a stage that then failed (its candidate was erased): bytes, no row.
+        var orphan = StoredFile.KeyFor(org, SHA256.HashData("orphan"u8));
+        _store.Set(Buckets.Clean, orphan, [1]);
+        _store.Age(Buckets.Clean, orphan, TimeSpan.FromDays(2));
+        var archivedOrphan = StoredFile.KeyFor(org, SHA256.HashData("archived orphan"u8)) + ArchiveCodec.Suffix;
+        _store.Set(Buckets.ArchiveOriginals, archivedOrphan, [1]);
+        _store.Age(Buckets.ArchiveOriginals, archivedOrphan, TimeSpan.FromDays(2));
+        var inFlight = StoredFile.KeyFor(org, SHA256.HashData("in flight"u8)); // written a moment ago, row not committed yet
+        _store.Set(Buckets.Clean, inFlight, [1]);
+        var otherOrg = StoredFile.KeyFor(Guid.NewGuid(), SHA256.HashData("other org"u8));
+        _store.Set(Buckets.Clean, otherOrg, [1]);
+        _store.Age(Buckets.Clean, otherOrg, TimeSpan.FromDays(2));
+
+        Assert.True(await SweepAsync(org));
+
+        Assert.True(_store.Has(Buckets.Quarantine, keptKey));
+        Assert.True(_store.Has(Buckets.Clean, StoredFile.KeyFor(org, docs[0].Pdf)));
+        Assert.False(_store.Has(Buckets.Clean, orphan));
+        Assert.False(_store.Has(Buckets.ArchiveOriginals, archivedOrphan));
+        Assert.True(_store.Has(Buckets.Clean, inFlight));
+        Assert.True(_store.Has(Buckets.Clean, otherOrg)); // only this org's prefix is swept
+        Assert.True(await InOrgAsync(org, (db, _) => db.AuditLog.AnyAsync(a => a.Action == AuditActions.FilesOrphansRemoved)));
+    }
+
+    [Fact]
+    public async Task The_orphan_sweep_deletes_nothing_when_most_objects_look_orphaned()
+    {
+        // A database restored from an older dump next to newer files: everything looks orphaned. The sweep must not
+        // turn that into data loss (re-review L-B).
+        var (org, _, _) = await WorldAsync();
+        var keys = Enumerable.Range(0, FileOrphanSweep.MinLimit + 1)
+            .Select(i => StoredFile.KeyFor(org, SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"lost row {i}")))).ToList();
+        foreach (var key in keys)
+        {
+            _store.Set(Buckets.Clean, key, [1]);
+            _store.Age(Buckets.Clean, key, TimeSpan.FromDays(2));
+        }
+
+        Assert.True(await SweepAsync(org));
+
+        Assert.All(keys, k => Assert.True(_store.Has(Buckets.Clean, k)));
+        Assert.False(await InOrgAsync(org, (db, _) => db.AuditLog.AnyAsync(a => a.Action == AuditActions.FilesOrphansRemoved)));
     }
 
     [Fact]

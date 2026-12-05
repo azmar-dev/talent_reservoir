@@ -10,7 +10,8 @@ public enum ArchiveOutcome { Archived, AlreadyDone, Missing }
 
 /// <summary>
 /// Where a stored file's bytes are, by tier (doc 03 §8): originals in cv-quarantine, sanitized PDFs in cv-clean,
-/// old files zstd-compressed in cv-archive. Reads are transparent: callers get the original bytes whatever the tier.
+/// old files zstd-compressed in cv-archive (bytes that serve as a sanitized PDF) or cv-archive-originals (everything
+/// else, which the API's key cannot read). Reads are transparent: callers get the original bytes whatever the tier.
 /// Moves bytes only (rule 1); the codec is ours and the result is checked against the file's SHA-256.
 /// </summary>
 public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock clock)
@@ -32,8 +33,9 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
         var key = StoredFile.KeyFor(file.OrgId, file.Sha256);
         if (file.Tier != StorageTier.Archive && await store.OpenAsync(Buckets.Clean, key, ct) is { } hot)
             return hot with { ContentType = contentType };
-        // Archived, or archived a moment ago (the hot copy goes before the row changes): decompress.
-        var bytes = await ReadArchiveAsync(file, ct);
+        // Archived, or archived a moment ago (the hot copy goes before the row changes): decompress. Only the PDF
+        // archive: a key for an original would be denied, and the API never needs one.
+        var bytes = await ReadArchiveAsync(file, [Buckets.Archive], ct);
         return bytes is null ? null : new StoredObject(new MemoryStream(bytes, writable: false), contentType, bytes.LongLength);
     }
 
@@ -45,14 +47,19 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
         if (file.Tier != StorageTier.Archive)
             foreach (var bucket in HotBuckets(file))
                 if (await store.ExistsAsync(bucket, key, ct)) return await store.ReadAllAsync(bucket, key, file.SizeBytes, ct);
-        return await ReadArchiveAsync(file, ct);
+        return await ReadArchiveAsync(file, ArchiveBuckets, ct);
     }
 
-    private async Task<byte[]?> ReadArchiveAsync(StoredFile file, CancellationToken ct)
+    private static readonly string[] ArchiveBuckets = [Buckets.Archive, Buckets.ArchiveOriginals];
+
+    private async Task<byte[]?> ReadArchiveAsync(StoredFile file, string[] buckets, CancellationToken ct)
     {
         var key = ArchiveKey(file);
-        if (!await store.ExistsAsync(Buckets.Archive, key, ct)) return null;
-        var packed = await store.ReadAllAsync(Buckets.Archive, key, file.SizeBytes + 1024 * 1024, ct);
+        string? found = null;
+        foreach (var bucket in buckets)
+            if (await store.ExistsAsync(bucket, key, ct)) { found = bucket; break; }
+        if (found is null) return null;
+        var packed = await store.ReadAllAsync(found, key, file.SizeBytes + 1024 * 1024, ct);
         var bytes = ArchiveCodec.Decompress(packed, file.SizeBytes);
         if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(file.Sha256))
             throw new InvalidDataException("The archived file does not match its hash."); // never serve damaged bytes
@@ -68,6 +75,9 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
         if (file.Tier is StorageTier.Archive or StorageTier.Purged) return ArchiveOutcome.AlreadyDone;
         var key = StoredFile.KeyFor(file.OrgId, file.Sha256);
         var archiveKey = ArchiveKey(file);
+        // Bytes that some CV shows as its sanitized PDF stay readable by the API; all other bytes are originals.
+        var sha = file.Sha256;
+        var archive = await db.CvDocuments.AnyAsync(d => d.SanitizedPdfSha256 == sha, ct) ? Buckets.Archive : Buckets.ArchiveOriginals;
 
         byte[]? original = null;
         foreach (var bucket in HotBuckets(file))
@@ -84,12 +94,12 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
                 throw new InvalidDataException("The stored file does not match its hash.");
             var packed = ArchiveCodec.Compress(original);
             using (var body = new MemoryStream(packed, writable: false))
-                await store.PutAsync(Buckets.Archive, archiveKey, body, "application/zstd", ct);
+                await store.PutAsync(archive, archiveKey, body, "application/zstd", ct);
             packedSize = packed.LongLength;
         }
-        else if (await store.ExistsAsync(Buckets.Archive, archiveKey, ct))
+        else if (await store.ExistsAsync(archive, archiveKey, ct))
         {
-            packedSize = (await store.ReadAllAsync(Buckets.Archive, archiveKey, file.SizeBytes + 1024 * 1024, ct)).LongLength;
+            packedSize = (await store.ReadAllAsync(archive, archiveKey, file.SizeBytes + 1024 * 1024, ct)).LongLength;
         }
         else
         {
@@ -97,7 +107,7 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
         }
 
         // Verify what is really stored, not what we meant to store (doc 03 §8).
-        if (await ReadArchiveAsync(file, ct) is null) throw new InvalidDataException("The archive copy could not be read back.");
+        if (await ReadArchiveAsync(file, [archive], ct) is null) throw new InvalidDataException("The archive copy could not be read back.");
 
         foreach (var bucket in HotBuckets(file)) await store.DeleteAsync(bucket, key, ct);
         file.Tier = StorageTier.Archive;
@@ -125,6 +135,7 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
         await store.DeleteAsync(Buckets.Quarantine, key, ct);
         await store.DeleteAsync(Buckets.Clean, key, ct);
         await store.DeleteAsync(Buckets.Archive, key + ArchiveCodec.Suffix, ct);
+        await store.DeleteAsync(Buckets.ArchiveOriginals, key + ArchiveCodec.Suffix, ct);
     }
 
     /// <summary>

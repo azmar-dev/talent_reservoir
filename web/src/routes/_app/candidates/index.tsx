@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Bookmark, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "@/api/auth";
 import { api, ApiError, call } from "@/api/client";
@@ -130,6 +130,7 @@ function SearchPage() {
 // ---- results ------------------------------------------------------------------------------------------
 
 function Results({ params, set, showFit }: { params: SearchParams; set: (p: SearchParams) => void; showFit: boolean }) {
+  const fid = useId(); // labels point at their control: nested, they would name the help button first
   const { t } = useTranslation();
   const request = useMemo(() => toSearchRequest(params), [params]);
   const search = useQuery(candidateSearchQuery(request));
@@ -159,11 +160,11 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
         <p aria-live="polite" data-testid="search-summary" className={cn("text-muted-foreground", search.isFetching && "opacity-60")}>
           {result ? t("search.summary", { count: total, ms: Number(result.processingTimeMs) }) : t("common.loading")}
         </p>
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2" htmlFor={`${fid}-sort`}>
           <span className="flex items-center gap-1 text-muted-foreground">
             {t("search.sort")} <HelpButton topic="candidates.sort" label={t("search.sort")} />
           </span>
-          <Select className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
+          <Select id={`${fid}-sort`} className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
             {SORTS.filter((s) => showFit || s !== "best_fit_score:desc").map((s) => (
               <option key={s} value={s}>
                 {t(`search.sorts.${s}`)}
@@ -262,6 +263,7 @@ function HitRow({ hit, index, showFit, onKey }: { hit: SearchHit; index: number;
 // ---- filters ------------------------------------------------------------------------------------------
 
 function Filters({ params, set, staff }: { params: SearchParams; set: (p: SearchParams) => void; staff: boolean }) {
+  const fid = useId(); // labels point at their control: nested, they would name the help button first
   const { t } = useTranslation();
   // Facet counts come with the same (cached) search the results use.
   const search = useQuery(candidateSearchQuery(toSearchRequest(params)));
@@ -296,11 +298,11 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
             onChange={(e) => set({ ...params, yMax: num(e.target.value), page: undefined })} />
         </div>
       </fieldset>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1 text-sm" htmlFor={`${fid}-edu`}>
         <span className="flex items-center gap-1 font-medium">
           {t("search.educationMin")} <HelpButton topic="candidates.education" label={t("search.educationMin")} />
         </span>
-        <Select value={params.edu ?? ""} onChange={(e) => set({ ...params, edu: num(e.target.value), page: undefined })}>
+        <Select id={`${fid}-edu`} value={params.edu ?? ""} onChange={(e) => set({ ...params, edu: num(e.target.value), page: undefined })}>
           <option value="">{t("search.any")}</option>
           {EDUCATION_LEVELS.map((level, i) => (
             <option key={level} value={i + 1}>
@@ -312,11 +314,11 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
       <FacetGroup name="degree_fields" label={t("search.facets.fields")} facets={facets} params={params} set={set} />
       <FacetGroup name="languages" label={t("search.facets.languages")} facets={facets} params={params} set={set} />
       <FacetGroup name="location_city" label={t("search.facets.cities")} facets={facets} params={params} set={set} />
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1 text-sm" htmlFor={`${fid}-job`}>
         <span className="flex items-center gap-1 font-medium">
           {t("search.appliedJob")} <HelpButton topic="candidates.job" label={t("search.appliedJob")} />
         </span>
-        <Select value={params.jobs?.[0] ?? ""} onChange={(e) => set({ ...params, jobs: e.target.value ? [e.target.value] : undefined, page: undefined })}>
+        <Select id={`${fid}-job`} value={params.jobs?.[0] ?? ""} onChange={(e) => set({ ...params, jobs: e.target.value ? [e.target.value] : undefined, page: undefined })}>
           <option value="">{t("search.anyJob")}</option>
           {(jobs.data ?? []).map((j) => (
             <option key={j.id} value={j.id}>
@@ -333,11 +335,11 @@ function Filters({ params, set, staff }: { params: SearchParams; set: (p: Search
         <Input type="date" aria-label={t("search.receivedTo")} value={params.to ?? ""} onChange={(e) => set({ ...params, to: e.target.value || undefined, page: undefined })} />
       </fieldset>
       {staff && (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm" htmlFor={`${fid}-fit`}>
           <span className="flex items-center gap-1 font-medium">
             {t("search.minFit")} <HelpButton topic="candidates.fit" label={t("search.minFit")} />
           </span>
-          <Input type="number" min={1} max={100} value={params.fit ?? ""} onChange={(e) => set({ ...params, fit: num(e.target.value), page: undefined })} />
+          <Input id={`${fid}-fit`} type="number" min={1} max={100} value={params.fit ?? ""} onChange={(e) => set({ ...params, fit: num(e.target.value), page: undefined })} />
         </label>
       )}
       <FacetGroup name="certifications" label={t("search.facets.certifications")} facets={facets} params={params} set={set} />

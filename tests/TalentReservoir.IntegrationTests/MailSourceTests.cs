@@ -94,6 +94,34 @@ public sealed class MailSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_erased_email_is_not_taken_in_again_through_another_mailbox()
+    {
+        // The same email (Message-ID and sender) reaches a mailbox that had not synced it when the candidate was erased,
+        // or one added later: it must stay out too (security review P11 M3).
+        var org = await _api.CreateOrgAsync();
+        string m1 = Id(), m2 = Id();
+        _graph.InitialDelta(new Dictionary<string, object>
+        {
+            ["value"] = new[] { FakeGraph.Message(m1, "CV", Now.AddMinutes(-10), internetId: "<erased@mail.example.test>"), FakeGraph.Message(m2, "CV", Now.AddMinutes(-9)) },
+            ["@odata.deltaLink"] = _graph.DeltaLink("d1"),
+        });
+        var source = await AddSourceAsync(org);
+        await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            var db = sp.GetRequiredService<AppDbContext>();
+            db.ErasedMessages.Add(new Domain.Candidates.ErasedMessage
+            {
+                Key = Domain.Candidates.Erasure.CopyKey("<erased@mail.example.test>", "applicant@example.test"), ErasureId = Guid.NewGuid(),
+            });
+            return db.SaveChangesAsync();
+        });
+
+        Assert.Equal(1, (await SyncAsync(org, source))!.Stored);
+        Assert.Equal([m2], (await MessagesAsync(org, source)).Select(m => m.ProviderMessageId));
+    }
+
+    [Fact]
     public async Task Delta_sync_stores_pages_attributes_jobs_and_persists_the_position()
     {
         var org = await _api.CreateOrgAsync();

@@ -61,11 +61,11 @@ test("recruiting admin creates a job with a rubric, opens it and matches a subje
   // A forwarded email with the code in lower case and no check character still finds the open job.
   const [prefix, year, seq] = jobCode.split("-");
   await page.getByLabel("Email subject").fill(`FW: RE: ${prefix!.toLowerCase()} ${year} ${Number(seq)} application`);
-  await page.getByRole("button", { name: "Test" }).click();
+  await page.getByRole("button", { name: "Test", exact: true }).click();
   await expect(page.getByTestId("subject-matches")).toContainText(jobCode);
   await expect(page.getByTestId("subject-matches")).toContainText("Probable match");
   await page.getByLabel("Email subject").fill(`Application for ${jobCode}`);
-  await page.getByRole("button", { name: "Test" }).click();
+  await page.getByRole("button", { name: "Test", exact: true }).click();
   await expect(page.getByTestId("subject-matches")).toContainText("Exact match");
 
   // Listed under Open.

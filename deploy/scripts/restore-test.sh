@@ -46,7 +46,7 @@ cp -R docker-compose.yml garage.toml postgres-init "$work/deploy/"
 [[ -f docker-compose.dev.yml ]] && cp docker-compose.dev.yml "$work/deploy/"
 [[ -d clamav ]] && cp -R clamav "$work/deploy/"
 mkdir -p "$work/deploy/scripts" && cp scripts/gen-secrets.sh "$work/deploy/scripts/"
-grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR)=' .env > "$work/deploy/.env"
+grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR|EMAIL_TRANSPORT|SMTP_[A-Z_]*|PUBLIC_URL)=' .env > "$work/deploy/.env"
 cat >> "$work/deploy/.env" <<ENV
 TALENT_RESERVOIR_DATA_DIR=$work/data
 TALENT_RESERVOIR_API_PORT=8490
@@ -54,6 +54,9 @@ TALENT_RESERVOIR_MAILPIT_PORT=8035
 TALENT_RESERVOIR_BIND_IP=127.0.0.1
 TALENT_RESERVOIR_EDGE_SUBNET=172.30.29.0/24
 TALENT_RESERVOIR_BACKUP_DIR=$backup
+# Never send the restored database's pending emails anywhere (review P11 L6).
+TALENT_RESERVOIR_EMAIL_TRANSPORT=none
+TALENT_RESERVOIR_PUBLIC_URL=http://127.0.0.1:8490
 ENV
 (cd "$work/deploy" && scripts/gen-secrets.sh >/dev/null)
 if [[ $EUID -eq 0 ]]; then cp scripts/secure-secrets.sh "$work/deploy/scripts/" && (cd "$work/deploy" && scripts/secure-secrets.sh >/dev/null); fi
@@ -76,10 +79,12 @@ scrub=()
 while IFS= read -r v; do scrub+=(-u "$v"); done < <(compgen -e | grep -E '^(TALENT_RESERVOIR_|ASPNETCORE_|DOTNET_|COMPOSE_)')
 dc() { (cd "$work/deploy" && env "${scrub[@]}" docker compose -p "$project" "${files[@]}" "$@"); }
 cleanup() {
+  rm -f "$work/identity" 2>/dev/null || true
   if [[ $keep == 1 ]]; then
     echo "Scratch stack kept. Stop it with: (cd $work/deploy && docker compose -p $project ${files[*]} down -v) && rm -rf $work"
     return
   fi
+  rm -f "$work/identity" 2>/dev/null || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   # Postgres and Garage files belong to container users: remove them with a throwaway container.
   docker run --rm --user 0:0 --entrypoint sh -v "$work:/w" "talent-reservoir/backup:$tag" -c 'rm -rf /w/data /w/deploy /w/identity /w/journal.jsonl' >/dev/null 2>&1 || true
@@ -111,6 +116,8 @@ if [[ -n "$config" ]]; then
     < "$backup/$config" | tar -xOf - journal/erasures.jsonl >> "$journals" 2>/dev/null || true
 fi
 [[ -n "$journal" && -s "$journal" ]] && cat "$journal" >> "$journals"
+# The private key is not needed after this point: it never stays on the server, even with --keep (review P11 L5).
+rm -f "$work/identity"
 dc up -d --no-build --wait api
 cli apply-erasures --journal - < "$journals"
 

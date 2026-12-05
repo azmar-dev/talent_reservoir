@@ -42,8 +42,8 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
         }
         if (settings.S3ApiAccessKey is { } apiKey && settings.S3ApiSecretKey is { } apiSecret)
         {
-            // The API's key: it serves sanitized PDFs, archived CVs and images, and drops branding uploads into
-            // quarantine, but can never read an original attachment (rule 2) nor change what the Worker wrote.
+            // The API's key: it serves sanitized PDFs (hot and archived) and images, and drops branding uploads into
+            // media-uploads, but can never read an original attachment (rule 2) nor change what the Worker wrote.
             await EnsureKeyAsync(apiKey, apiSecret, ct, "talent-reservoir-api");
             foreach (var bucket in TalentReservoirSettings.Buckets)
             {
@@ -59,7 +59,7 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
     /// <summary>What the API's key may do per bucket (ADR 0018).</summary>
     public static (bool Read, bool Write) ApiAccess(string bucket) => bucket switch
     {
-        "cv-quarantine" => (false, true),
+        "media-uploads" => (false, true),
         "cv-clean" or "cv-archive" or "media" => (true, false),
         _ => (false, false),
     };

@@ -135,7 +135,7 @@ public sealed class BrandingTests : IDisposable
         Assert.Equal("no-store", missing.Headers.CacheControl!.ToString());
 
         // The original bytes stay in quarantine; only the normalized PNG is in the media bucket.
-        Assert.Contains(_store.AllKeys, k => k.StartsWith(Buckets.Quarantine + "/", StringComparison.Ordinal));
+        Assert.Contains(_store.AllKeys, k => k.StartsWith(Buckets.MediaUploads + "/", StringComparison.Ordinal));
         Assert.Contains(_store.AllKeys, k => k.StartsWith(Buckets.Media + "/", StringComparison.Ordinal) && k.EndsWith(".png", StringComparison.Ordinal));
         Assert.True(await AuditedAsync(org, AuditActions.BrandingImageReady));
 

@@ -38,13 +38,18 @@ public sealed class ErasureUnitTests
 
         await Assert.ThrowsAsync<InvalidDataException>(() => ErasureJournal.ReadAsync(new StringReader("{\"id\":"), default));
         await Assert.ThrowsAsync<InvalidDataException>(() => ErasureJournal.ReadAsync(new StringReader("{\"id\":\"" + Guid.NewGuid() + "\",\"orgId\":\"" + Guid.NewGuid() + "\",\"fileSha256s\":[\"zz\"]}"), default));
+        var ids = "{\"id\":\"" + Guid.NewGuid() + "\",\"orgId\":\"" + Guid.NewGuid() + "\",";
+        await Assert.ThrowsAsync<InvalidDataException>(() => ErasureJournal.ReadAsync(new StringReader(ids + "\"fileSha256s\":[null]}"), default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => ErasureJournal.ReadAsync(new StringReader(ids + "\"messageKeys\":[\"abcd\"]}"), default));
     }
 }
 
 public sealed class StorageKeyTests
 {
     [Theory]
-    [InlineData("cv-quarantine", false, true)]   // drops branding uploads in, never reads an original (rule 2)
+    [InlineData("media-uploads", false, true)]   // drops branding uploads in
+    [InlineData("cv-quarantine", false, false)]  // originals: never read, never changed (rule 2)
+    [InlineData("cv-archive-originals", false, false)]
     [InlineData("cv-clean", true, false)]
     [InlineData("cv-archive", true, false)]
     [InlineData("media", true, false)]

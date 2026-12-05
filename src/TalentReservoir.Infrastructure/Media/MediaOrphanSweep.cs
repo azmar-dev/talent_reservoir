@@ -26,7 +26,9 @@ public sealed class MediaOrphanSweep(AppDbContext db, IObjectStore store, IClock
         foreach (var sha in assets.Where(a => a.Status != MediaStatus.Pending && (a.ProcessedAt ?? a.CreatedAt) < now.AddDays(-1))
                      .Select(a => Convert.ToHexStringLower(a.SourceSha256)).Distinct().Where(s => !pendingSources.Contains(s)))
         {
-            await store.DeleteAsync(Buckets.Quarantine, MediaAsset.QuarantineKey(orgId, Convert.FromHexString(sha)), ct);
+            var key = MediaAsset.QuarantineKey(orgId, Convert.FromHexString(sha));
+            await store.DeleteAsync(Buckets.MediaUploads, key, ct);
+            await store.DeleteAsync(Buckets.Quarantine, key, ct); // uploads made before media-uploads existed (P11)
             deleted++;
         }
 

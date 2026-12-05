@@ -51,8 +51,8 @@ Forgotten password: an emailed reset link (1 h, single use), **still requiring T
 | Search the whole reservoir | ✅ | ✅ | ❌ (only candidates who applied to assigned jobs) |
 | View CV (sanitized PDF), profile, scores | ✅ | ✅ | assigned jobs only |
 | Change stage, add notes, override scores | ✅ | ✅ | assigned jobs: notes + stage suggestion |
-| Download **original** attachment | ✅ (audited) | ❌ | ❌ |
-| Export candidates (CSV) | ✅ (audited) | ✅ (audited, max 500 rows) | ❌ |
+| Download **original** attachment | ✅ (audited) — *not built yet* | ❌ | ❌ |
+| Export candidates (CSV) | ✅ (audited) — *not built yet* | ✅ (audited, max 500 rows) — *not built yet* | ❌ |
 | Merge, split or erase candidates | ✅ (step-up) | merge only | ❌ |
 | Backlog attribution | ✅ | ✅ | ❌ |
 
@@ -84,14 +84,14 @@ Admin only, with step-up and a typed confirmation (the candidate code). It delet
 
 - HTTPS only (Caddy, internal CA or company cert). HSTS. The app also checks `X-Forwarded-*` only from the Caddy IP (`KnownProxies`).
 - Security headers: strict CSP (`default-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; worker-src 'self' blob:` for pdf.js), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` minimal.
-- CV PDFs are served from `/api/files/{id}/view` with `Content-Type: application/pdf`, `Content-Disposition: inline`, `Cache-Control: private, no-store`, and only after the authorization check. No public or presigned URLs reach the browser.
+- CV PDFs are served from `/api/candidates/{id}/documents/{documentId}/pdf` (as built, ADR 0014): `Content-Type: application/pdf`, served as an attachment and fetched by the app for pdf.js, with a sandbox CSP and `Cache-Control: private, no-store`, only after the authorization and job-scope check, and audited. No public or presigned URLs reach the browser.
 - **CSV export:** neutralize formula injection. Any cell starting with `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`. CV-derived text is attacker-controlled. Unit tests cover it.
 - Input validation with FluentValidation on every request DTO. EF Core parameterization only (no raw SQL string concatenation).
 - **Allowed networks:** the API rejects requests whose client IP is outside the configured CIDRs (office LAN plus WireGuard range) as defense in depth on top of firewalling.
 - Data Protection keys are persisted to a mounted volume and encrypted with an X.509 cert. They protect cookies and the encrypted credential columns.
 - Dependency scanning: `dotnet list package --vulnerable`, `pnpm audit` and a pinned `pip-audit` in CI, Trivy image and config scans, Actions pinned by commit SHA, and Dependabot.
 - Containers: non-root, read-only rootfs where possible, `no-new-privileges`, pinned image digests.
-- Storage keys per service: the API's Garage key can read only `cv-clean`, `cv-archive` and `media`, and can only write `cv-quarantine` (ADR 0018).
+- Storage keys per service: the API's Garage key can read only `cv-clean`, `cv-archive` (sanitized PDFs) and `media`, and can only write `media-uploads` (ADR 0018).
 - Host: `kernel.yama.ptrace_scope = 2` (`deploy/sysctl/`), checked by `check-exposure.sh`.
 - Backups encrypted with age, with the identity kept off the server (doc 09, runbook). Threat model: `docs/threat-model.md`.
 

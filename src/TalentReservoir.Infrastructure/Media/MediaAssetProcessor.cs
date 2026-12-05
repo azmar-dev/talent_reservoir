@@ -67,7 +67,10 @@ public sealed partial class MediaAssetHandler(
 
         try
         {
-            var bytes = await store.ReadAllAsync(Buckets.Quarantine, MediaAsset.QuarantineKey(asset.OrgId, asset.SourceSha256), MediaAsset.MaxUploadBytes, ct);
+            // Uploads made before the media-uploads bucket existed (P11) wait in cv-quarantine.
+            var sourceKey = MediaAsset.QuarantineKey(asset.OrgId, asset.SourceSha256);
+            var sourceBucket = await store.ExistsAsync(Buckets.MediaUploads, sourceKey, ct) ? Buckets.MediaUploads : Buckets.Quarantine;
+            var bytes = await store.ReadAllAsync(sourceBucket, sourceKey, MediaAsset.MaxUploadBytes, ct);
             if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(asset.SourceSha256))
                 throw new InvalidOperationException("Quarantined bytes do not match their hash.");
 

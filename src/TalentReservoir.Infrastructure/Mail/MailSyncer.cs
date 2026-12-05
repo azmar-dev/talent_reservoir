@@ -113,10 +113,19 @@ public sealed partial class MailSyncer(
         // Emails of an erased candidate stay in the read-only mailbox (rule 6): never take them in again (doc 06 §8).
         if (fresh.Count > 0)
         {
-            var keys = fresh.Select(m => Domain.Candidates.Erasure.MessageKey(source.Id, m.ProviderMessageId)).ToList();
-            var erased = await db.ErasedMessages.AsNoTracking().Where(e => keys.Contains(e.Key)).Select(e => e.Key).ToListAsync(ct);
+            // By mailbox and provider id, and by Message-ID and sender (the same email via another mailbox, review P11 M3).
+            static IEnumerable<byte[]> KeysOf(Guid sourceId, RemoteMessage m)
+            {
+                yield return Domain.Candidates.Erasure.MessageKey(sourceId, m.ProviderMessageId);
+                // The sender as stored (cleaned), as the eraser hashes it (re-review L-C).
+                if (m.InternetMessageId is { } imid && !string.IsNullOrWhiteSpace(imid))
+                    yield return Domain.Candidates.Erasure.CopyKey(imid, MailText.Clean(m.FromAddress, MailMessage.MaxAddressLength));
+            }
+            var keys = fresh.SelectMany(m => KeysOf(source.Id, m)).ToList();
+            var erased = (await db.ErasedMessages.AsNoTracking().Where(e => keys.Contains(e.Key)).Select(e => e.Key).ToListAsync(ct))
+                .ToHashSet(Candidates.ByteArrayComparer.Instance);
             if (erased.Count > 0)
-                fresh = [.. fresh.Where(m => !erased.Contains(Domain.Candidates.Erasure.MessageKey(source.Id, m.ProviderMessageId), Candidates.ByteArrayComparer.Instance))];
+                fresh = [.. fresh.Where(m => !KeysOf(source.Id, m).Any(erased.Contains))];
         }
 
         // Copies of the same email already stored from another mailbox (doc 03 §1.4).

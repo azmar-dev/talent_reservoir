@@ -54,6 +54,7 @@ public sealed class ObjectStorageHealthCheck(IAmazonS3 s3) : IHealthCheck
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var missing = new List<string>();
+        var readable = 0;
         try
         {
             foreach (var bucket in TalentReservoirSettings.Buckets)
@@ -61,10 +62,12 @@ public sealed class ObjectStorageHealthCheck(IAmazonS3 s3) : IHealthCheck
                 try
                 {
                     await s3.GetBucketLocationAsync(new GetBucketLocationRequest { BucketName = bucket }, cancellationToken);
+                    readable++;
                 }
-                catch (AmazonS3Exception e) when (e.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                catch (AmazonS3Exception e) when (string.Equals(e.ErrorCode, "AccessDenied", StringComparison.Ordinal))
                 {
-                    // The bucket exists; this service's key just may not read it (the API and cv-quarantine, ADR 0018).
+                    // The bucket exists; this service's key just may not read it (the API and the originals, ADR 0018).
+                    // Only AccessDenied: a wrong key or signature (InvalidAccessKeyId, SignatureDoesNotMatch) is a failure.
                 }
                 catch (AmazonS3Exception)
                 {
@@ -76,6 +79,7 @@ public sealed class ObjectStorageHealthCheck(IAmazonS3 s3) : IHealthCheck
         {
             return HealthCheckResult.Unhealthy("Unreachable.", ex);
         }
+        if (readable == 0) return HealthCheckResult.Unhealthy("The storage key was refused for every bucket: check the S3 key secrets.");
         return missing.Count == 0
             ? HealthCheckResult.Healthy($"All {TalentReservoirSettings.Buckets.Length} buckets reachable.")
             : HealthCheckResult.Unhealthy($"Buckets not reachable: {string.Join(", ", missing)}. Run `migrate` (storage bootstrap).");

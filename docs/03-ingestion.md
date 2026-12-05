@@ -142,7 +142,7 @@ Setting `file_lifecycle` (Admin → Settings):
 
 A nightly job (Worker, 02:00 in the org time zone):
 
-- **Archive:** for files older than `archive_after_months` in `Clean` or `Quarantine` (non-infected), compress with **zstd level 19 (long mode)**, write to `cv-archive` under the same content-addressed key with `.zst`, verify by decompress-and-hash, delete the hot copy, and set `tier = Archive`, `compressed_size_bytes` and `archived_at`. Sanitized PDFs are already compact, so archive the *originals* first and the sanitized copies after `archive_after_months × 2`.
+- **Archive:** for files older than `archive_after_months` in `Clean` or `Quarantine` (non-infected), compress with **zstd level 19 (long mode)**, write under the same content-addressed key with `.zst` to `cv-archive` (bytes that serve as a sanitized PDF) or `cv-archive-originals` (everything else; the API cannot read it, ADR 0018), verify by decompress-and-hash, delete the hot copy, and set `tier = Archive`, `compressed_size_bytes` and `archived_at`. Sanitized PDFs are already compact, so archive the *originals* first and the sanitized copies after `archive_after_months × 2`.
 - **Restore on demand:** when a user opens an archived CV, the API transparently streams the decompressed bytes. No re-hydration step is needed. Typical latency is well under a second for CV-sized files.
 - **Purge** (only if `mode = PurgeFiles`): after `purge_after_months`, delete the object bytes, set `tier = Purged` and `purged_at`, and **keep every DB row**: `text_content`, `extraction_json`, the candidate profile, applications and search index entry. If `keep_sanitized_pdf_when_purging`, purge only the originals.
 - **Infected files** are purged 90 days after detection regardless of mode (metadata kept).

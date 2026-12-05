@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, RotateCcw, X } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { cloneElement, lazy, Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "@/api/auth";
 import { api, ApiError, call } from "@/api/client";
@@ -426,14 +426,16 @@ function EditProfile({ c, onDone }: { c: CandidateDetail; onDone: () => void }) 
   );
 }
 
-function Labelled({ label, help, children }: { label: string; help: string; children: React.ReactNode }) {
+function Labelled({ label, help, children }: { label: string; help: string; children: React.ReactElement<{ id?: string }> }) {
+  // htmlFor, not nesting: a label names its first labelable child, which would be the help button.
+  const id = useId();
   return (
-    <label className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-sm">
       <span className="flex items-center gap-1 font-medium">
-        {label} <HelpButton topic={help} label={label} />
+        <label htmlFor={id}>{label}</label> <HelpButton topic={help} label={label} />
       </span>
-      {children}
-    </label>
+      {cloneElement(children, { id })}
+    </div>
   );
 }
 
@@ -587,19 +589,26 @@ function ApplicationCard({ a, staff }: { a: CandidateApplication; staff: boolean
           </div>
         )}
         {a.jobId && (
-          <label className="flex items-center gap-2 self-start text-sm">
+          // A div, not a label: a label names its first labelable child, which would be the help button.
+          <div className="flex items-center gap-2 self-start text-sm">
             <span className="flex items-center gap-1">
               {staff ? t("candidates.changeStage") : t("candidates.suggestStage")}{" "}
               <HelpButton topic="candidate.stage" label={staff ? t("candidates.changeStage") : t("candidates.suggestStage")} />
             </span>
-            <Select className="h-8 w-auto" value={staff ? a.stage : (a.suggestedStage ?? a.stage)} onChange={(e) => change.mutate(e.target.value as Stage)} disabled={change.isPending}>
+            <Select
+              className="h-8 w-auto"
+              aria-label={staff ? t("candidates.changeStage") : t("candidates.suggestStage")}
+              value={staff ? a.stage : (a.suggestedStage ?? a.stage)}
+              onChange={(e) => change.mutate(e.target.value as Stage)}
+              disabled={change.isPending}
+            >
               {STAGES.map((s) => (
                 <option key={s} value={s}>
                   {t(`stage.${s}`)}
                 </option>
               ))}
             </Select>
-          </label>
+          </div>
         )}
         {change.isError && <Alert>{change.error.message}</Alert>}
         {a.jobId && (

@@ -119,11 +119,14 @@ public sealed class CandidateEraser(
         // Emails that delivered these CVs. One that also carried someone else's CV (an agency sending several) stays;
         // only this person's attachments are taken out of it.
         var shaList = shas.ToList();
+        // A file hash alone links an attachment to this person only for emails that arrived before the erasure; the
+        // same file sent again later is a new submission and is kept (on a re-apply after a restore, too).
+        var erasedAt = entry.ErasedAt;
         var touched = new HashSet<Guid>(entry.MessageIds);
         touched.UnionWith(await db.ApplicationMessages.Where(m => appIds.Contains(m.ApplicationId)).Select(m => m.MessageId).ToListAsync(ct));
         touched.UnionWith(await db.Applications.Where(a => appIds.Contains(a.Id)).Select(a => a.MessageId).ToListAsync(ct));
         touched.UnionWith(await db.Attachments.Where(a => (a.DocumentId != null && docIds.Contains(a.DocumentId.Value))
-                || (a.FileSha256 != null && shaList.Contains(a.FileSha256)))
+                || (a.FileSha256 != null && shaList.Contains(a.FileSha256) && db.MailMessages.Any(m => m.Id == a.MessageId && m.ReceivedAt <= erasedAt)))
             .Select(a => a.MessageId).ToListAsync(ct));
         var touchedList = touched.ToList();
         var shared = new HashSet<Guid>(await db.Attachments
@@ -139,13 +142,14 @@ public sealed class CandidateEraser(
         erasedMessages.AddRange(await db.MailMessages.Where(m => m.DuplicateOfId != null && erasedMessages.Contains(m.DuplicateOfId.Value)
             && !erasedMessages.Contains(m.Id)).Select(m => m.Id).ToListAsync(ct));
         var present = await db.MailMessages.Where(m => erasedMessages.Contains(m.Id))
-            .Select(m => new { m.Id, m.SourceId, m.ProviderMessageId }).ToListAsync(ct);
+            .Select(m => new { m.Id, m.SourceId, m.ProviderMessageId, m.InternetMessageId, m.FromAddress }).ToListAsync(ct);
         // Rejected or infected attachments of those emails were this person's files too.
         shas.UnionWith(await db.Attachments.Where(a => erasedMessages.Contains(a.MessageId) && a.FileSha256 != null)
             .Select(a => a.FileSha256!).ToListAsync(ct));
         shaList = [.. shas];
         var attachmentIds = await db.Attachments.Where(a => erasedMessages.Contains(a.MessageId)
-                || (a.DocumentId != null && docIds.Contains(a.DocumentId.Value)) || (a.FileSha256 != null && shaList.Contains(a.FileSha256)))
+                || (a.DocumentId != null && docIds.Contains(a.DocumentId.Value))
+                || (a.FileSha256 != null && shaList.Contains(a.FileSha256) && db.MailMessages.Any(m => m.Id == a.MessageId && m.ReceivedAt <= erasedAt)))
             .Select(a => a.Id).ToListAsync(ct);
 
         // Queued work and AI batch items about any of it (a batch request holds CV text).
@@ -191,7 +195,9 @@ public sealed class CandidateEraser(
             db.SearchOutbox.Add(new SearchOutboxEntry { EntityId = cid, Op = SearchOp.Delete, CreatedAt = clock.UtcNow });
 
         // The source mailboxes are read-only (rule 6), so the emails stay there: never take them in again.
-        var keys = present.Select(m => Erasure.MessageKey(m.SourceId, m.ProviderMessageId)).Concat(entry.MessageKeys)
+        var keys = present.Select(m => Erasure.MessageKey(m.SourceId, m.ProviderMessageId))
+            .Concat(present.Where(m => !string.IsNullOrWhiteSpace(m.InternetMessageId)).Select(m => Erasure.CopyKey(m.InternetMessageId!, m.FromAddress)))
+            .Concat(entry.MessageKeys)
             .Distinct(ByteArrayComparer.Instance).ToList();
         var existingKeys = await db.ErasedMessages.Where(k => keys.Contains(k.Key)).Select(k => k.Key).ToListAsync(ct);
         foreach (var key in keys.Except(existingKeys, ByteArrayComparer.Instance))

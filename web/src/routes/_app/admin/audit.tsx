@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useMe } from "@/api/auth";
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_app/admin/audit")({
 
 function AuditPage() {
   const { t } = useTranslation();
+  const filterId = useId(); // the label points at the input: nested, it would name the help button first
   const { data: me } = useMe();
   const navigate = useNavigate({ from: Route.fullPath });
   const { action } = Route.useSearch();
@@ -45,11 +46,11 @@ function AuditPage() {
           void navigate({ search: { action: draft.trim() || undefined } });
         }}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1 text-sm" htmlFor={filterId}>
           <span className="flex items-center gap-1">
             {t("admin.audit.actionFilter")} <HelpButton topic="audit.filter" label={t("admin.audit.actionFilter")} />
           </span>
-          <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="auth.login" className="w-64" />
+          <Input id={filterId} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="auth.login" className="w-64" />
         </label>
         <Button type="submit" variant="outline">
           {t("common.continue")}

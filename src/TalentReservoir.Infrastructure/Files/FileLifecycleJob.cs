@@ -57,7 +57,7 @@ public sealed class FileLifecycleDue(AppDbContext db, IClock clock)
 /// </summary>
 public sealed partial class FileLifecycleSweep(
     AppDbContext db, ITenantContext tenant, FileStorage files, AuditLog audit, IClock clock, Pipeline.PipelineScheduler scheduler,
-    Media.MediaOrphanSweep media, ILogger<FileLifecycleSweep> logger)
+    Media.MediaOrphanSweep media, FileOrphanSweep orphans, ILogger<FileLifecycleSweep> logger)
 {
     private const int Batch = 50;
 
@@ -86,7 +86,13 @@ public sealed partial class FileLifecycleSweep(
             await scheduler.EnqueueAsync(Domain.Pipeline.PipelineKinds.ErasureFiles, erasure, Domain.Pipeline.PipelinePriority.Live, ct);
 
         // Branding-image objects nothing shows any more (review Branding L7); once per pass, cheap and idempotent.
-        if (run.Archived + run.Purged + run.Missing + run.Failed == 0) await media.RunAsync(tenant.OrgId, ct);
+        // CV-file objects no row accounts for (security review P11 M4), e.g. a PDF written by a stage that then failed
+        // because its candidate was erased meanwhile.
+        if (run.Archived + run.Purged + run.Missing + run.Failed == 0)
+        {
+            await media.RunAsync(tenant.OrgId, ct);
+            await orphans.RunAsync(tenant.OrgId, ct);
+        }
 
         var skip = new List<byte[]>();
         var watch = Stopwatch.StartNew();

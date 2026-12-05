@@ -47,4 +47,12 @@ public static class Erasure
     /// <summary>Stable key of a stored email: its mailbox and the provider's id, hashed (no address or subject).</summary>
     public static byte[] MessageKey(Guid sourceId, string providerMessageId) =>
         SHA256.HashData(Encoding.UTF8.GetBytes($"{sourceId:N}\n{providerMessageId}"));
+
+    /// <summary>
+    /// Mailbox-independent key of a stored email (security review P11 M3): its Internet Message-ID and sender, as the
+    /// syncer recognises copies (doc 03 §1.4), hashed. Stops the same email coming back through another mailbox, a
+    /// mailbox that had not synced it yet, or a source added later.
+    /// </summary>
+    public static byte[] CopyKey(string internetMessageId, string? fromAddress) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes($"copy\n{internetMessageId}\n{(fromAddress ?? "").ToUpperInvariant()}"));
 }
