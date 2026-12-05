@@ -23,6 +23,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 
@@ -76,7 +77,9 @@ function ImportCard({ o }: { o: BacklogOverview }) {
   return (
     <Card data-testid="backlog-import">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>{t("backlog.import.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("backlog.import.title")} <HelpButton topic="backlog.import" label={t("backlog.import.title")} />
+          </CardTitle>
         <Badge variant={status === "Running" ? "healthy" : status === "Paused" ? "degraded" : "neutral"} data-testid="backlog-status">
           {t(`backlog.status.${status}`)}
         </Badge>
@@ -182,7 +185,9 @@ function ResultsCard({ o }: { o: BacklogOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("backlog.results.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("backlog.results.title")} <HelpButton topic="backlog.results" label={t("backlog.results.title")} />
+          </CardTitle>
       </CardHeader>
       <CardContent>
         <dl className="grid gap-3 text-sm sm:grid-cols-4" data-testid="backlog-results">
@@ -217,9 +222,11 @@ function ClustersCard() {
   // Kept here: the mapped cluster leaves the list as soon as it refreshes.
   const [mapped, setMapped] = useState<{ label: string; applications: number; messages: number; remaining: number } | null>(null);
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{t("backlog.clusters.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("backlog.clusters.title")} <HelpButton topic="backlog.clusters" label={t("backlog.clusters.title")} />
+          </CardTitle>
         <p className="text-sm text-muted-foreground">{t("backlog.clusters.intro")}</p>
       </CardHeader>
       <CardContent>
@@ -347,7 +354,9 @@ function AttributionCard({ o }: { o: BacklogOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("backlog.ai.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("backlog.ai.title")} <HelpButton topic="backlog.ai" label={t("backlog.ai.title")} />
+          </CardTitle>
         <p className="text-sm text-muted-foreground">{t("backlog.ai.intro")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">

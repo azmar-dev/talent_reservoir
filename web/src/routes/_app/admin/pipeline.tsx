@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/forms";
@@ -46,7 +47,9 @@ function PipelinePage() {
       {summary.data && (
         <Card>
           <CardHeader>
-            <CardTitle>{t("admin.pipeline.stagesTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+            {t("admin.pipeline.stagesTitle")} <HelpButton topic="pipeline.stages" label={t("admin.pipeline.stagesTitle")} />
+          </CardTitle>
             <p className="text-sm text-muted-foreground">
               {t("admin.pipeline.documents", { count: Number(summary.data.documents) })} ·{" "}
               {t("admin.pipeline.failedLastHour", { count: Number(summary.data.failedLastHour) })}
@@ -107,7 +110,9 @@ function SearchIndex() {
     <Card data-testid="search-index">
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle>{t("admin.pipeline.search.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("admin.pipeline.search.title")} <HelpButton topic="pipeline.search" label={t("admin.pipeline.search.title")} />
+          </CardTitle>
           <Badge variant={variant}>{t(`admin.pipeline.search.state.${state}`)}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">{t("admin.pipeline.search.intro")}</p>
@@ -147,7 +152,9 @@ function InfectedAlerts({ count }: { count: number }) {
   return (
     <Card className="border-danger" data-testid="infected-alerts" role="alert">
       <CardHeader>
-        <CardTitle className="text-danger">{t("admin.pipeline.alertsTitle")}</CardTitle>
+        <CardTitle className="flex items-center gap-1 text-danger">
+            {t("admin.pipeline.alertsTitle")} <HelpButton topic="pipeline.alerts" label={t("admin.pipeline.alertsTitle")} />
+          </CardTitle>
         <p className="text-sm">{t("admin.pipeline.alertCount", { count })}</p>
         <p className="text-sm text-muted-foreground">{t("admin.pipeline.alertsIntro")}</p>
       </CardHeader>
@@ -193,7 +200,9 @@ function FailedSteps() {
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle>{t("admin.pipeline.failuresTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-1">
+            {t("admin.pipeline.failuresTitle")} <HelpButton topic="pipeline.failures" label={t("admin.pipeline.failuresTitle")} />
+          </CardTitle>
             <p className="text-sm text-muted-foreground">{t("admin.pipeline.failuresIntro")}</p>
           </div>
           {rows.length > 1 && (
@@ -251,10 +260,12 @@ function Attachments({ counts }: { counts?: Record<string, number | string> }) {
   const rows = useQuery(pipelineAttachmentsQuery(status));
 
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>{t("admin.pipeline.attachmentsTitle")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("admin.pipeline.attachmentsTitle")} <HelpButton topic="pipeline.attachments" label={t("admin.pipeline.attachmentsTitle")} />
+          </CardTitle>
           <label className="flex items-center gap-2 text-sm">
             {t("admin.pipeline.filter")}
             <Select value={status} onChange={(e) => setStatus(e.target.value as AttachmentStatus)} aria-label={t("admin.pipeline.filter")}>

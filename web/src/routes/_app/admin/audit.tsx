@@ -8,6 +8,7 @@ import { api, call } from "@/api/client";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/forms";
@@ -37,6 +38,7 @@ function AuditPage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">{t("admin.audit.title")}</h1>
       <form
+        data-help-scope
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -44,7 +46,9 @@ function AuditPage() {
         }}
       >
         <label className="flex flex-col gap-1 text-sm">
-          {t("admin.audit.actionFilter")}
+          <span className="flex items-center gap-1">
+            {t("admin.audit.actionFilter")} <HelpButton topic="audit.filter" label={t("admin.audit.actionFilter")} />
+          </span>
           <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="auth.login" className="w-64" />
         </label>
         <Button type="submit" variant="outline">
@@ -59,6 +63,9 @@ function AuditPage() {
       {audit.isError && <Alert>{audit.error.message}</Alert>}
       <Card>
         <CardContent className="pt-5">
+          <div className="mb-2 flex items-center gap-1 text-sm text-muted-foreground">
+            <HelpButton topic="audit.columns" label={t("admin.audit.columnsHelp")} /> {t("admin.audit.columnsHelp")}
+          </div>
           <Table>
             <thead>
               <tr>

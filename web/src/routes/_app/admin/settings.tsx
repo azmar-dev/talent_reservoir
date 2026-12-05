@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input, Select } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 
@@ -32,9 +33,11 @@ function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-      <Card>
+      <Card data-help-scope>
         <CardHeader>
-          <CardTitle>{t("settings.skills.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("settings.skills.title")} <HelpButton topic="settings.skills" label={t("settings.skills.title")} />
+          </CardTitle>
           <p className="text-sm text-muted-foreground">{t("settings.skills.intro")}</p>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -59,7 +62,9 @@ function SettingsPage() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>{t("settings.later.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("settings.later.title")} <HelpButton topic="settings.later" label={t("settings.later.title")} />
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">{t("settings.later.body")}</p>

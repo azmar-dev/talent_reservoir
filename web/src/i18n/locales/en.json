@@ -326,7 +326,8 @@
       "details": "Details",
       "at": "Time",
       "export": "Export CSV",
-      "empty": "No entries."
+      "empty": "No entries.",
+      "columnsHelp": "What the columns and actions mean"
     },
     "sources": {
       "title": "Mail sources",
