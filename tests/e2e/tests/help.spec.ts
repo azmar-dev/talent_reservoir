@@ -63,3 +63,85 @@ test("the help sidebar explains each field and links to the setup guides", async
   await expect(sidebar).toBeHidden();
   await expect(form.getByRole("button", { name: "Help: App registration" })).toBeFocused();
 });
+
+/** Every visible input, select and textarea has a "?" beside it (in its own label or field) or sits in a block whose "?" explains it. */
+async function auditHelp(page: import("@playwright/test").Page, where: string) {
+  await page.waitForLoadState("networkidle");
+  const uncovered = await page.evaluate(() => {
+    const controls = [...document.querySelectorAll<HTMLElement>("main input, main select, main textarea")].filter((el) => {
+      if ((el as HTMLInputElement).type === "hidden" || el.closest("[hidden],[aria-hidden=true]")) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    const covered = (el: HTMLElement) => {
+      if (el.closest("[data-help-scope]")) return true;
+      // Its own label, or the field around it (up to two levels), holds a "?".
+      let node: HTMLElement | null = el;
+      for (let i = 0; i < 3 && node; i++, node = node.parentElement) if (node.querySelector("[data-help-topic]")) return true;
+      return false;
+    };
+    return controls.filter((el) => !covered(el)).map((el) => el.getAttribute("aria-label") ?? el.getAttribute("name") ?? el.outerHTML.slice(0, 120));
+  });
+  expect(uncovered, where).toEqual([]);
+}
+
+test("every input on every page has help beside it", async ({ page }) => {
+  test.setTimeout(420_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(61_000); // per-IP sign-in rate limit shared with the other specs
+  ensureOrg();
+  cli("seed-demo", "--org", ORG, "--count", "60");
+  cli("seed-backlog", "--org", ORG, "--count", "300");
+  await onboardAdmin(page, `e2e-audit-${Date.now().toString(36)}@example.test`, "Harbor-Quartz-Willow-47");
+
+  const nav = (name: string) => page.getByRole("link", { name, exact: true }).first().click();
+  await auditHelp(page, "home");
+
+  await nav("Candidates");
+  await expect(page.getByTestId("search-summary")).toContainText("result");
+  await auditHelp(page, "candidates");
+  await page.getByLabel("Exact phrase in CV text").check();
+  await auditHelp(page, "candidates (exact phrase)");
+  await page.getByLabel("Exact phrase in CV text").uncheck();
+
+  await page.locator("[data-hit-index='0']").click();
+  await expect(page.getByTestId("candidate-name")).toBeVisible();
+  await auditHelp(page, "candidate overview");
+  await page.getByRole("button", { name: "Edit" }).first().click();
+  await auditHelp(page, "candidate edit");
+  for (const tab of ["CV", "Applications", "Emails", "Notes", "Activity"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await auditHelp(page, `candidate ${tab}`);
+  }
+
+  await nav("Jobs");
+  await auditHelp(page, "jobs");
+  await page.getByRole("link", { name: "New job" }).click();
+  await auditHelp(page, "new job");
+  await nav("Jobs");
+  await page.getByRole("tab", { name: "Open" }).click();
+  await page.locator("main table a").first().click();
+  await expect(page.getByTestId("job-code")).toBeVisible();
+  await page.getByRole("button", { name: "Add criterion" }).click();
+  await auditHelp(page, "job details and rubric");
+  await page.getByRole("tab", { name: "Applicants" }).click();
+  await auditHelp(page, "job applicants");
+
+  await nav("Unassigned");
+  await auditHelp(page, "inbox");
+
+  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Settings", "Organization", "Audit log"]) {
+    await nav(name);
+    await auditHelp(page, name);
+  }
+  await nav("Mail sources");
+  await page.getByRole("button", { name: "Add a mailbox" }).click();
+  await auditHelp(page, "mail source form");
+  await nav("AI");
+  await page.getByRole("button", { name: "Add provider" }).click();
+  if (screens) await shot(page, page.locator("main form").first(), "ai-form");
+  await auditHelp(page, "AI provider form");
+
+  await page.goto("/me");
+  await auditHelp(page, "profile");
+});

@@ -34,7 +34,7 @@ function HomePage() {
           <p className="mt-1 text-sm text-muted-foreground">{me.role === "HiringManager" ? t("home.introManager") : t("home.intro")}</p>
         </div>
         <form
-          className="relative w-full max-w-sm"
+          className="relative flex w-full max-w-sm items-center gap-1"
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
@@ -43,6 +43,7 @@ function HomePage() {
         >
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input className="ps-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("home.searchPlaceholder")} aria-label={t("search.label")} />
+          <HelpButton topic="candidates.search" label={t("search.label")} />
         </form>
       </div>
       {dashboard.isError && <Alert>{t("common.error")}</Alert>}

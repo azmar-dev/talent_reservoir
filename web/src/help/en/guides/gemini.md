@@ -32,6 +32,8 @@ On paid services Google states that it does not use your prompts or responses to
 
 As an Admin, open **AI** → **Add provider**:
 
+![The Add AI provider form](/help/screens/ai-form.png)
+
 | Field | Value |
 |---|---|
 | Key | e.g. `gemini-main` |

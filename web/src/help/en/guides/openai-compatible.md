@@ -28,6 +28,8 @@ Create a key in the service's console. Note its **base URL** for the OpenAI-comp
 
 As an Admin, open **AI** → **Add provider**:
 
+![The Add AI provider form](/help/screens/ai-form.png)
+
 | Field | Value |
 |---|---|
 | Key | e.g. `openai-main` |
