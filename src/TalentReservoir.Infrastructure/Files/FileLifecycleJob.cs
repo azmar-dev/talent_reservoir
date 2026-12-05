@@ -57,7 +57,7 @@ public sealed class FileLifecycleDue(AppDbContext db, IClock clock)
 /// </summary>
 public sealed partial class FileLifecycleSweep(
     AppDbContext db, ITenantContext tenant, FileStorage files, AuditLog audit, IClock clock, Pipeline.PipelineScheduler scheduler,
-    ILogger<FileLifecycleSweep> logger)
+    Media.MediaOrphanSweep media, ILogger<FileLifecycleSweep> logger)
 {
     private const int Batch = 50;
 
@@ -84,6 +84,9 @@ public sealed partial class FileLifecycleSweep(
         var pendingErasures = await db.ErasureLog.Where(e => e.FilesDeletedAt == null && e.ErasedAt < now.AddHours(-1)).Select(e => e.Id).ToListAsync(ct);
         foreach (var erasure in pendingErasures)
             await scheduler.EnqueueAsync(Domain.Pipeline.PipelineKinds.ErasureFiles, erasure, Domain.Pipeline.PipelinePriority.Live, ct);
+
+        // Branding-image objects nothing shows any more (review Branding L7); once per pass, cheap and idempotent.
+        if (run.Archived + run.Purged + run.Missing + run.Failed == 0) await media.RunAsync(tenant.OrgId, ct);
 
         var skip = new List<byte[]>();
         var watch = Stopwatch.StartNew();

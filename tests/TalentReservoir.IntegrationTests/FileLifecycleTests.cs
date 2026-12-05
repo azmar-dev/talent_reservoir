@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Files;
+using TalentReservoir.Domain.Media;
 using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Demo;
@@ -203,6 +204,39 @@ public sealed class FileLifecycleTests : IDisposable
         var resp = await admin.Client.GetAsync($"/api/candidates/{candidate}/documents/{document}/pdf");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.True(await InOrgAsync(org, (db, _) => db.CvDocuments.AnyAsync(d => d.Id == document && d.TextContent != "")));
+    }
+
+    [Fact]
+    public async Task The_nightly_pass_removes_branding_objects_nothing_shows_any_more()
+    {
+        var org = await _api.CreateOrgAsync();
+        var old = DateTimeOffset.UtcNow.AddDays(-60);
+        MediaAsset Asset(string seed, bool active, MediaStatus status, DateTimeOffset at)
+        {
+            var sha = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed));
+            _store.Set(Buckets.Quarantine, MediaAsset.QuarantineKey(org, sha), [1]);
+            var result = status == MediaStatus.Ready ? MediaAsset.ResultKeyFor(org, sha) : null;
+            if (result is not null) _store.Set(Buckets.Media, result, [2]);
+            return new MediaAsset
+            {
+                Id = Guid.CreateVersion7(), Purpose = MediaPurpose.LogoLight, Status = status, SourceSha256 = sha, SourceContentType = "image/png",
+                SourceSize = 1, ResultKey = result, Active = active, CreatedAt = at, ProcessedAt = at, NextAttemptAt = at,
+            };
+        }
+        var current = Asset("current", true, MediaStatus.Ready, old);
+        var replaced = Asset("replaced", false, MediaStatus.Ready, old);
+        var recent = Asset("recent", false, MediaStatus.Ready, DateTimeOffset.UtcNow.AddDays(-2));
+        var waiting = Asset("waiting", false, MediaStatus.Pending, DateTimeOffset.UtcNow);
+        await InOrgAsync(org, (db, _) => { db.MediaAssets.AddRange(current, replaced, recent, waiting); return db.SaveChangesAsync(); });
+
+        Assert.True(await SweepAsync(org));
+
+        Assert.True(_store.Has(Buckets.Media, current.ResultKey!));
+        Assert.False(_store.Has(Buckets.Media, replaced.ResultKey!));
+        Assert.True(_store.Has(Buckets.Media, recent.ResultKey!)); // replaced only two days ago
+        Assert.False(_store.Has(Buckets.Quarantine, MediaAsset.QuarantineKey(org, current.SourceSha256)));
+        Assert.True(_store.Has(Buckets.Quarantine, MediaAsset.QuarantineKey(org, waiting.SourceSha256))); // still to be processed
+        Assert.Equal(4, await InOrgAsync(org, (db, _) => db.MediaAssets.CountAsync())); // rows stay
     }
 
     [Fact]
