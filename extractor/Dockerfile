@@ -17,6 +17,7 @@ RUN apt-get update \
       libreoffice-writer-nogui \
       tesseract-ocr tesseract-ocr-eng \
       fonts-dejavu-core fonts-liberation \
+      libfribidi0 \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10002 extractor \
  && useradd --uid 10002 --gid 10002 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin extractor

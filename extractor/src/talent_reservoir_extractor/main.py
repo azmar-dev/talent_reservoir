@@ -1,6 +1,7 @@
-"""FastAPI app: health, branding image normalization (ADR 0007) and CV extraction (doc 03 §4, ADR 0010)."""
+"""FastAPI app: health, branding image normalization (ADR 0007), job card images (ADR 0017) and CV extraction (doc 03 §4, ADR 0010)."""
 
 import asyncio
+import json
 import os
 import shutil
 
@@ -8,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
-from . import __version__, extract, images, isolate
+from . import __version__, cards, extract, images, isolate
 
 isolate.make_undumpable()  # review M1: extraction children (same UID) cannot ptrace or read this process
 
@@ -77,6 +78,36 @@ async def normalize_image(request: Request, kind: str) -> Response:
         content=result.png,
         media_type="image/png",
         headers={"X-Image-Width": str(result.width), "X-Image-Height": str(result.height)},
+    )
+
+
+MAX_CARD_REQUEST_BYTES = 6 * 1024 * 1024  # the logo (at most 4 MB) as base64, plus short texts
+
+
+@app.post("/images/job-card")
+async def job_card(request: Request) -> Response:
+    """JSON (texts, colours, size, the organization's clean logo PNG) in; the social post card PNG out (ADR 0017)."""
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > MAX_CARD_REQUEST_BYTES):
+        return JSONResponse(status_code=413, content={"detail": "The request is too large."})
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_CARD_REQUEST_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "The request is too large."})
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return JSONResponse(status_code=400, content={"detail": "The request is not valid JSON."})
+    try:
+        async with _image_slot:
+            png = await run_in_threadpool(cards.from_request, payload)
+    except cards.CardRejected as e:
+        return JSONResponse(status_code=422, content={"detail": str(e)})
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"X-Image-Width": str(payload["width"]), "X-Image-Height": str(payload["height"])},
     )
 
 
