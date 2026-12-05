@@ -41,6 +41,7 @@ public static class PipelineSetup
         services.AddScoped<IPipelineStage, Scoring.ApplicationScoreStage>();
         services.AddScoped<IPipelineStage, Scoring.JobRescoreStage>();
         services.AddScoped<IPipelineStage, ApplicationAttributeStage>();
+        services.AddScoped<IPipelineStage, ErasureFilesStage>();
         services.TryAddScoped<Scoring.ApplicationScorer>();
         services.AddLlm();
         services.AddSingleton<PipelineRunner>();

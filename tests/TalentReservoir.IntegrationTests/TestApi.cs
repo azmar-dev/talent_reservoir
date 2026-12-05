@@ -31,6 +31,9 @@ public sealed class TestApi : IDisposable
     private readonly string _tempDir = Directory.CreateTempSubdirectory("tr-test-").FullName;
     public WebApplicationFactory<Program> Factory { get; }
 
+    /// <summary>The Worker's erasure journal for this test (doc 06 §8).</summary>
+    public string JournalPath => Path.Combine(_tempDir, "journal", "erasures.jsonl");
+
     public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null, string? publicOrg = null,
         MeiliFixture? meili = null)
     {
@@ -51,6 +54,7 @@ public sealed class TestApi : IDisposable
         Set("ALLOWED_NETWORKS", AllowedNetwork);
         Set("EMAIL_TRANSPORT", "none");
         Set("PUBLIC_ORG", publicOrg);
+        Set("ERASURE_JOURNAL", JournalPath);
         // Outside Development a persisted, certificate-protected key ring is mandatory, and secrets come from files.
         var certPath = Path.Combine(_tempDir, "dp-cert.pfx");
         using (var rsa = RSA.Create(2048))
@@ -65,6 +69,10 @@ public sealed class TestApi : IDisposable
         Set("DP_CERT_PATH", certPath);
         Set("DP_CERT_PASSWORD", null);
         Set("DP_CERT_PASSWORD_FILE", pwFile);
+        var pepperFile = Path.Combine(_tempDir, "recovery-pepper");
+        File.WriteAllText(pepperFile, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+        Set("RECOVERY_PEPPER", null);
+        Set("RECOVERY_PEPPER_FILE", pepperFile);
 
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {

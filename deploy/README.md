@@ -32,7 +32,7 @@ To review the screens with data, fill the org with synthetic candidates, generat
 
 1. Copy `deploy/` to the server, `cp .env.example .env`, edit it.
 2. As root: `scripts/gen-secrets.sh`, then `scripts/secure-secrets.sh` (per-service owners and ACLs, no world-readable files; needs the `acl` package). Back up `secrets/` with the encrypted config backup.
-3. Create `$TALENT_RESERVOIR_DATA_DIR/{postgres,meili,garage/meta,garage/data,clamav,dpkeys}` and `chown 10001:10001 .../dpkeys`.
+3. Create `$TALENT_RESERVOIR_DATA_DIR/{postgres,meili,garage/meta,garage/data,clamav,dpkeys,journal}` and `chown 10001:10001 .../dpkeys .../journal`.
 4. Before the first `up`: set `TALENT_RESERVOIR_CADDY_IP` in `.env`, run `scripts/firewall-docker-user.sh` as root, and install `systemd/talent-reservoir-firewall.service` so the rules return after a reboot.
 5. `docker compose up -d`. The `migrate` service applies database migrations and sets up the Garage buckets, then exits; `api` and `worker` start after it.
 6. Create the organization and first admin: `docker compose exec api dotnet TalentReservoir.Api.dll init-org --name … --slug … --time-zone …`, then `… create-admin --org <slug> --email <address>`; it prints a single-use setup link (24 h). Set `TALENT_RESERVOIR_PUBLIC_URL` and the system email transport (`TALENT_RESERVOIR_EMAIL_TRANSPORT`, Graph or SMTP) in `.env` first.

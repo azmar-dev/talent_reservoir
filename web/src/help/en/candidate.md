@@ -137,3 +137,27 @@ Notes for your team about this candidate, for example interview impressions. Rec
 ## Activity {#tab-activity}
 
 The history of changes to this candidate: stage changes, edits, merges, CV views and more, with who did it and when. "System" means an automatic step. Visible to Recruiters and Admins.
+
+## Erase candidate {#erase}
+
+Administrators only. Permanently deletes this person from {{product}}: the profile, every CV with its text and files, the applications, notes, contact details, and the emails that carried only this person's CVs. Duplicates that were merged into this candidate are erased with it. The search entry disappears within seconds. It cannot be undone.
+
+Nothing else in {{product}} deletes candidates: the reservoir keeps people indefinitely, and the storage policy only compresses or removes old *files*. Use **Erase** when the person asks to be removed, when their data is no longer needed, or when a CV arrived by mistake.
+
+What happens:
+
+- An email that carried this person's CV **and** someone else's (an agency sending several) stays, without this person's attachment.
+- The emails stay in the company mailbox ({{product}} never changes the mailbox), but they are **never imported again**.
+- If the person applies again later, the new email creates a new candidate: that is a new application.
+- The audit log records who erased which candidate code, when and why (the reason from the list), never the person's details.
+- **Backups:** copies made before the erasure still hold the data until they age out (12 months). If a backup is ever restored, the server administrator re-applies every erasure as part of the restore (runbook), so the person does not come back.
+
+You need to confirm with your password and authenticator code.
+
+## Reason {#erase-reason}
+
+Why the candidate is being erased. It goes in the audit log. The choices are a fixed list, so no personal details end up in the log.
+
+## Candidate code {#erase-code}
+
+Type the code shown at the top of the page (for example C-000123) to show that you mean this candidate. Upper or lower case does not matter.

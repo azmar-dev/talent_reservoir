@@ -25,6 +25,7 @@ public static class CandidateAdminEndpoints
         g.MapPost("/conflicts/{id:guid}/dismiss", DismissAsync).Produces(StatusCodes.Status204NoContent).WithName("DismissCandidateConflict");
         g.MapPost("/{id:guid}/merge", MergeAsync).Produces<CandidateSummary>().WithName("MergeCandidate");
         g.MapPost("/documents/{id:guid}/split", SplitAsync).Produces<CandidateSummary>().WithName("SplitCandidateDocument");
+        g.MapPost("/{id:guid}/erase", EraseAsync).Validate<EraseRequest>().Produces(StatusCodes.Status204NoContent).WithName("EraseCandidate");
         g.MapGet("/{id:guid}", GetAsync).Produces<CandidateSummary>().WithName("GetCandidateSummary");
         return app;
     }
@@ -76,6 +77,27 @@ public static class CandidateAdminEndpoints
         };
     }
 
+    /// <summary>
+    /// The only hard delete of candidate data (doc 06 §8, rule 13): Admin, a fresh step-up, and the candidate's code
+    /// typed back. Audited with codes, counts and a fixed reason only.
+    /// </summary>
+    private static async Task<IResult> EraseAsync(Guid id, EraseRequest request, HttpContext http, IClock clock, CandidateEraser eraser,
+        AppDbContext db, ICurrentRequest current, CancellationToken ct)
+    {
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        var code = await db.Candidates.AsNoTracking().Where(c => c.Id == id).Select(c => c.Code).SingleOrDefaultAsync(ct);
+        if (code is null) return TypedResults.NotFound();
+        if (!string.Equals(code, request.Code.Trim(), StringComparison.OrdinalIgnoreCase))
+            return Invalid("code", "Type the candidate's code exactly as shown.");
+        var (error, _) = await eraser.EraseAsync(id, Enum.Parse<EraseReason>(request.Reason), current.UserId, ct);
+        return error switch
+        {
+            EraseError.None => TypedResults.NoContent(),
+            EraseError.NotFound => TypedResults.NotFound(),
+            _ => Problem(StatusCodes.Status409Conflict, "merged", "This record was merged into another candidate: erase that candidate instead."),
+        };
+    }
+
     private static async Task<IResult> GetAsync(Guid id, AppDbContext db, CancellationToken ct) =>
         await db.Candidates.AsNoTracking().AnyAsync(c => c.Id == id, ct) ? TypedResults.Ok(await SummaryAsync(db, id, ct)) : TypedResults.NotFound();
 
@@ -98,6 +120,20 @@ public sealed record MergeRequest(Guid IntoId);
 public sealed class MergeRequestValidator : AbstractValidator<MergeRequest>
 {
     public MergeRequestValidator() => RuleFor(x => x.IntoId).NotEmpty();
+}
+
+/// <param name="Code">The candidate's code (C-000123), typed back to confirm.</param>
+/// <param name="Reason">CandidateRequest, NoLongerNeeded, ReceivedInError or Other.</param>
+public sealed record EraseRequest(string Code, string Reason);
+
+public sealed class EraseRequestValidator : AbstractValidator<EraseRequest>
+{
+    public EraseRequestValidator()
+    {
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Reason).Must(r => Enum.GetNames<EraseReason>().Contains(r))
+            .WithMessage("Choose a reason.");
+    }
 }
 
 public sealed record ConflictRow(

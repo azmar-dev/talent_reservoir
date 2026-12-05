@@ -31,6 +31,8 @@ public sealed class TalentReservoirSettings
     public string? DataProtectionKeysPath { get; init; }
     public string? DataProtectionCertPath { get; init; }
     [JsonIgnore] public string? DataProtectionCertPassword { get; init; }
+    /// <summary>HMAC key for recovery-code hashes (review P1 L5). Required outside Development; API only.</summary>
+    [JsonIgnore] public string? RecoveryCodePepper { get; init; }
     public Uri? SeqUrl { get; init; }
     /// <summary>Base URL for links in emails. Never derived from the request's Host header.</summary>
     public Uri PublicUrl { get; init; } = new("http://127.0.0.1:8480");
@@ -59,6 +61,10 @@ public sealed class TalentReservoirSettings
     /// <summary>Threat pipeline stage workers and the page limit (doc 01 §3, doc 03 §2).</summary>
     public Pipeline.PipelineSettings Pipeline { get; init; } = Infrastructure.Pipeline.PipelineSettings.Default;
     public string EmailTransport { get; init; } = "none";
+
+    /// <summary>Worker: append-only file of erasures (IDs and hashes only), kept outside the database and copied into
+    /// every backup, so erasures are re-applied after a restore (doc 06 §8). Unset: erasures wait until it is set.</summary>
+    public string? ErasureJournalPath { get; init; }
     public TimeSpan HealthStaleAfter { get; init; } = TimeSpan.FromSeconds(90);
 
     public override string ToString() =>
@@ -91,8 +97,10 @@ public sealed class TalentReservoirSettings
             Clamd = new Uri(Get("CLAMD") ?? "tcp://clamd:3310"),
             ExtractorUrl = new Uri(Get("EXTRACTOR_URL") ?? "http://extractor:8000"),
             DataProtectionKeysPath = Get("DP_KEYS_PATH"),
+            ErasureJournalPath = Get("ERASURE_JOURNAL") is { Length: > 0 } journal ? journal : null,
             DataProtectionCertPath = Get("DP_CERT_PATH"),
             DataProtectionCertPassword = Secret("DP_CERT_PASSWORD"),
+            RecoveryCodePepper = Secret("RECOVERY_PEPPER"),
             SeqUrl = Get("SEQ_URL") is { Length: > 0 } seq ? new Uri(seq) : null,
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
             GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),

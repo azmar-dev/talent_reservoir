@@ -14,6 +14,7 @@ public static class CandidateSetup
         services.TryAddScoped<CandidateResolver>();
         services.TryAddScoped<CandidateMergeService>();
         services.TryAddScoped<CandidateWorkspace>();
+        services.TryAddScoped<CandidateEraser>();
         services.TryAddScoped<SkillCatalog>();
         services.TryAddScoped<ProfileBuilder>();
         services.TryAddScoped<Scoring.SkillKeys>();

@@ -110,6 +110,14 @@ public sealed partial class MailSyncer(
         var known = providerIds.Count == 0 ? [] : await db.MailMessages.AsNoTracking()
             .Where(m => m.SourceId == source.Id && providerIds.Contains(m.ProviderMessageId)).Select(m => m.ProviderMessageId).ToListAsync(ct);
         var fresh = candidates.Where(m => !known.Contains(m.ProviderMessageId, StringComparer.Ordinal)).ToList();
+        // Emails of an erased candidate stay in the read-only mailbox (rule 6): never take them in again (doc 06 §8).
+        if (fresh.Count > 0)
+        {
+            var keys = fresh.Select(m => Domain.Candidates.Erasure.MessageKey(source.Id, m.ProviderMessageId)).ToList();
+            var erased = await db.ErasedMessages.AsNoTracking().Where(e => keys.Contains(e.Key)).Select(e => e.Key).ToListAsync(ct);
+            if (erased.Count > 0)
+                fresh = [.. fresh.Where(m => !erased.Contains(Domain.Candidates.Erasure.MessageKey(source.Id, m.ProviderMessageId), Candidates.ByteArrayComparer.Instance))];
+        }
 
         // Copies of the same email already stored from another mailbox (doc 03 §1.4).
         // The Message-ID is chosen by the sender, so a copy must also come from the same address (review L3).

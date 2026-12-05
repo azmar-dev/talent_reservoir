@@ -1048,6 +1048,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/candidates/{id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EraseCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/candidates/{id}": {
         parameters: {
             query?: never;
@@ -2521,6 +2537,10 @@ export interface components {
         };
         /** @enum {unknown} */
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
+        EraseRequest: {
+            code: string;
+            reason: string;
+        };
         ExperienceRow: {
             title: string;
             company: null | string;
@@ -5261,6 +5281,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateSummary"];
+                };
+            };
+        };
+    };
+    EraseCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

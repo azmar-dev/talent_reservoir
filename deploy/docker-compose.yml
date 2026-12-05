@@ -25,7 +25,7 @@ x-app-env: &app-env
 
 x-app-secrets: &app-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
 # The API holds only a search-only Meilisearch key (doc 05 §2, ADR 0013); the master key stays with the worker.
-x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
+x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password, recovery_pepper]
 
 services:
   # One-shot: EF migrations as the owner role, then Garage layout/buckets/key. Safe to re-run.
@@ -63,6 +63,7 @@ services:
       <<: *app-env
       TALENT_RESERVOIR_MEILI_KEY_FILE: ""                                      # no master key in the API
       TALENT_RESERVOIR_MEILI_SEARCH_KEY_FILE: /run/secrets/meili_search_key
+      TALENT_RESERVOIR_RECOVERY_PEPPER_FILE: /run/secrets/recovery_pepper    # API only (recovery codes)
     secrets: *api-secrets
     # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
     # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
@@ -81,9 +82,13 @@ services:
     <<: *hardening
     image: talent-reservoir/worker:${TALENT_RESERVOIR_TAG:-latest}
     env_file: .env
-    environment: *app-env
+    environment:
+      <<: *app-env
+      TALENT_RESERVOIR_ERASURE_JOURNAL: /journal/erasures.jsonl   # erasures, IDs and hashes only; copied into every backup (doc 06 §8)
     secrets: *app-secrets
-    volumes: ["${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"]
+    volumes:
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"
+      - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/journal:/journal"
     networks: [backend, sandbox-av, sandbox-extract, egress]   # the only app service with internet egress (mail, LLM, social, system email)
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -237,3 +242,4 @@ secrets:
   garage_metrics_token:    { file: ./secrets/garage_metrics_token }
   dp_cert:                 { file: ./secrets/dp-cert.pfx }
   dp_cert_password:        { file: ./secrets/dp_cert_password }
+  recovery_pepper:         { file: ./secrets/recovery_pepper }

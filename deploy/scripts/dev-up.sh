@@ -23,7 +23,7 @@ fi
 set -a; source .env; set +a
 
 scripts/gen-secrets.sh
-mkdir -p "${TALENT_RESERVOIR_DATA_DIR}"/{postgres,meili,garage/meta,garage/data,clamav,dpkeys}
+mkdir -p "${TALENT_RESERVOIR_DATA_DIR}"/{postgres,meili,garage/meta,garage/data,clamav,dpkeys,journal}
 
 # Garage runs as you locally (docker-compose.dev.yml). Stacks created before that left root-owned files
 # behind; hand them back once, using a throwaway container (no sudo needed).

@@ -1237,6 +1237,88 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("candidate_skills", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.ErasedMessage", b =>
+                {
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<byte[]>("Key")
+                        .HasColumnType("bytea")
+                        .HasColumnName("key");
+
+                    b.Property<Guid>("ErasureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erasure_id");
+
+                    b.HasKey("OrgId", "Key")
+                        .HasName("pk_erased_messages");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_erased_messages_org_id");
+
+                    b.ToTable("erased_messages", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.ErasureEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("CandidateCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("candidate_codes");
+
+                    b.PrimitiveCollection<Guid[]>("CandidateIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("candidate_ids");
+
+                    b.Property<DateTimeOffset>("ErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_at");
+
+                    b.Property<Guid?>("ErasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("erased_by");
+
+                    b.PrimitiveCollection<byte[][]>("FileSha256s")
+                        .IsRequired()
+                        .HasColumnType("bytea[]")
+                        .HasColumnName("file_sha256s");
+
+                    b.Property<DateTimeOffset?>("FilesDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("files_deleted_at");
+
+                    b.PrimitiveCollection<Guid[]>("MessageIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("message_ids");
+
+                    b.PrimitiveCollection<byte[][]>("MessageKeys")
+                        .IsRequired()
+                        .HasColumnType("bytea[]")
+                        .HasColumnName("message_keys");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_erasure_log");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_erasure_log_org_id");
+
+                    b.HasIndex("OrgId", "ErasedAt")
+                        .HasDatabaseName("ix_erasure_log_org_id_erased_at");
+
+                    b.ToTable("erasure_log", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.JobApplication", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3741,6 +3823,26 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_candidate_skills_skills_org_id_skill_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.ErasedMessage", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_erased_messages_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Candidates.ErasureEntry", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_erasure_log_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.JobApplication", b =>

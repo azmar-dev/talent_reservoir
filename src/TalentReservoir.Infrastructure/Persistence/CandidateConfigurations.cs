@@ -287,3 +287,30 @@ internal sealed class CandidateCertificationConfiguration : IEntityTypeConfigura
         b.HasIndex(x => new { x.OrgId, x.CandidateId });
     }
 }
+
+internal sealed class ErasureEntryConfiguration : IEntityTypeConfiguration<ErasureEntry>
+{
+    public void Configure(EntityTypeBuilder<ErasureEntry> b)
+    {
+        b.ToTable("erasure_log");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.CandidateIds).HasColumnType("uuid[]");
+        b.Property(x => x.CandidateCodes).HasColumnType("text[]");
+        b.Property(x => x.FileSha256s).HasColumnName("file_sha256s").HasColumnType("bytea[]");
+        b.Property(x => x.MessageIds).HasColumnType("uuid[]");
+        b.Property(x => x.MessageKeys).HasColumnType("bytea[]");
+        b.HasIndex(x => new { x.OrgId, x.ErasedAt });
+    }
+}
+
+internal sealed class ErasedMessageConfiguration : IEntityTypeConfiguration<ErasedMessage>
+{
+    public void Configure(EntityTypeBuilder<ErasedMessage> b)
+    {
+        b.ToTable("erased_messages");
+        b.HasKey(x => new { x.OrgId, x.Key });
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

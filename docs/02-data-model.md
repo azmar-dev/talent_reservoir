@@ -228,6 +228,9 @@ pipeline_jobs
   unique (kind, entity_id) where status in ('Pending','Running')   -- idempotency
 
 erasure_log(id, org_id, candidate_id, file_sha256s bytea[], erased_at, erased_by)   -- IDs/hashes only, no PII; re-applied after restores (doc 06 §8)
+  -- as built (ADR 0018): candidate_ids uuid[] (the candidate and its merged duplicates), candidate_codes text[],
+  --   message_ids uuid[], message_keys bytea[], files_deleted_at (set by the Worker after the bytes and the journal line)
+erased_messages(org_id, key bytea, erasure_id) pk (org_id, key)   -- sha256(mailbox id, provider message id): never ingested again
 search_outbox(id bigserial, org_id, entity: Candidate, entity_id, op: Upsert|Delete, created_at)
 llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cost_usd numeric(10,5), at)
   -- as built: provider_id, provider_key, repair, valid, backlog, prompt_hash, schema_hash (ADR 0012)

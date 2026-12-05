@@ -1120,7 +1120,23 @@
       "system": "System"
     },
     "headerHelp": "Candidate code, status, contacts and history",
-    "applicationHelp": "Application, stage and how it was matched"
+    "applicationHelp": "Application, stage and how it was matched",
+    "erase": {
+      "title": "Erase candidate",
+      "intro": "Permanently deletes this person from the reservoir: profile, CVs and their files, applications, notes, and the emails that carried only their CVs. Use it only when you must, for example when the person asks to be removed.",
+      "open": "Erase candidate…",
+      "warning": "This cannot be undone. Everything about this person is deleted now and will not be imported again from the mailbox. Backups made before today still contain the data for up to {{months}} months; if a backup is ever restored, the erasure is applied again automatically.",
+      "reason": "Reason",
+      "chooseReason": "Choose a reason",
+      "reasons": {
+        "CandidateRequest": "The person asked to be removed",
+        "NoLongerNeeded": "The data is no longer needed",
+        "ReceivedInError": "Received by mistake",
+        "Other": "Other"
+      },
+      "typeCode": "Type the candidate code {{code}} to confirm",
+      "confirm": "Erase permanently"
+    }
   },
   "stage": {
     "New": "New",

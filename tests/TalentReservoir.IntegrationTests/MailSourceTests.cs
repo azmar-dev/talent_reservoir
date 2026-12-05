@@ -71,6 +71,29 @@ public sealed class MailSourceTests : IDisposable
     // ---- sync ----------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task Emails_of_an_erased_candidate_are_never_taken_in_again()
+    {
+        var org = await _api.CreateOrgAsync();
+        string m1 = Id(), m2 = Id();
+        _graph.InitialDelta(new Dictionary<string, object>
+        {
+            ["value"] = new[] { FakeGraph.Message(m1, "CV", Now.AddMinutes(-10)), FakeGraph.Message(m2, "CV", Now.AddMinutes(-9)) },
+            ["@odata.deltaLink"] = _graph.DeltaLink("d1"),
+        });
+        var source = await AddSourceAsync(org);
+        await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            var db = sp.GetRequiredService<AppDbContext>();
+            db.ErasedMessages.Add(new Domain.Candidates.ErasedMessage { Key = Domain.Candidates.Erasure.MessageKey(source, m1), ErasureId = Guid.NewGuid() });
+            return db.SaveChangesAsync();
+        });
+
+        Assert.Equal(1, (await SyncAsync(org, source))!.Stored);
+        Assert.Equal([m2], (await MessagesAsync(org, source)).Select(m => m.ProviderMessageId));
+    }
+
+    [Fact]
     public async Task Delta_sync_stores_pages_attributes_jobs_and_persists_the_position()
     {
         var org = await _api.CreateOrgAsync();

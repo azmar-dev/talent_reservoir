@@ -23,12 +23,14 @@ namespace TalentReservoir.Api.Hosting;
 ///                                             create the first organization (doc 10 Phase 1)
 ///   create-admin --org SLUG --email E         print a one-time invite link for an administrator
 ///   reindex                                   queue a full search index rebuild (candidates_tmp, then swap; run by the Worker) and wait
+///   apply-erasures [--journal FILE|-]         after a restore: re-apply every erasure in the database's erasure_log and in
+///                                             the journal (a file, or - for stdin), so no erased person comes back (doc 06 §8)
 ///   healthcheck                               container health probe: GET /health/live on localhost
 /// Output meant for the operator (the invite link) goes to stdout, never to the logs.
 /// </summary>
 public static partial class Cli
 {
-    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "seed-demo", "seed-backlog"];
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "apply-erasures", "seed-demo", "seed-backlog"];
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
@@ -49,6 +51,8 @@ public static partial class Cli
         builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: needsIdentity);
         if (needsIdentity)
             builder.Services.AddTalentReservoirIdentity();
+        if (args[0] == "apply-erasures")
+            builder.Services.AddCandidates();
         if (args[0] is "seed-demo" or "seed-backlog") // synthetic data for local review only; never registered in the API or the Worker
         {
             builder.Services.AddJobs();
@@ -65,6 +69,7 @@ public static partial class Cli
                 "init-org" => await InitOrgAsync(host, options),
                 "create-admin" => await CreateAdminAsync(host, options),
                 "reindex" => await ReindexAsync(host),
+                "apply-erasures" => await ApplyErasuresAsync(host, options),
                 "seed-demo" => await SeedDemoAsync(host, options),
                 "seed-backlog" => await SeedBacklogAsync(host, options),
                 _ => 2,
@@ -124,6 +129,54 @@ public static partial class Cli
                 throw new CliException("Reindex failed: " + (job.LastError ?? "see Admin → Pipeline."));
         }
         throw new CliException("Reindex is still running; follow it in Admin → Pipeline.");
+    }
+
+    /// <summary>
+    /// Re-applies erasures after a restore (runbook): the union of the restored erasure_log and the journal, which can
+    /// list erasures newer than the restored database. Run it before the Worker starts, then reindex.
+    /// </summary>
+    private static async Task<int> ApplyErasuresAsync(IHost host, Dictionary<string, string> o)
+    {
+        var entries = new Dictionary<Guid, Domain.Candidates.ErasureEntry>();
+        if (o.GetValueOrDefault("journal") is { } path)
+        {
+            using TextReader reader = path == "-" ? new StreamReader(Console.OpenStandardInput())
+                : File.Exists(path) ? new StreamReader(path) : throw new CliException($"--journal: {path} does not exist.");
+            try
+            {
+                foreach (var e in await ErasureJournal.ReadAsync(reader, CancellationToken.None)) entries[e.Id] = e;
+            }
+            catch (InvalidDataException e) { throw new CliException(e.Message); }
+        }
+        var orgs = new List<Guid>();
+        await using (var scope = host.Services.CreateAsyncScope())
+            orgs = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Organizations.AsNoTracking().Select(x => x.Id).ToListAsync();
+        foreach (var e in entries.Values.Where(e => !orgs.Contains(e.OrgId)))
+            await Console.Error.WriteLineAsync($"Skipped erasure {e.Id}: its organization is not in this database.");
+
+        int total = 0, cameBack = 0;
+        foreach (var org in orgs)
+        {
+            List<Guid> logged;
+            await using (var scope = host.Services.CreateAsyncScope())
+            {
+                scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org);
+                logged = await scope.ServiceProvider.GetRequiredService<AppDbContext>().ErasureLog.AsNoTracking().Select(e => e.Id).ToListAsync();
+            }
+            var work = entries.Values.Where(e => e.OrgId == org).Select(e => e)
+                .Concat(logged.Where(id => !entries.ContainsKey(id)).Select(id => new Domain.Candidates.ErasureEntry { Id = id, OrgId = org }))
+                .ToList();
+            foreach (var entry in work)
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org);
+                total++;
+                if (await scope.ServiceProvider.GetRequiredService<CandidateEraser>().ReapplyAsync(entry, CancellationToken.None)) cameBack++;
+            }
+        }
+        await Console.Out.WriteLineAsync(
+            $"{total} erasure(s) checked, {cameBack} had come back and were removed again. The Worker deletes the files; then run reindex.");
+        return 0;
     }
 
     private static async Task<int> InitOrgAsync(IHost host, Dictionary<string, string> o)

@@ -52,6 +52,37 @@ public sealed class CliTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
+    public async Task Apply_erasures_records_journal_erasures_the_restored_database_does_not_know()
+    {
+        var org = await _api.CreateOrgAsync();
+        var erasure = Guid.CreateVersion7();
+        var journal = Path.Combine(Path.GetDirectoryName(_api.JournalPath)!, "restore-test.jsonl");
+        Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
+        var entry = new Domain.Candidates.ErasureEntry
+        {
+            Id = erasure, OrgId = org, CandidateIds = [Guid.CreateVersion7()], CandidateCodes = ["C-000042"],
+            FileSha256s = [System.Security.Cryptography.SHA256.HashData("gone"u8)], ErasedAt = DateTimeOffset.UtcNow,
+        };
+        var stranger = new Domain.Candidates.ErasureEntry { Id = Guid.CreateVersion7(), OrgId = Guid.CreateVersion7(), ErasedAt = DateTimeOffset.UtcNow };
+        await File.WriteAllLinesAsync(journal, [Infrastructure.Candidates.ErasureJournal.Format(entry), Infrastructure.Candidates.ErasureJournal.Format(stranger)]);
+
+        var (code, output, err) = await RunAsync("apply-erasures", "--journal", journal);
+        Assert.True(code == 0, err);
+        Assert.Contains("had come back", output, StringComparison.Ordinal);
+        Assert.Contains("Skipped erasure", err, StringComparison.Ordinal); // another org's line
+        await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
+        {
+            var logged = await db.ErasureLog.IgnoreQueryFilters().SingleAsync(e => e.Id == erasure);
+            Assert.Equal(["C-000042"], logged.CandidateCodes);
+            Assert.True(await db.PipelineJobs.IgnoreQueryFilters().AnyAsync(j => j.EntityId == erasure && j.Kind == Domain.Pipeline.PipelineKinds.ErasureFiles));
+        }
+
+        await File.WriteAllTextAsync(journal, "{not json\n");
+        Assert.Equal(1, (await RunAsync("apply-erasures", "--journal", journal)).Code);
+        Assert.Equal(1, (await RunAsync("apply-erasures", "--journal", journal + ".missing")).Code);
+    }
+
+    [Fact]
     public async Task Bad_arguments_fail_with_a_message()
     {
         Assert.Equal(1, (await RunAsync("init-org", "--name", "X", "--slug", "Bad Slug!", "--time-zone", "UTC")).Code);

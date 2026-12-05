@@ -22,6 +22,7 @@ import {
 } from "@/api/candidates";
 import { jobsQuery } from "@/api/jobs";
 import { FitStars, ShortDate, StageBadge, StatusBadge } from "@/components/candidate-bits";
+import { EraseCandidate } from "@/components/erase-candidate";
 import { FitBreakdown } from "@/components/fit-breakdown";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +101,11 @@ function CandidatePage() {
         {tab === "emails" && <EmailsTab id={c.id} />}
         {tab === "notes" && <NotesTab id={c.id} />}
         {tab === "activity" && staff && <ActivityTab id={c.id} />}
+        {tab === "overview" && me?.role === "Admin" && !c.mergedIntoId && (
+          <div className="mt-5 max-w-2xl">
+            <EraseCandidate id={c.id} code={c.code} />
+          </div>
+        )}
       </div>
     </div>
   );

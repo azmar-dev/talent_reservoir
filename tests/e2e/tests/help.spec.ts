@@ -109,6 +109,8 @@ test("every input on every page has help beside it", async ({ page }) => {
   await auditHelp(page, "candidate overview");
   await page.getByRole("button", { name: "Edit" }).first().click();
   await auditHelp(page, "candidate edit");
+  await page.getByTestId("erase-open").click();
+  await auditHelp(page, "candidate erase");
   for (const tab of ["CV", "Applications", "Emails", "Notes", "Activity"]) {
     await page.getByRole("tab", { name: tab }).click();
     await auditHelp(page, `candidate ${tab}`);
@@ -134,7 +136,7 @@ test("every input on every page has help beside it", async ({ page }) => {
   await nav("Unassigned");
   await auditHelp(page, "inbox");
 
-  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Social", "Settings", "Organization", "Audit log"]) {
+  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Social", "Storage", "Settings", "Organization", "Audit log"]) {
     await nav(name);
     await auditHelp(page, name);
   }

@@ -61,11 +61,14 @@ public static class PipelineKinds
     /// <summary>Publish a job post to its channel. Never retried after the request was sent (entity: job post).</summary>
     public const string PostPublish = "post.publish";
 
+    /// <summary>Delete an erased candidate's file bytes and write the erasure journal (entity: erasure_log row, doc 06 §8).</summary>
+    public const string ErasureFiles = "erasure.files";
+
     public static readonly IReadOnlyList<string> All =
     [
         MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
         CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll, ApplicationAttribute,
-        SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish,
+        SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish, ErasureFiles,
     ];
 
     /// <summary>

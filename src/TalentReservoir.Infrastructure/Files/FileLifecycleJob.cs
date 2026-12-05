@@ -56,7 +56,8 @@ public sealed class FileLifecycleDue(AppDbContext db, IClock clock)
 /// Works in batches within a time budget; the Worker calls again until the pass finishes for the day.
 /// </summary>
 public sealed partial class FileLifecycleSweep(
-    AppDbContext db, ITenantContext tenant, FileStorage files, AuditLog audit, IClock clock, ILogger<FileLifecycleSweep> logger)
+    AppDbContext db, ITenantContext tenant, FileStorage files, AuditLog audit, IClock clock, Pipeline.PipelineScheduler scheduler,
+    ILogger<FileLifecycleSweep> logger)
 {
     private const int Batch = 50;
 
@@ -78,6 +79,11 @@ public sealed partial class FileLifecycleSweep(
         var infectedBefore = now - FileLifecycleRules.InfectedRetention;
         var purging = policy.Mode == FileLifecycleMode.PurgeFiles;
         var keepSanitized = policy.KeepSanitizedPdfWhenPurging;
+
+        // Erasures whose byte deletion gave up (storage down for hours): try again (doc 06 §8).
+        var pendingErasures = await db.ErasureLog.Where(e => e.FilesDeletedAt == null && e.ErasedAt < now.AddHours(-1)).Select(e => e.Id).ToListAsync(ct);
+        foreach (var erasure in pendingErasures)
+            await scheduler.EnqueueAsync(Domain.Pipeline.PipelineKinds.ErasureFiles, erasure, Domain.Pipeline.PipelinePriority.Live, ct);
 
         var skip = new List<byte[]>();
         var watch = Stopwatch.StartNew();

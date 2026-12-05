@@ -2286,6 +2286,50 @@
         }
       }
     },
+    "/api/admin/candidates/{id}/erase": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "EraseCandidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/admin/candidates/{id}": {
       "get": {
         "tags": [
@@ -7078,6 +7122,21 @@
           "Internship",
           null
         ]
+      },
+      "EraseRequest": {
+        "required": [
+          "code",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "ExperienceRow": {
         "required": [
