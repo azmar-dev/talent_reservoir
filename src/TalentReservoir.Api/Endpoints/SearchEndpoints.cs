@@ -32,6 +32,7 @@ public static class SearchEndpoints
         g.MapPost("/saved", CreateSavedAsync).Validate<SavedSearchRequest>().Produces<SavedSearchView>(StatusCodes.Status201Created).WithName("CreateSavedSearch");
         g.MapPut("/saved/{id:guid}", UpdateSavedAsync).Validate<SavedSearchRequest>().Produces<SavedSearchView>().WithName("UpdateSavedSearch");
         g.MapDelete("/saved/{id:guid}", DeleteSavedAsync).Produces(StatusCodes.Status204NoContent).WithName("DeleteSavedSearch");
+        g.MapPost("/saved/{id:guid}/seen", SeenSavedAsync).Produces(StatusCodes.Status204NoContent).WithName("MarkSavedSearchSeen");
 
         var admin = app.MapGroup("/api/admin/search").WithTags("Search").RequireAuthorization(Policies.Admin).WithMetadata(new BodySizeLimit(1024));
         admin.MapGet("", StatusAsync).Produces<SearchStatus>().WithName("GetSearchStatus");
@@ -39,9 +40,12 @@ public static class SearchEndpoints
         return app;
     }
 
-    public sealed record SavedSearchRequest(string Name, SearchRequest Query);
+    /// <param name="Alert">A daily email digest of new matches, and a "new" count in the app (ADR 0020).</param>
+    public sealed record SavedSearchRequest(string Name, SearchRequest Query, bool Alert = false);
 
-    public sealed record SavedSearchView(Guid Id, string Name, SearchRequest Query, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    /// <param name="NewCount">Alerting searches only: candidates received since the owner last opened it; null when not
+    /// alerting or search is unavailable.</param>
+    public sealed record SavedSearchView(Guid Id, string Name, SearchRequest Query, bool Alert, int? NewCount, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
     public sealed record SearchStatus(bool Available, int PendingChanges, int? IndexedCandidates, bool RebuildQueued);
 
@@ -75,12 +79,45 @@ public static class SearchEndpoints
         }
     }
 
-    private static async Task<IResult> ListSavedAsync(ICurrentRequest current, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListSavedAsync(HttpContext http, ICurrentRequest current, AppDbContext db, SavedSearchCounter counter, CancellationToken ct)
     {
         var user = current.UserId!.Value;
         var rows = await db.SavedSearches.AsNoTracking().Where(s => s.UserId == user).OrderBy(s => s.Name).ToListAsync(ct);
-        return TypedResults.Ok(rows.Select(View).ToList());
+        var viewer = Viewer(http, current);
+        var views = new List<SavedSearchView>(rows.Count);
+        var searchUp = true;
+        foreach (var s in rows)
+        {
+            int? count = null;
+            if (s.AlertEnabled && searchUp)
+            {
+                try
+                {
+                    count = await counter.CountSinceAsync(viewer, s.QueryJson, s.SeenAt ?? s.CreatedAt, ct);
+                }
+                catch (MeiliException)
+                {
+                    searchUp = false; // the list still works; the counts come back with search
+                }
+            }
+            views.Add(View(s, count));
+        }
+        return TypedResults.Ok(views);
     }
+
+    private static async Task<IResult> SeenSavedAsync(Guid id, ICurrentRequest current, AppDbContext db, IClock clock, CancellationToken ct)
+    {
+        var user = current.UserId!.Value;
+        var now = clock.UtcNow;
+        var updated = await db.SavedSearches.Where(s => s.Id == id && s.UserId == user).ExecuteUpdateAsync(u => u.SetProperty(s => s.SeenAt, now), ct);
+        return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+    }
+
+    private static async Task<bool> TooManyAlertsAsync(AppDbContext db, Guid user, Guid? except, CancellationToken ct) =>
+        await db.SavedSearches.CountAsync(s => s.UserId == user && s.AlertEnabled && s.Id != except, ct) >= SavedSearch.MaxAlertsPerUser;
+
+    private static IResult TooManyAlerts() =>
+        Problem(StatusCodes.Status422UnprocessableEntity, "too_many_alerts", $"You can have alerts on up to {SavedSearch.MaxAlertsPerUser} saved searches.");
 
     private static async Task<IResult> CreateSavedAsync(SavedSearchRequest req, ICurrentRequest current, AppDbContext db, IIdGenerator ids, IClock clock, CancellationToken ct)
     {
@@ -90,11 +127,16 @@ public static class SearchEndpoints
             return Problem(StatusCodes.Status422UnprocessableEntity, "too_many_saved_searches", $"You can keep up to {SavedSearch.MaxPerUser} saved searches.");
         if (await db.SavedSearches.AnyAsync(s => s.UserId == user && s.Name == name, ct))
             return Problem(StatusCodes.Status409Conflict, "name_taken", "You already have a saved search with this name.");
+        if (req.Alert && await TooManyAlertsAsync(db, user, null, ct)) return TooManyAlerts();
         var now = clock.UtcNow;
-        var saved = new SavedSearch { Id = ids.NewId(), UserId = user, Name = name, QueryJson = JsonSerializer.Serialize(req.Query, Json), CreatedAt = now, UpdatedAt = now };
+        var saved = new SavedSearch
+        {
+            Id = ids.NewId(), UserId = user, Name = name, QueryJson = JsonSerializer.Serialize(req.Query, Json), CreatedAt = now, UpdatedAt = now, AlertEnabled = req.Alert,
+        };
+        saved.ResetAlert(now);
         db.SavedSearches.Add(saved);
         if (!await SaveUniqueAsync(db, ct)) return NameTaken();
-        return TypedResults.Created($"/api/search/saved/{saved.Id}", View(saved));
+        return TypedResults.Created($"/api/search/saved/{saved.Id}", View(saved, req.Alert ? 0 : null));
     }
 
     private static async Task<IResult> UpdateSavedAsync(Guid id, SavedSearchRequest req, ICurrentRequest current, AppDbContext db, IClock clock, CancellationToken ct)
@@ -105,11 +147,18 @@ public static class SearchEndpoints
         var name = req.Name.Trim();
         if (await db.SavedSearches.AnyAsync(s => s.UserId == user && s.Name == name && s.Id != id, ct))
             return Problem(StatusCodes.Status409Conflict, "name_taken", "You already have a saved search with this name.");
+        if (req.Alert && !saved.AlertEnabled && await TooManyAlertsAsync(db, user, id, ct)) return TooManyAlerts();
+        var now = clock.UtcNow;
+        var query = JsonSerializer.Serialize(req.Query, Json);
+        // A changed query, or alerts just turned on, count from now: older matches are not "new".
+        if (query != JsonSerializer.Serialize(JsonSerializer.Deserialize<SearchRequest>(saved.QueryJson, Json), Json) || (req.Alert && !saved.AlertEnabled))
+            saved.ResetAlert(now);
         saved.Name = name;
-        saved.QueryJson = JsonSerializer.Serialize(req.Query, Json);
-        saved.UpdatedAt = clock.UtcNow;
+        saved.QueryJson = query;
+        saved.AlertEnabled = req.Alert;
+        saved.UpdatedAt = now;
         if (!await SaveUniqueAsync(db, ct)) return NameTaken();
-        return TypedResults.Ok(View(saved));
+        return TypedResults.Ok(View(saved, null));
     }
 
     private static async Task<IResult> DeleteSavedAsync(Guid id, ICurrentRequest current, AppDbContext db, CancellationToken ct)
@@ -135,8 +184,8 @@ public static class SearchEndpoints
         }
     }
 
-    private static SavedSearchView View(SavedSearch s) =>
-        new(s.Id, s.Name, JsonSerializer.Deserialize<SearchRequest>(s.QueryJson, Json) ?? new SearchRequest(), s.CreatedAt, s.UpdatedAt);
+    private static SavedSearchView View(SavedSearch s, int? newCount) =>
+        new(s.Id, s.Name, JsonSerializer.Deserialize<SearchRequest>(s.QueryJson, Json) ?? new SearchRequest(), s.AlertEnabled, s.AlertEnabled ? newCount : null, s.CreatedAt, s.UpdatedAt);
 
     private static async Task<IResult> StatusAsync(AppDbContext db, ITenantContext tenant, MeiliClient meili, CancellationToken ct)
     {

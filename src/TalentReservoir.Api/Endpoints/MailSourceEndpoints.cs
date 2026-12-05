@@ -249,8 +249,10 @@ public static partial class MailSourceEndpoints
     /// which starts now (the API never contacts Google, ADR 0003).
     /// </summary>
     private static async Task<IResult> GoogleCompleteAsync(Guid id, GoogleCompleteRequest req, AppDbContext db, IClock clock, AuditLog audit,
-        MailSourceSecrets secrets, ICurrentRequest current, CancellationToken ct)
+        MailSourceSecrets secrets, ICurrentRequest current, HttpContext http, CancellationToken ct)
     {
+        // Step-up is per session: the consent finishes in a session that confirmed recently (review A-L4).
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
         if (source is null) return TypedResults.NotFound();
         var query = ParseReturn(req.ReturnUrl);

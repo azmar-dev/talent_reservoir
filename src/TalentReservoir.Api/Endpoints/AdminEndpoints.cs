@@ -4,6 +4,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Api.Security;
+using TalentReservoir.Application.Export;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
@@ -235,17 +236,6 @@ public static class AdminEndpoints
     public sealed class OrganizationValidator : AbstractValidator<OrganizationRequest>
     {
         public OrganizationValidator() { RuleFor(x => x.Name).NotEmpty().MaximumLength(200); RuleFor(x => x.Settings).NotNull(); }
-    }
-}
-
-/// <summary>CSV cells with formula-injection neutralisation (doc 06 §9).</summary>
-public static class Csv
-{
-    public static string Cell(string? value)
-    {
-        var v = value ?? "";
-        if (v.Length > 0 && v[0] is '=' or '+' or '-' or '@' or '\t' or '\r') v = "'" + v;
-        return v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + v.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : v;
     }
 }
 

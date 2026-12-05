@@ -189,7 +189,7 @@ function GoogleConnect({ source: s }: { source: MailSource }) {
     onError: (e) => !isCancelled(e) && setError(e.message),
   });
   const complete = useMutation({
-    mutationFn: () => call(() => api.POST("/api/admin/mail-sources/{id}/google/complete", { ...path, body: { returnUrl } })),
+    mutationFn: () => stepUp(() => call(() => api.POST("/api/admin/mail-sources/{id}/google/complete", { ...path, body: { returnUrl } }))),
     onSuccess: () => {
       setStarted(null);
       setReturnUrl("");

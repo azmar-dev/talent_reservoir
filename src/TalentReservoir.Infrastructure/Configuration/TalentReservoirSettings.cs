@@ -118,7 +118,7 @@ public sealed class TalentReservoirSettings
                 Get("GMAIL_URL") is { Length: > 0 } gmailUrl ? new Uri(gmailUrl.TrimEnd('/') + "/") : Mail.GoogleApiSettings.Default.GmailBase,
                 Get("GOOGLE_TOKEN_URL") is { Length: > 0 } gTok ? new Uri(gTok) : Mail.GoogleApiSettings.Default.TokenUrl,
                 Get("GOOGLE_AUTH_URL") is { Length: > 0 } gAuth ? new Uri(gAuth) : Mail.GoogleApiSettings.Default.AuthorizeUrl,
-                Get("GOOGLE_REDIRECT_URI") is { Length: > 0 } gRedir ? gRedir : Mail.GoogleApiSettings.Default.RedirectUri),
+                Get("GOOGLE_REDIRECT_URI") is { Length: > 0 } gRedir ? gRedir : Mail.GoogleApiSettings.Default.RedirectUri).Checked(),
             Social = new SocialSettings
             {
                 FacebookGraphUrl = Get("FACEBOOK_GRAPH_URL") is { Length: > 0 } fbg ? new Uri(fbg.TrimEnd('/') + "/") : new SocialSettings().FacebookGraphUrl,

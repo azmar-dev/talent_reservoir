@@ -30,6 +30,13 @@ describe("search params in the URL", () => {
     });
   });
 
+  it("accepts a saved-search id from a digest link, and nothing else in its place", () => {
+    const id = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+    expect(parseSearchParams({ saved: id }).saved).toBe(id);
+    expect(parseSearchParams({ saved: "../admin" }).saved).toBeUndefined();
+    expect(parseSearchParams({ saved: 42 }).saved).toBeUndefined();
+  });
+
   it("caps list lengths and text", () => {
     const p = parseSearchParams({ q: "x".repeat(500), tags: Array.from({ length: 40 }, (_, i) => `t${i}`) });
     expect(p.q).toHaveLength(200);

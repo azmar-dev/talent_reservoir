@@ -237,7 +237,8 @@ search_outbox(id bigserial, org_id, entity: Candidate, entity_id, op: Upsert|Del
 llm_usage(id, org_id, provider, model, purpose, input_tokens, output_tokens, cost_usd numeric(10,5), at)
   -- as built: provider_id, provider_key, repair, valid, backlog, prompt_hash, schema_hash (ADR 0012)
 settings(org_id, key, value jsonb)      -- file_lifecycle, allowed networks, etc. (the AI budget cap lives in organizations.settings, ADR 0012)
-saved_searches(id, org_id, user_id, name, query jsonb, created_at)   -- doc 05 §7
+saved_searches(id, org_id, user_id, name, query jsonb, created_at, updated_at,
+  alert_enabled bool, alert_since timestamptz, alert_sent_on date, seen_at timestamptz)   -- doc 05 §7; alerts: ADR 0020
   -- as built (ADR 0013): name citext unique per (org_id, user_id), updated_at; FK (org_id, user_id) → users
 service_health(name pk, status, description, checked_at, reported_by)  -- system table, no org_id; written by the Worker (ADR 0004)
 ```

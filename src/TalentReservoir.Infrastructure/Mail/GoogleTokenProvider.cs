@@ -41,7 +41,10 @@ public sealed class GoogleTokenProvider(GoogleApiSettings settings, IClock clock
     public async Task<IReadOnlyList<string>> ExtraScopesAsync(HttpClient http, MailSourceConfig config, CancellationToken ct)
     {
         var scope = (await GetAsync(http, config, ct)).Scope;
-        return scope is null ? [] : [.. scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => !HarmlessScopes.Contains(s)).Order(StringComparer.Ordinal)];
+        // A consent token must say what it grants: one that does not cannot be checked, so it is refused (review A-L1).
+        // Service-account tokens carry only what domain-wide delegation allows for the scope we ask for.
+        if (scope is null) return config.Credentials.AuthMethod == MailAuthMethod.OAuthConsent ? ["(scopes not reported)"] : [];
+        return [.. scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => !HarmlessScopes.Contains(s)).Order(StringComparer.Ordinal)];
     }
 
     public void Forget(MailSourceConfig config) => _cache.TryRemove(CacheKey(config), out _);
@@ -233,4 +236,19 @@ public sealed record GoogleApiSettings(Uri GmailBase, Uri TokenUrl, Uri Authoriz
         new Uri("https://oauth2.googleapis.com/token"),
         new Uri("https://accounts.google.com/o/oauth2/v2/auth"),
         "http://127.0.0.1");
+
+    /// <summary>
+    /// Checked at startup in both hosts (review A-L5). Every Google URL must use https (plain http only for a loopback
+    /// test server). The redirect must be the plain loopback address that "Desktop app" clients use.
+    /// </summary>
+    public GoogleApiSettings Checked()
+    {
+        foreach (var url in new[] { GmailBase, TokenUrl, AuthorizeUrl })
+            if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
+                throw new InvalidOperationException("TALENT_RESERVOIR_GMAIL_URL, _GOOGLE_TOKEN_URL and _GOOGLE_AUTH_URL must use https.");
+        if (!Uri.TryCreate(RedirectUri, UriKind.Absolute, out var redirect) || redirect.Scheme != Uri.UriSchemeHttp || !redirect.IsLoopback
+            || redirect.Host == "localhost" || redirect.AbsolutePath != "/" || redirect.Query.Length > 0 || redirect.UserInfo.Length > 0)
+            throw new InvalidOperationException("TALENT_RESERVOIR_GOOGLE_REDIRECT_URI must be a loopback address such as http://127.0.0.1 or http://[::1]:8765.");
+        return this;
+    }
 }

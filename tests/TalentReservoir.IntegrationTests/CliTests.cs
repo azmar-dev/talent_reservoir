@@ -126,6 +126,10 @@ public sealed class CliTests(PostgresFixture pg) : IDisposable
             Assert.Equal(1, await Cli.RunAsync(["init-org", "--name", "X", "--slug", "Bad Slug!", "--time-zone", "UTC"], environment: "Development"));
             Assert.Equal(1, await Cli.RunAsync(["create-admin", "--org", "no-such-org", "--email", "a@example.test"], environment: "Development"));
             Assert.Equal(1, await Cli.RunAsync(["apply-erasures", "--journal", "/nonexistent/journal.jsonl"], environment: "Development"));
+            // migrate builds without the Identity services (it runs before the key ring exists): the Phase 12 digest once
+            // needed one of them and stopped the dev stack. The outcome of the migration itself does not matter here.
+            try { await Cli.RunAsync(["migrate"], environment: "Development"); }
+            catch (Exception e) when (!e.ToString().Contains("Unable to resolve service", StringComparison.Ordinal)) { }
         }
         finally { Console.SetOut(oldOut); Console.SetError(oldErr); }
         Assert.DoesNotContain("Unable to resolve service", stderr.ToString(), StringComparison.Ordinal);

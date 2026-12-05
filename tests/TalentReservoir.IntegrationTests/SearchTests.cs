@@ -57,6 +57,8 @@ public sealed class SearchTests : IClassFixture<MeiliFixture>, IDisposable
         public string[] Tags { get; init; } = [];
         public short? Fit { get; init; }
         public DateTimeOffset? LastSeen { get; init; }
+        public string? Email { get; init; }
+        public string? Phone { get; init; }
     }
 
     private int _seq;
@@ -100,7 +102,7 @@ public sealed class SearchTests : IClassFixture<MeiliFixture>, IDisposable
         var candidate = new Candidate
         {
             Id = Guid.CreateVersion7(), Code = Candidate.FormatCode(seq), CodeSeq = seq, FullName = p.Name, Headline = $"{p.Title} · {p.Years} yrs",
-            LocationCity = p.City, YearsExperience = p.Years, HighestEducationLevel = p.Education, PrimaryDocumentId = document.Id,
+            LocationCity = p.City, PrimaryEmail = p.Email, PrimaryPhoneE164 = p.Phone, YearsExperience = p.Years, HighestEducationLevel = p.Education, PrimaryDocumentId = document.Id,
             FirstSeenAt = now.AddDays(-30), LastSeenAt = p.LastSeen ?? now, TimesReceived = Math.Max(1, p.Jobs.Length), Status = p.Status, Tags = p.Tags,
             JobIds = p.Jobs, CreatedAt = now, UpdatedAt = now, GeneralQualityScore = 60,
         };
@@ -553,5 +555,222 @@ public sealed class SearchTests : IClassFixture<MeiliFixture>, IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/search/text", new { text = "abc", mode = "contains" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/search/candidates", new { filters = new { receivedTo = "9999-12-31" } })).StatusCode);
+    }
+
+    // ---- Phase 12: CSV export (doc 06 §4, §9) -------------------------------------------------------------
+
+    private static async Task<(HttpResponseMessage Response, string Text)> ExportAsync(TestClient client, object body)
+    {
+        var resp = await client.PostAsync("/api/candidates/export", body);
+        var bytes = await resp.Content.ReadAsByteArrayAsync();
+        var text = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+            ? System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3)
+            : System.Text.Encoding.UTF8.GetString(bytes);
+        return (resp, text);
+    }
+
+    [Fact]
+    public async Task Export_gives_the_search_as_neutralised_csv_with_contacts_and_is_audited()
+    {
+        var org = await _api.CreateOrgAsync();
+        var other = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var manager = await _api.CreateUserAsync(org, Roles.HiringManager);
+        var (_, plain) = await SeedAsync(org, new Person { Name = "Plain Exporter", Skills = ["Exportqux"], City = "Erbil", Email = "plain@example.test", Phone = "+9647500000001" });
+        var (_, evil) = await SeedAsync(org, new Person { Name = "=HYPERLINK(\"http://x.test\",\"click\")", Skills = ["Exportqux"], Email = "evil@example.test" });
+        await SeedAsync(org, new Person { Name = "Not Matching", Skills = ["Otherskill"] });
+        var (_, foreign) = await SeedAsync(other, new Person { Name = "Foreign Exporter", Skills = ["Exportqux"], Email = "foreign@example.test" });
+        await IndexAllAsync();
+
+        var query = new { q = "", filters = new { skills = new[] { "Exportqux" } } };
+        var (resp, csv) = await ExportAsync(admin.Client, query);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.StartsWith("text/csv", resp.Content.Headers.ContentType!.MediaType, StringComparison.Ordinal);
+        Assert.Contains("attachment", resp.Content.Headers.ContentDisposition!.DispositionType, StringComparison.Ordinal);
+        Assert.Contains("no-store", resp.Headers.CacheControl!.ToString(), StringComparison.Ordinal);
+        var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.StartsWith("\"Code\",\"Name\",\"Email\",\"Phone\",", lines[0], StringComparison.Ordinal);
+        Assert.Equal(3, lines.Length);
+        Assert.Contains(lines, l => l.StartsWith($"\"{plain}\",\"Plain Exporter\",\"plain@example.test\",\"'+9647500000001\",", StringComparison.Ordinal));
+        // The formula is neutralised; every cell is quoted.
+        Assert.Contains(lines, l => l.StartsWith($"\"{evil}\",\"'=HYPERLINK(", StringComparison.Ordinal));
+        Assert.DoesNotContain(foreign, csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("foreign@example.test", csv, StringComparison.Ordinal);
+
+        // Recruiters export too, with contacts; hiring managers cannot.
+        var (rResp, rCsv) = await ExportAsync(recruiter.Client, query);
+        Assert.Equal(HttpStatusCode.OK, rResp.StatusCode);
+        Assert.Contains("evil@example.test", rCsv, StringComparison.Ordinal);
+        var (mResp, _) = await ExportAsync(manager.Client, query);
+        Assert.Equal(HttpStatusCode.Forbidden, mResp.StatusCode);
+
+        // Each export is audited with its size, never names or the query.
+        var audits = await InOrgAsync(org, (db, _) => db.AuditLog.AsNoTracking().Where(a => a.OrgId == org && a.Action == AuditActions.CandidatesExported).ToListAsync());
+        Assert.Equal(2, audits.Count);
+        Assert.Equal([admin.Id, recruiter.Id], audits.OrderBy(a => a.At).Select(a => a.UserId!.Value).ToList());
+        foreach (var a in audits)
+        {
+            var details = JsonNode.Parse(a.DetailsJson!)!;
+            Assert.Equal(2, details["rows"]!.GetValue<int>());
+            Assert.False(details["truncated"]!.GetValue<bool>());
+            Assert.DoesNotContain("Exporter", a.DetailsJson, StringComparison.Ordinal);
+            Assert.DoesNotContain("Exportqux", a.DetailsJson, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Recruiter_exports_are_capped_at_500_rows_and_admin_exports_are_not()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        const int count = 507;
+        await InOrgAsync(org, async (db, _) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            for (var i = 0; i < count; i++)
+            {
+                var seq = Interlocked.Increment(ref _seq) + 100_000;
+                var c = new Candidate
+                {
+                    Id = Guid.CreateVersion7(), Code = Candidate.FormatCode(seq), CodeSeq = seq, FullName = $"Bulk Person {i}", Tags = ["capbulk"],
+                    FirstSeenAt = now, LastSeenAt = now, TimesReceived = 1, CreatedAt = now, UpdatedAt = now,
+                };
+                db.Candidates.Add(c);
+                db.SearchOutbox.Add(new SearchOutboxEntry { EntityId = c.Id, Op = SearchOp.Upsert, CreatedAt = now });
+            }
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        await IndexAllAsync();
+
+        var query = new { q = "", filters = new { tags = new[] { "capbulk" } } };
+        var (rResp, rCsv) = await ExportAsync(recruiter.Client, query);
+        Assert.Equal(HttpStatusCode.OK, rResp.StatusCode);
+        Assert.Equal(1 + 500, rCsv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal("500", rResp.Headers.GetValues("X-Export-Rows").Single());
+        Assert.Equal(count.ToString(System.Globalization.CultureInfo.InvariantCulture), rResp.Headers.GetValues("X-Export-Total").Single());
+
+        var (aResp, aCsv) = await ExportAsync(admin.Client, query);
+        Assert.Equal(HttpStatusCode.OK, aResp.StatusCode);
+        Assert.Equal(1 + count, aCsv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length);
+
+        // Many small exports cannot walk round the cap: 10 a day for a Recruiter (review B-L1); the 11th is refused.
+        for (var i = 1; i < Api.Endpoints.ExportEndpoints.RecruiterMaxExportsPerDay; i++)
+            Assert.Equal(HttpStatusCode.OK, (await ExportAsync(recruiter.Client, new { q = "Bulk Person 1" })).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await ExportAsync(recruiter.Client, query)).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ExportAsync(admin.Client, query)).Response.StatusCode); // Admins are not limited
+
+        var truncated = await InOrgAsync(org, (db, _) => db.AuditLog.AsNoTracking()
+            .Where(a => a.OrgId == org && a.Action == AuditActions.CandidatesExported && a.UserId == recruiter.Id).OrderBy(a => a.At).Select(a => a.DetailsJson).FirstAsync());
+        Assert.True(JsonNode.Parse(truncated!)!["truncated"]!.GetValue<bool>());
+    }
+
+    // ---- Phase 12: saved-search alerts (ADR 0020) -------------------------------------------------------
+
+    [Fact]
+    public async Task An_alerting_saved_search_counts_new_matches_until_opened_within_the_owners_scope()
+    {
+        var org = await _api.CreateOrgAsync();
+        var job = await JobAsync(org, "Alert Lead");
+        var otherJob = await JobAsync(org, "Alert Other");
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var manager = await _api.CreateUserAsync(org, Roles.HiringManager);
+        await InOrgAsync(org, async (db, _) =>
+        {
+            db.UserJobAccess.Add(new UserJobAccess { UserId = manager.Id, JobId = job, GrantedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        await SeedAsync(org, new Person { Name = "Old Alert", Skills = ["Alertqux"], Jobs = [job], LastSeen = DateTimeOffset.UtcNow.AddDays(-3) });
+        var query = new { q = "", filters = new { skills = new[] { "Alertqux" } } };
+
+        var created = await recruiter.Client.PostAsync("/api/search/saved", new { name = "Alerts", query, alert = true });
+        await TestClient.EnsureAsync(created, HttpStatusCode.Created);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await recruiter.Client.PostAsync("/api/search/saved", new { name = "Quiet", query });
+        await TestClient.EnsureAsync(await manager.Client.PostAsync("/api/search/saved", new { name = "Mine", query, alert = true }), HttpStatusCode.Created);
+
+        await SeedAsync(org, new Person { Name = "New Alert One", Skills = ["Alertqux"], Jobs = [otherJob] });
+        await SeedAsync(org, new Person { Name = "New Alert Two", Skills = ["Alertqux"], Jobs = [job] });
+        await IndexAllAsync();
+
+        var list = (await recruiter.Client.GetJsonAsync("/api/search/saved")).EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!);
+        Assert.Equal(2, list["Alerts"].GetProperty("newCount").GetInt32()); // the old one is not new
+        Assert.True(list["Alerts"].GetProperty("alert").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, list["Quiet"].GetProperty("newCount").ValueKind);
+        // A hiring manager's count stays within their jobs.
+        var mine = Assert.Single((await manager.Client.GetJsonAsync("/api/search/saved")).EnumerateArray());
+        Assert.Equal(1, mine.GetProperty("newCount").GetInt32());
+
+        // Opening the search clears the count; only the owner can. (The index keeps whole seconds and counts the second
+        // of opening as new, so a CV is never missed: open it in a later second than the seeded CVs.)
+        await Task.Delay(1100);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.Client.PostAsync($"/api/search/saved/{id}/seen")).StatusCode);
+        await TestClient.EnsureAsync(await recruiter.Client.PostAsync($"/api/search/saved/{id}/seen"), HttpStatusCode.NoContent);
+        var after = (await recruiter.Client.GetJsonAsync("/api/search/saved")).EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Alerts");
+        Assert.Equal(0, after.GetProperty("newCount").GetInt32());
+
+        // At most SavedSearch.MaxAlertsPerUser alerts per user.
+        for (var i = 1; i < Domain.Search.SavedSearch.MaxAlertsPerUser; i++)
+            await TestClient.EnsureAsync(await recruiter.Client.PostAsync("/api/search/saved", new { name = $"A{i}", query, alert = true }), HttpStatusCode.Created);
+        var tooMany = await recruiter.Client.PostAsync("/api/search/saved", new { name = "One too many", query, alert = true });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooMany.StatusCode);
+    }
+
+    /// <summary>A zone where it is now about noon, so the digest (from 07:00 local) is due whenever the test runs.</summary>
+    private static string NoonZone()
+    {
+        var k = 12 - DateTime.UtcNow.Hour; // -11 … +12 hours from UTC
+        return k switch { 0 => "Etc/UTC", > 0 => $"Etc/GMT-{k}", _ => $"Etc/GMT+{-k}" };
+    }
+
+    [Fact]
+    public async Task The_daily_digest_sends_counts_and_links_once_a_day_without_candidate_names()
+    {
+        var org = await _api.CreateOrgAsync();
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var idle = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var gone = await _api.CreateUserAsync(org, Roles.Recruiter);
+        var query = new { q = "", filters = new { skills = new[] { "Digestqux" } } };
+        Guid alertId = Guid.Empty;
+        foreach (var (user, name) in new[] { (recruiter, "Digest <b>search</b>"), (idle, "Nothing new"), (gone, "Deactivated") })
+        {
+            var resp = await user.Client.PostAsync("/api/search/saved", new { name, query = user == idle ? (object)new { q = "", filters = new { skills = new[] { "Nomatchqux" } } } : query, alert = true });
+            await TestClient.EnsureAsync(resp, HttpStatusCode.Created);
+            if (user == recruiter) alertId = (await resp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+        var zone = NoonZone();
+        await InOrgAsync(org, async (db, _) =>
+        {
+            // Alerts started ten minutes ago (the digest skips the last minute, which the index may not have yet).
+            await db.SavedSearches.ExecuteUpdateAsync(u => u.SetProperty(x => x.AlertSince, DateTimeOffset.UtcNow.AddMinutes(-10)));
+            await db.Users.Where(u => u.OrgId == org).ExecuteUpdateAsync(u => u.SetProperty(x => x.TimeZone, zone));
+            await db.Users.Where(u => u.Id == gone.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.IsActive, false));
+            return 0;
+        });
+        await SeedAsync(org, new Person { Name = "Secret Digestname", Skills = ["Digestqux"], LastSeen = DateTimeOffset.UtcNow.AddMinutes(-5) });
+        await SeedAsync(org, new Person { Name = "Second Digestname", Skills = ["Digestqux"], LastSeen = DateTimeOffset.UtcNow.AddMinutes(-4) });
+        await IndexAllAsync();
+
+        Task<int> RunDigestAsync() => InOrgAsync(org, (_, sp) => sp.GetRequiredService<SavedSearchDigest>().RunAsync(default));
+        Task<List<Domain.Messaging.SystemEmail>> DigestsAsync() => InOrgAsync(org, (db, _) =>
+            db.SystemEmails.AsNoTracking().Where(e => e.OrgId == org && e.Kind == "saved_search_digest").ToListAsync());
+
+        Assert.Equal(1, await RunDigestAsync());
+        var mail = Assert.Single(await DigestsAsync());
+        Assert.Equal(recruiter.Email, mail.ToAddress, ignoreCase: true);
+        Assert.StartsWith("2 new candidates", mail.Subject, StringComparison.Ordinal);
+        Assert.Contains("Digest <b>search</b>: 2 new candidates", mail.TextBody, StringComparison.Ordinal);
+        Assert.Contains($"candidates?saved={alertId}", mail.TextBody, StringComparison.Ordinal);
+        Assert.Contains("Digest &lt;b&gt;search&lt;/b&gt;", mail.HtmlBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Digestname", mail.TextBody + mail.HtmlBody + mail.Subject, StringComparison.Ordinal);
+
+        // Once a day: a second pass sends nothing; the next day only what arrived since.
+        Assert.Equal(0, await RunDigestAsync());
+        await InOrgAsync(org, (db, _) => db.SavedSearches.ExecuteUpdateAsync(u => u.SetProperty(x => x.AlertSentOn, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2))));
+        Assert.Equal(0, await RunDigestAsync());
+        Assert.Single(await DigestsAsync());
     }
 }

@@ -81,6 +81,7 @@ public static class AuditActions
     public const string CandidateNoteAdded = "candidate.note_added";
     public const string CandidateNoteDeleted = "candidate.note_deleted";
     public const string CvViewed = "candidate.cv_viewed";
+    public const string CandidatesExported = "candidate.exported";
     public const string ApplicationStageChanged = "application.stage_changed";
     public const string ApplicationStageSuggested = "application.stage_suggested";
     public const string ApplicationAdded = "application.added";

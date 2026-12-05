@@ -293,9 +293,13 @@ public sealed partial class MailSourceTester(
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(Timeout);
             var config = secrets.ConfigOf(source);
-            if (source.AuthPendingEncrypted is { Length: > 0 } && provider is GmailMailSource gmail)
-                config = await CompleteConsentAsync(source, config, gmail, cts.Token);
-            result = await provider.TestAsync(config, cts.Token);
+            // A consent that came back with its code (review A-L3: one still in progress is left alone).
+            var pending = source.AuthPendingEncrypted is { Length: > 0 } cipher && provider is GmailMailSource
+                ? secrets.UnprotectPending(source.OrgId, source.Id, cipher)
+                : null;
+            result = pending is { Code: not null, Verifier: not null } && provider is GmailMailSource gmail
+                ? await CompleteConsentAsync(source, config, pending, gmail, cts.Token)
+                : await provider.TestAsync(config, cts.Token);
         }
         catch (MailSourceException e)
         {
@@ -325,18 +329,24 @@ public sealed partial class MailSourceTester(
     }
 
     /// <summary>
-    /// A Google consent came back (ADR 0019): trade its code for a refresh token and store it, once. The code is
-    /// single use, so the pending consent is cleared whatever happens. Conditional on config_version: settings
-    /// changed meanwhile mean this consent belongs to old settings.
+    /// A Google consent came back (ADR 0019): trade its code for a refresh token, test it, and store it only if the test
+    /// passes (review A-L2: a token for the wrong account or with broader scopes is dropped, never kept). The code is
+    /// single use: the pending consent is claimed atomically first, so only one test redeems it (review A-M2).
+    /// Conditional on config_version: settings changed meanwhile mean this consent belongs to old settings.
     /// </summary>
-    private async Task<MailSourceConfig> CompleteConsentAsync(MailSource source, MailSourceConfig config, GmailMailSource gmail, CancellationToken ct)
+    private async Task<ConnectionTestResult> CompleteConsentAsync(MailSource source, MailSourceConfig config, MailAuthPending pending,
+        GmailMailSource gmail, CancellationToken ct)
     {
-        var pending = secrets.UnprotectPending(source.OrgId, source.Id, source.AuthPendingEncrypted);
-        await db.MailSources.Where(s => s.Id == source.Id && s.ConfigVersion == source.ConfigVersion)
+        var claimed = await db.MailSources
+            .Where(s => s.Id == source.Id && s.ConfigVersion == source.ConfigVersion && s.AuthPendingEncrypted == source.AuthPendingEncrypted)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.AuthPendingEncrypted, (byte[]?)null), CancellationToken.None);
-        if (pending is not { Code: { } code, Verifier: { } verifier })
-            throw new MailSourceException("The Google consent did not complete. Click \"Connect Google account\" again.", permanent: true);
-        var refresh = await gmail.ExchangeCodeAsync(config.Credentials, code, verifier, ct);
+        if (claimed != 1)
+            return new ConnectionTestResult(false, "This Google consent was already used or the settings changed. Click \"Connect Google account\" again.");
+        var refresh = await gmail.ExchangeCodeAsync(config.Credentials, pending.Code!, pending.Verifier!, ct);
+        var candidate = config with { Credentials = config.Credentials with { RefreshToken = refresh } };
+        var result = await gmail.TestAsync(candidate, ct);
+        if (!result.Ok) return result;
+
         var stored = secrets.Unprotect(source.OrgId, source.Id, source.ConfigEncrypted) with { RefreshToken = refresh };
         var cipher = secrets.Protect(source.OrgId, source.Id, stored);
         var summary = $"Google account connected {clock.UtcNow:yyyy-MM-dd}";
@@ -344,9 +354,9 @@ public sealed partial class MailSourceTester(
             .ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.ConfigEncrypted, cipher)
                 .SetProperty(s => s.CredentialSummary, summary), CancellationToken.None);
-        if (saved == 0) throw new MailSourceException("The source's settings changed meanwhile. Connect again.", permanent: true);
+        if (saved == 0) return new ConnectionTestResult(false, "The source's settings changed meanwhile. Connect again.");
         Log.Consented(logger, source.Id);
-        return config with { Credentials = config.Credentials with { RefreshToken = refresh } };
+        return result;
     }
 
     private static partial class Log

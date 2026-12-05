@@ -2884,6 +2884,19 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AlertEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("alert_enabled");
+
+                    b.Property<DateOnly?>("AlertSentOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date")
+                        .HasColumnName("alert_sent_on");
+
+                    b.Property<DateTimeOffset?>("AlertSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alert_since");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2903,6 +2916,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("query");
 
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2916,6 +2933,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrgId")
                         .HasDatabaseName("ix_saved_searches_org_id");
+
+                    b.HasIndex("OrgId", "UserId")
+                        .HasDatabaseName("ix_saved_searches_alerts")
+                        .HasFilter("alert_enabled");
 
                     b.HasIndex("OrgId", "UserId", "Name")
                         .IsUnique()

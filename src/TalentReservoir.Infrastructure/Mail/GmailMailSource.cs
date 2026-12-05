@@ -20,9 +20,13 @@ public sealed class GmailMailSource(HttpClient http, GoogleTokenProvider tokens,
     public const int PageSize = 100;
 
     /// <summary>Largest JSON response buffered from Gmail; an attachment comes base64 in JSON (Gmail's limit is 25 MB).</summary>
-    public const long MaxResponseBytes = 64L * 1024 * 1024;
+    /// <summary>Lists, history and message structure (no body data): small JSON (review A-M1).</summary>
+    public const long MaxResponseBytes = 8L * 1024 * 1024;
 
     public const long MaxAttachmentBytes = 25L * 1024 * 1024;
+
+    /// <summary>An attachment's JSON: base64url of at most <see cref="MaxAttachmentBytes"/>, plus a little.</summary>
+    public const long MaxAttachmentResponseBytes = MaxAttachmentBytes / 3 * 4 + 64 * 1024;
 
     private const int MaxNestedDepth = 2;
     private const int MaxParts = 500;
@@ -119,17 +123,54 @@ public sealed class GmailMailSource(HttpClient http, GoogleTokenProvider tokens,
             throw new MailSourceException("The attachment is too large.", permanent: true);
         if (Str(part["body"]?["attachmentId"]) is not { } gmailId)
             throw new MailSourceException("The attachment has no content.", permanent: true);
-        var body = await GetJsonAsync(config,
-            $"users/me/messages/{Uri.EscapeDataString(messageId)}/attachments/{Uri.EscapeDataString(gmailId)}", ct);
-        if (Str(body["data"]) is not { } data || data.Length > MaxAttachmentBytes / 3 * 4 + 8)
+        // Streamed under its own cap and decoded from the UTF-8 bytes: no strings, so one attachment costs about its
+        // base64 size plus its own size in memory (review A-M1).
+        using var resp = await SendAsync(config, Api($"users/me/messages/{Uri.EscapeDataString(messageId)}/attachments/{Uri.EscapeDataString(gmailId)}"),
+            ct, HttpCompletionOption.ResponseHeadersRead);
+        await EnsureSuccessAsync(resp, ct);
+        var json = await ReadCappedAsync(resp, MaxAttachmentResponseBytes, ct);
+        var decoded = DecodeData(json);
+        if (decoded is null || decoded.Length > MaxAttachmentBytes)
             throw new MailSourceException("The attachment has no usable content.", permanent: true);
+        return new MemoryStream(decoded, writable: false);
+    }
+
+    private static async Task<byte[]> ReadCappedAsync(HttpResponseMessage resp, long cap, CancellationToken ct)
+    {
+        if (resp.Content.Headers.ContentLength is { } length && length > cap)
+            throw new MailSourceException("The attachment is too large.", permanent: true);
+        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > cap) throw new MailSourceException("The attachment is too large.", permanent: true);
+            buffer.Write(chunk, 0, read);
+        }
+        return buffer.ToArray();
+    }
+
+    /// <summary>The top-level <c>data</c> field (base64url) of an attachment response, decoded; null when absent or invalid.</summary>
+    internal static byte[]? DecodeData(byte[] json)
+    {
         try
         {
-            return new MemoryStream(FromBase64Url(data), writable: false);
+            var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = 8 });
+            while (reader.Read())
+            {
+                if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1 || !reader.ValueTextEquals("data"u8)) continue;
+                if (!reader.Read() || reader.TokenType != JsonTokenType.String || reader.ValueIsEscaped || reader.HasValueSequence) return null;
+                var value = reader.ValueSpan;
+                // Gmail pads base64url with '='; Base64Url accepts it unpadded only.
+                while (value.Length > 0 && value[^1] == (byte)'=') value = value[..^1];
+                return System.Buffers.Text.Base64Url.DecodeFromUtf8(value);
+            }
+            return null;
         }
-        catch (FormatException e)
+        catch (Exception e) when (e is JsonException or FormatException)
         {
-            throw new MailSourceException("The attachment has no usable content.", permanent: true, inner: e);
+            return null;
         }
     }
 
@@ -276,12 +317,6 @@ public sealed class GmailMailSource(HttpClient http, GoogleTokenProvider tokens,
             : (null, null);
     }
 
-    private static byte[] FromBase64Url(string s)
-    {
-        var b = s.Replace('-', '+').Replace('_', '/');
-        return Convert.FromBase64String(b.PadRight(b.Length + (4 - b.Length % 4) % 4, '='));
-    }
-
     private static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private static long? Long(JsonNode? n) => n is JsonValue v
@@ -295,14 +330,15 @@ public sealed class GmailMailSource(HttpClient http, GoogleTokenProvider tokens,
         return await ReadJsonAsync(resp, ct);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(MailSourceConfig config, Uri url, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(MailSourceConfig config, Uri url, CancellationToken ct,
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
     {
         // GET only (rule 6); the scope is read-only as well.
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.GetTokenAsync(http, config, ct));
         try
         {
-            var resp = await http.SendAsync(req, HttpCompletionOption.ResponseContentRead, ct);
+            var resp = await http.SendAsync(req, completion, ct);
             if (resp.StatusCode == HttpStatusCode.Unauthorized) tokens.Forget(config);
             return resp;
         }

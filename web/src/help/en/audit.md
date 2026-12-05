@@ -15,7 +15,8 @@ Shows only entries whose action starts with what you type, then **Continue**. Ac
 | `org.` | `org.settings.changed`, `org.branding_image.uploaded` |
 | `ai.` | `ai.provider_created`, `ai.provider_key_changed`, `ai.routes_changed` |
 | `job.` | `job.created`, `job.rubric_changed`, `job.access_changed` |
-| `candidate.` | `candidate.cv_viewed`, `candidate.merged`, `candidate.note_added` |
+| `candidate.` | `candidate.cv_viewed`, `candidate.exported` (a CSV export: row counts only), `candidate.merged`, `candidate.note_added` |
+| `mail_source.` | `mail_source.created`, `mail_source.credentials_changed`, `mail_source.consent_started`, `mail_source.consent_failed` |
 | `application.` | `application.stage_changed`, `application.assigned`, `application.fit_overridden` |
 | `backlog.` | `backlog.started`, `backlog.mapped` |
 | `file.` | `file.infected`, `file.infected_acknowledged` |

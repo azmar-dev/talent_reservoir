@@ -1,3 +1,4 @@
+using System.Text;
 using System.Net;
 using TalentReservoir.Domain;
 
@@ -65,6 +66,35 @@ public static class EmailTemplates
         $"{ProductInfo.Name} for {orgName} can no longer post to the {channel} page: the connection was refused. Posts for {channel} are now made by hand until it is connected again.",
         "Reconnect the page here:",
         link, "You receive this because you are an administrator.");
+
+    /// <summary>
+    /// The daily saved-search digest (ADR 0020): per search, its name (the user's own words), a count and a link. Never
+    /// candidate names or other CV data, so the email holds nothing about applicants.
+    /// </summary>
+    public static RenderedEmail SavedSearchDigest(string orgName, IReadOnlyList<(string Name, int Count, string Link)> searches, string manageLink)
+    {
+        var total = searches.Sum(x => x.Count);
+        var subject = total == 1 ? $"1 new candidate for your saved searches in {ProductInfo.Name}" : $"{total} new candidates for your saved searches in {ProductInfo.Name}";
+        var intro = $"Since the last summary, {ProductInfo.Name} for {orgName} received CVs that match your saved searches:";
+        var footer = $"You receive this because you turned on alerts for these searches. Turn them off under Saved searches: {manageLink}";
+        var e = (string v) => WebUtility.HtmlEncode(v);
+        var text = new StringBuilder().Append(intro).Append("\n\n");
+        var items = new StringBuilder();
+        foreach (var (name, count, link) in searches)
+        {
+            var what = count == 1 ? "1 new candidate" : $"{count} new candidates";
+            text.Append("- ").Append(name).Append(": ").Append(what).Append('\n').Append("  ").Append(link).Append('\n');
+            items.Append("<li><a href=\"").Append(e(link)).Append("\">").Append(e(name)).Append("</a>: ").Append(e(what)).Append("</li>");
+        }
+        text.Append('\n').Append(footer).Append('\n');
+        var html = $"""
+            <!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5">
+            <p>{e(intro)}</p><ul>{items}</ul>
+            <p style="color:#666">{e(footer)}</p>
+            </body></html>
+            """;
+        return new RenderedEmail("saved_search_digest", subject, text.ToString(), html);
+    }
 
     private static RenderedEmail Build(string kind, string subject, string intro, string action, string link, string footer)
     {

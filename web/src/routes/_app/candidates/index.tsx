@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { Bookmark, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "@/api/auth";
-import { api, ApiError, call } from "@/api/client";
+import { api, ApiError, call, type Schemas } from "@/api/client";
 import {
   candidateSearchQuery,
   EDUCATION_LEVELS,
@@ -13,6 +13,7 @@ import {
   textSearchQuery,
   type SearchHit,
 } from "@/api/candidates";
+import { exportCandidates, RECRUITER_EXPORT_MAX, saveBlob } from "@/api/candidates";
 import { jobsQuery } from "@/api/jobs";
 import { FitStars, Highlighted, ShortDate, StatusBadge } from "@/components/candidate-bits";
 import { Alert } from "@/components/ui/alert";
@@ -127,6 +128,31 @@ function SearchPage() {
   );
 }
 
+// ---- export (Admins and Recruiters; audited) ----------------------------------------------------------
+
+function ExportButton({ request, total }: { request: Schemas["SearchRequest"]; total: number }) {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const capped = me?.role !== "Admin" && total > RECRUITER_EXPORT_MAX;
+  const run = useMutation({
+    mutationFn: () => exportCandidates({ ...request, page: 1 }),
+    onSuccess: (file) => saveBlob(file.blob, file.fileName),
+  });
+  return (
+    <span className="flex flex-wrap items-center gap-1" data-help-scope>
+      <Button size="sm" variant="outline" disabled={run.isPending || total === 0} onClick={() => run.mutate()}>
+        <Download className="size-4" aria-hidden /> {run.isPending ? t("search.exporting") : t("search.export")}
+      </Button>
+      <HelpButton topic="candidates.export" label={t("search.export")} />
+      {capped && <span className="text-xs text-muted-foreground">{t("search.exportCapped", { max: RECRUITER_EXPORT_MAX })}</span>}
+      {run.data && run.data.rows < run.data.total && !capped && (
+        <span role="status" className="text-xs text-muted-foreground">{t("search.exportTruncated", { rows: run.data.rows, total: run.data.total })}</span>
+      )}
+      {run.isError && <span role="alert" className="text-xs text-danger">{run.error instanceof ApiError && run.error.status === 503 ? t("search.unavailable") : run.error.message}</span>}
+    </span>
+  );
+}
+
 // ---- results ------------------------------------------------------------------------------------------
 
 function Results({ params, set, showFit }: { params: SearchParams; set: (p: SearchParams) => void; showFit: boolean }) {
@@ -160,18 +186,21 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
         <p aria-live="polite" data-testid="search-summary" className={cn("text-muted-foreground", search.isFetching && "opacity-60")}>
           {result ? t("search.summary", { count: total, ms: Number(result.processingTimeMs) }) : t("common.loading")}
         </p>
-        <label className="flex items-center gap-2" htmlFor={`${fid}-sort`}>
-          <span className="flex items-center gap-1 text-muted-foreground">
-            {t("search.sort")} <HelpButton topic="candidates.sort" label={t("search.sort")} />
-          </span>
-          <Select id={`${fid}-sort`} className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
-            {SORTS.filter((s) => showFit || s !== "best_fit_score:desc").map((s) => (
-              <option key={s} value={s}>
-                {t(`search.sorts.${s}`)}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          {showFit && <ExportButton request={request} total={total} />}
+          <label className="flex items-center gap-2" htmlFor={`${fid}-sort`}>
+            <span className="flex items-center gap-1 text-muted-foreground">
+              {t("search.sort")} <HelpButton topic="candidates.sort" label={t("search.sort")} />
+            </span>
+            <Select id={`${fid}-sort`} className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
+              {SORTS.filter((s) => showFit || s !== "best_fit_score:desc").map((s) => (
+                <option key={s} value={s}>
+                  {t(`search.sorts.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </div>
       </div>
       {result && hits.length === 0 && <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>}
       <div ref={listRef} role="list" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
@@ -400,23 +429,50 @@ function FacetGroup({
 
 function SavedSearches({ params, onOpen }: { params: SearchParams; onOpen: (p: SearchParams) => void }) {
   const { t } = useTranslation();
+  const aid = useId();
   const queryClient = useQueryClient();
   const saved = useQuery(savedSearchesQuery());
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const [alert, setAlert] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["search", "saved"] });
   const save = useMutation({
-    mutationFn: () => call(() => api.POST("/api/search/saved", { body: { name: name.trim(), query: toSearchRequest(params, []) } })),
+    mutationFn: () => call(() => api.POST("/api/search/saved", { body: { name: name.trim(), query: toSearchRequest(params, []), alert } })),
     onSuccess: async () => {
       setNaming(false);
       setName("");
-      await queryClient.invalidateQueries({ queryKey: ["search", "saved"] });
+      setAlert(false);
+      await refresh();
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => call(() => api.DELETE("/api/search/saved/{id}", { params: { path: { id } } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["search", "saved"] }),
+    onSuccess: refresh,
+  });
+  const toggleAlert = useMutation({
+    mutationFn: (s: Schemas["SavedSearchView"]) =>
+      call(() => api.PUT("/api/search/saved/{id}", { params: { path: { id: s.id } }, body: { name: s.name, query: s.query, alert: !s.alert } })),
+    onSuccess: refresh,
+  });
+  const seen = useMutation({
+    mutationFn: (id: string) => call(() => api.POST("/api/search/saved/{id}/seen", { params: { path: { id } } })),
+    onSuccess: refresh,
   });
   const list = saved.data ?? [];
+  const open = (s: Schemas["SavedSearchView"]) => {
+    if (s.alert) seen.mutate(s.id);
+    onOpen(fromSearchRequest(s.query));
+  };
+
+  // A digest link (?saved=id) opens that search once the list is loaded.
+  const pending = params.saved;
+  useEffect(() => {
+    if (!pending || !saved.data) return;
+    const s = saved.data.find((x) => x.id === pending);
+    if (s) open(s);
+    else onOpen({ ...params, saved: undefined });
+  }, [pending, saved.data]);
+  const newTotal = list.reduce((sum, s) => sum + Number(s.newCount ?? 0), 0);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -427,16 +483,21 @@ function SavedSearches({ params, onOpen }: { params: SearchParams; onOpen: (p: S
           value=""
           onChange={(e) => {
             const s = list.find((x) => x.id === e.target.value);
-            if (s) onOpen(fromSearchRequest(s.query));
+            if (s) open(s);
           }}
         >
           <option value="">{t("search.savedPick", { count: list.length })}</option>
           {list.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name}
+              {Number(s.newCount ?? 0) > 0 ? t("search.savedNew", { name: s.name, count: Number(s.newCount) }) : s.name}
             </option>
           ))}
         </Select>
+      )}
+      {newTotal > 0 && (
+        <Badge variant="healthy" data-testid="saved-new">
+          {t("search.newBadge", { count: newTotal })}
+        </Badge>
       )}
       {naming ? (
         <form
@@ -447,6 +508,11 @@ function SavedSearches({ params, onOpen }: { params: SearchParams; onOpen: (p: S
           }}
         >
           <Input className="h-8 w-48" autoFocus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} aria-label={t("search.saveName")} placeholder={t("search.saveName")} />
+          <label className="inline-flex items-center gap-1 text-xs" htmlFor={`${aid}-alert`}>
+            <input id={`${aid}-alert`} type="checkbox" checked={alert} onChange={(e) => setAlert(e.target.checked)} />
+            {t("search.alert")}
+          </label>
+          <HelpButton topic="candidates.alerts" label={t("search.alert")} />
           <Button size="sm" type="submit" disabled={save.isPending || !name.trim()}>
             {t("common.save")}
           </Button>
@@ -460,6 +526,7 @@ function SavedSearches({ params, onOpen }: { params: SearchParams; onOpen: (p: S
         </Button>
       )}
       {save.isError && <span role="alert" className="text-xs text-danger">{save.error instanceof ApiError && save.error.status === 409 ? t("search.nameTaken") : save.error.message}</span>}
+      {toggleAlert.isError && <span role="alert" className="text-xs text-danger">{toggleAlert.error.message}</span>}
       {list.length > 0 && (
         <details className="text-xs">
           <summary className="cursor-pointer text-muted-foreground">{t("search.manageSaved")}</summary>
@@ -467,6 +534,10 @@ function SavedSearches({ params, onOpen }: { params: SearchParams; onOpen: (p: S
             {list.map((s) => (
               <li key={s.id} className="flex items-center gap-2">
                 <span>{s.name}</span>
+                <label className="inline-flex items-center gap-1 text-muted-foreground" htmlFor={`${aid}-alert-${s.id}`}>
+                  <input id={`${aid}-alert-${s.id}`} type="checkbox" checked={s.alert} disabled={toggleAlert.isPending} onChange={() => toggleAlert.mutate(s)} />
+                  {t("search.alertShort")}
+                </label>
                 <Button size="sm" variant="ghost" className="h-6 px-1" onClick={() => remove.mutate(s.id)} aria-label={t("search.deleteSaved", { name: s.name })}>
                   <X className="size-3" aria-hidden />
                 </Button>

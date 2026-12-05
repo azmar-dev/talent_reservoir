@@ -37,9 +37,30 @@ Searches the **full text** of every CV for a phrase, for example "IFRS 16" or "S
 | **Best fit** | Highest fit score on any job first (Recruiters and Admins). |
 | **Times received** | Candidates who applied most often first. |
 
+## Export CSV {#export}
+
+Downloads the current results (search text, filters and sort) as a CSV file that opens in Excel, LibreOffice or Google Sheets. Admins and Recruiters only.
+
+- Columns: code, name, email, phone, headline, current title, city, country, experience, education, skills, languages, scores, status, tags, jobs and dates.
+- **Recruiters** get at most the first 500 results, and up to 10 exports a day; **Admins** up to 5,000 results. Narrow the search to export fewer.
+- Every export is recorded in the audit log: who, when, how many rows, and which kinds of filter were used.
+- The file holds personal data. Keep it on company storage, share it only with people who need it, and delete it when you are done.
+- Cells that start with `=`, `+`, `-` or `@` get a leading `'`, so text from a CV can never run as a spreadsheet formula. A phone number therefore shows as `'+964…`.
+
 ## Saved searches {#saved}
 
 **Save search** keeps the current words, filters and sort under a name, so you can rerun it later from **Saved searches**. Saved searches are private to you (up to 100). **Manage** lets you delete them.
+
+## Alerts: email me new matches daily {#alerts}
+
+Turn this on for a saved search to hear about new CVs that match it.
+
+- **Every morning** (from 07:00 in your time zone) you get one email listing each search with new matches: its name, how many candidates arrived since the last email, and a link that opens the search. Nothing is sent on days with nothing new.
+- The email never holds candidate names or other CV details: open the link to see them in {{product}}.
+- In the app, **Saved searches** shows how many are new (for example *Senior accountants (3 new)*). Opening the search clears its count.
+- "New" means a CV received since then: a new candidate, or someone already in the reservoir who sent a CV again.
+- Changing the search, or turning the alert on, starts counting afresh. You can have alerts on up to 20 saved searches; turn one off with **Daily email** under *Manage saved searches*.
+- Hiring managers only hear about candidates who applied to their own jobs.
 
 ## Match any selected skill {#anySkill}
 

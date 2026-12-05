@@ -80,6 +80,39 @@
         }
       }
     },
+    "/api/candidates/export": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "ExportCandidates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/system/info": {
       "get": {
         "tags": [
@@ -3090,6 +3123,30 @@
           "Search"
         ],
         "operationId": "DeleteSavedSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/search/saved/{id}/seen": {
+      "post": {
+        "tags": [
+          "Search"
+        ],
+        "operationId": "MarkSavedSearchSeen",
         "parameters": [
           {
             "name": "id",
@@ -10031,6 +10088,10 @@
           },
           "query": {
             "$ref": "#/components/schemas/SearchRequest"
+          },
+          "alert": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -10039,6 +10100,8 @@
           "id",
           "name",
           "query",
+          "alert",
+          "newCount",
           "createdAt",
           "updatedAt"
         ],
@@ -10053,6 +10116,18 @@
           },
           "query": {
             "$ref": "#/components/schemas/SearchRequest"
+          },
+          "alert": {
+            "type": "boolean"
+          },
+          "newCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           },
           "createdAt": {
             "type": "string",

@@ -53,6 +53,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidates/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ExportCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/info": {
         parameters: {
             query?: never;
@@ -1347,6 +1363,22 @@ export interface paths {
         put: operations["UpdateSavedSearch"];
         post?: never;
         delete: operations["DeleteSavedSearch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/saved/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarkSavedSearchSeen"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3245,12 +3277,17 @@ export interface components {
         SavedSearchRequest: {
             name: string;
             query: components["schemas"]["SearchRequest"];
+            /** @default false */
+            alert: boolean;
         };
         SavedSearchView: {
             /** Format: uuid */
             id: string;
             name: string;
             query: components["schemas"]["SearchRequest"];
+            alert: boolean;
+            /** Format: int32 */
+            newCount: null | number | string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3635,6 +3672,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    ExportCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -5917,6 +5985,26 @@ export interface operations {
         };
     };
     DeleteSavedSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MarkSavedSearchSeen: {
         parameters: {
             query?: never;
             header?: never;

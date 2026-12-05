@@ -85,7 +85,7 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
   - On the applicants board, moving a card is a suggestion.
 - **Applicants board:** cards move with buttons or a menu instead of drag-and-drop.
 - **Not built yet:**
-  - "Export" (CSV, Phase 12);
+  - "Export CSV" (Phase 12): the current search, Admins and Recruiters only; downloaded through `POST /api/candidates/export`, audited (`candidate.exported`, row counts only);
   - "Find similar" (Phase 7b);
   - merge and split buttons (the Admin API exists);
   - file lifecycle and allowed networks in settings (Phase 11);

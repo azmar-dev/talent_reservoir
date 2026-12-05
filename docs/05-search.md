@@ -105,7 +105,7 @@ Postgres `tsvector` on `cv_documents.text_content` (GIN index, `english` config)
 }
 ```
 
-Response: hits (with `_formatted` highlights), facet distribution, total estimate, and `processingTimeMs`. Saved searches per user (`saved_searches` table: name and JSON). An optional "alert me when new candidates match" feature can come later.
+Response: hits (with `_formatted` highlights), facet distribution, total estimate, and `processingTimeMs`. Saved searches per user (`saved_searches` table: name and JSON). Alerts ("email me new matches daily", Phase 12): a daily digest of counts and links, no names, plus an in-app "new" count; see ADR 0020.
 
 ## 8. Tests
 
@@ -140,6 +140,7 @@ Response: hits (with `_formatted` highlights), facet distribution, total estimat
   - `phrase` mode (english tsvector of the first 100,000 characters) or `contains` mode (trigram, at least 4 characters);
   - 3 s per command, then 422 `search_too_broad`;
   - 30 searches a minute per user.
-- **Saved searches:** `GET`, `POST`, `PUT` and `DELETE` on `/api/search/saved`, private to their owner, up to 100 per user.
+- **Saved searches:** `GET`, `POST`, `PUT` and `DELETE` on `/api/search/saved`, private to their owner, up to 100 per user. `POST /api/search/saved/{id}/seen` clears a search's "new" count; alerts on up to 20 per user (ADR 0020).
+- **Export:** `POST /api/candidates/export` takes the search body and returns CSV (Admins and Recruiters; ADR 0020).
 - **Not built yet:** Phase 7b (§6).
 

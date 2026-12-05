@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Infrastructure.Pipeline;
@@ -18,6 +19,10 @@ public static class SearchSetup
         services.AddSingleton<SearchReindexer>();
         services.AddScoped<CandidateDocumentBuilder>();
         services.AddScoped<CandidateSearch>();
+        services.AddScoped<SavedSearchCounter>();
+        services.AddScoped<SavedSearchDigest>();
+        services.TryAddScoped<Messaging.EmailOutbox>(); // the digest queues email; the CLI host has no identity services
+        services.AddScoped<SavedSearchDigestDue>();
         services.AddScoped<TextSearch>();
         return services;
     }

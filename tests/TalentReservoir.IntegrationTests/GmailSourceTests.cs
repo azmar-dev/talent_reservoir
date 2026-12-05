@@ -307,12 +307,37 @@ public sealed class GmailSourceTests : IAsyncDisposable
         var broad = await ConsentAsync(FakeGmail.BroadCode);
         Assert.Equal("Failed", broad.GetProperty("testStatus").GetString());
         Assert.Contains("more than read-only", broad.GetProperty("testMessage").GetString(), StringComparison.Ordinal);
+        // The refused token is dropped, never stored (review A-L2).
+        Assert.Contains("not connected", broad.GetProperty("credentialSummary").GetString(), StringComparison.Ordinal);
+
+        // A token that does not say what it grants cannot be checked, so it is refused too (review A-L1).
+        var unknown = await ConsentAsync(FakeGmail.NoScopeCode);
+        Assert.Equal("Failed", unknown.GetProperty("testStatus").GetString());
+        Assert.Contains("scopes not reported", unknown.GetProperty("testMessage").GetString(), StringComparison.Ordinal);
         Assert.Equal("test_required", await TestClient.ProblemCodeAsync(await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/enable")));
 
         _gmail.ConsentedAccount = "someone.else@example.test";
         var wrong = await ConsentAsync(FakeGmail.GoodCode);
         Assert.Equal("Failed", wrong.GetProperty("testStatus").GetString());
         Assert.Contains("not this source's mailbox", wrong.GetProperty("testMessage").GetString(), StringComparison.Ordinal);
+        Assert.Contains("not connected", wrong.GetProperty("credentialSummary").GetString(), StringComparison.Ordinal);
+
+        // A test while a consent is still open leaves it alone (review A-L3), and an expired consent is refused.
+        _gmail.ConsentedAccount = FakeGmail.Mailbox;
+        var open = await admin.Client.PostJsonAsync($"/api/admin/mail-sources/{id}/google/connect");
+        var openState = QueryHelpers.ParseQuery(new Uri(open.GetProperty("url").GetString()!).Query)["state"].ToString();
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/test"), HttpStatusCode.Accepted);
+        await RunTestsAsync();
+        Assert.NotNull((await SourceAsync(org, id)).AuthPendingEncrypted);
+        await _api.InScopeAsync(async sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return await sp.GetRequiredService<AppDbContext>().MailSources.Where(x => x.Id == id)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.AuthStateExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        });
+        var expired = await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/google/complete",
+            new { returnUrl = $"http://127.0.0.1/?state={Uri.EscapeDataString(openState)}&code={FakeGmail.GoodCode}" });
+        Assert.Equal("invalid_state", await TestClient.ProblemCodeAsync(expired));
 
         // A cancelled consent says so and leaves nothing pending.
         var start = await admin.Client.PostJsonAsync($"/api/admin/mail-sources/{id}/google/connect");

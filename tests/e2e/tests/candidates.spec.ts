@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { cli, ensureOrg, onboardAdmin, ORG } from "./helpers";
 
@@ -39,6 +40,23 @@ test("an admin searches the reservoir, filters, opens a CV, works an application
   for (const hit of await page.getByTestId("search-hit").all()) await expect(hit).toContainText("IFRS");
   await page.reload();
   await expect(page.getByTestId("facet-skills").getByLabel("IFRS")).toBeChecked();
+
+  // Export CSV (Phase 12): the same filtered results, with contacts, as a download; formulas neutralised.
+  await expect(summary).toHaveText(/^\d+ results? in \d+ ms$/);
+  const shown = Number((await summary.textContent())?.split(" ")[0]);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^candidates-\d{8}-\d{4}\.csv$/);
+  const csv = readFileSync((await file.path())!, "utf8").replace(/^\uFEFF/, "");
+  const lines = csv.split("\r\n").filter((l) => l.length > 0);
+  expect(lines[0]).toMatch(/^"Code","Name","Email","Phone",/);
+  expect(lines.length - 1).toBe(shown);
+  for (const line of lines.slice(1)) {
+    expect(line).toMatch(/^"C-\d{6,}",/);
+    expect(line).toContain("IFRS");
+    expect(line).not.toMatch(/(^|,)"[=+\-@]/);
+  }
 
   // Keyboard: "/" focuses the box, Enter opens the first result.
   await page.locator("body").click({ position: { x: 5, y: 5 } });

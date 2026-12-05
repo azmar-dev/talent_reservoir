@@ -39,7 +39,8 @@ public static class MailSetup
                 c.MaxResponseContentBufferSize = GmailMailSource.MaxResponseBytes;
             })
             .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false })
-            .AddResilienceHandler("gmail", AddGraphRetries);
+            // No retry of a POST: the token endpoint redeems a single-use code (review A-M2).
+            .AddResilienceHandler("gmail", AddGoogleRetries);
         services.TryAddSingleton(sync);
         services.TryAddSingleton<GraphTokenProvider>();
         services.AddHttpClient<GraphMailSource>(c =>
@@ -65,17 +66,27 @@ public static class MailSetup
     /// Throttling (doc 03 §1.1): retry 429, 503, 504 and network errors with exponential backoff, honouring
     /// Retry-After. Each attempt has its own timeout; a stream that is being read is not cut off.
     /// </summary>
-    public static void AddGraphRetries(ResiliencePipelineBuilder<HttpResponseMessage> b)
+    public static void AddGoogleRetries(ResiliencePipelineBuilder<HttpResponseMessage> b)
     {
-        b.AddRetry(new HttpRetryStrategyOptions
-        {
-            MaxRetryAttempts = 4,
-            BackoffType = DelayBackoffType.Exponential,
-            UseJitter = true,
-            Delay = TimeSpan.FromSeconds(2),
-            MaxDelay = TimeSpan.FromMinutes(2),
-            ShouldRetryAfterHeader = true,
-        });
+        var retry = Retries();
+        retry.DisableForUnsafeHttpMethods();
+        b.AddRetry(retry);
         b.AddTimeout(TimeSpan.FromSeconds(100));
     }
+
+    public static void AddGraphRetries(ResiliencePipelineBuilder<HttpResponseMessage> b)
+    {
+        b.AddRetry(Retries());
+        b.AddTimeout(TimeSpan.FromSeconds(100));
+    }
+
+    private static HttpRetryStrategyOptions Retries() => new()
+    {
+        MaxRetryAttempts = 4,
+        BackoffType = DelayBackoffType.Exponential,
+        UseJitter = true,
+        Delay = TimeSpan.FromSeconds(2),
+        MaxDelay = TimeSpan.FromMinutes(2),
+        ShouldRetryAfterHeader = true,
+    };
 }

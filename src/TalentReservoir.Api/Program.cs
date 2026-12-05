@@ -122,6 +122,7 @@ app.MapAiAdminEndpoints();
 app.MapScoringEndpoints();
 app.MapSearchEndpoints();
 app.MapCandidateEndpoints();
+app.MapExportEndpoints();
 app.MapBacklogEndpoints();
 app.MapSocialEndpoints();
 app.MapJobPostEndpoints();

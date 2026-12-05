@@ -33,6 +33,7 @@ builder.Services.AddHostedService<SearchIndexerService>();
 builder.Services.AddSocialPublishing();
 builder.Services.AddHostedService<SocialService>();
 builder.Services.AddHostedService<FileLifecycleService>();
+builder.Services.AddHostedService<SavedSearchDigestService>();
 
 await builder.Build().RunAsync();
 return 0;

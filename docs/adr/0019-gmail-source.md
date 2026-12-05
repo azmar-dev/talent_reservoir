@@ -24,9 +24,13 @@ Phase 12 adds Gmail as a mail source (doc 03 §1.2). Doc 03 names two sign-in me
    - `POST …/google/connect` needs step-up. It stores the SHA-256 of a single-use state, its expiry (15 minutes) and the admin who started it. The PKCE verifier is kept in `auth_pending_encrypted`.
    - The pending value has its own Data Protection purpose, so the API may read it; the API still never decrypts the credential (ADR 0009 §2).
    - `POST …/google/complete` checks the state (constant-time, same admin, unexpired, single use) and adds the code to the pending value. It counts as a credential change: `config_version` goes up, the source is disabled, and a connection test is queued.
-4. **The Worker redeems the code** at the start of that test (ADR 0003): code plus verifier for a refresh token, written conditional on `config_version`. The pending value is cleared first, whatever happens, because the code is single use.
+4. **The Worker redeems the code** at the start of that test (ADR 0003).
+   - It first claims the pending value atomically (same id, `config_version` and ciphertext), so only one test ever redeems the single-use code. The token POST is never retried.
+   - It exchanges code plus verifier for a refresh token and runs the connection test with it. The token is stored (conditional on `config_version`) only if the test passes. A token for the wrong account or with broader scopes is dropped.
+   - A test that runs while a consent is open, with no code yet, leaves it alone.
+   - `/google/complete` also needs step-up, which binds it to the session that started the consent.
 5. **The connection test fails when:**
-   - the token carries scopes beyond `gmail.readonly` and sign-in identity (`openid`, `email`, `profile`), mirroring Graph's tenant-wide check (ADR 0009 M3);
+   - the token carries scopes beyond `gmail.readonly` and sign-in identity (`openid`, `email`, `profile`), mirroring Graph's tenant-wide check (ADR 0009 M3), or a consent token does not report its scopes;
    - the profile's address is not the source's mailbox, for example because the admin consented with another account.
 6. **Sync.**
    - **First run:** note `users.getProfile.historyId`, then list the label with `messages.list` (100 per page).
@@ -39,9 +43,11 @@ Phase 12 adds Gmail as a mail source (doc 03 §1.2). Doc 03 names two sign-in me
 8. **Attachments.**
    - Our attachment ID is Gmail's **part ID**, because Gmail's own attachment IDs change between reads. `OpenAttachmentAsync` reads the structure again and fetches the current attachment ID.
    - Files inside an attached email (`message/rfc822`) count, to depth 2, as with Graph. The `.eml` part itself is not a file.
-   - Responses are buffered up to 64 MB; attachments are capped at 25 MB (Gmail's own limit).
+   - Ordinary responses (lists, history, structure) are buffered up to 8 MB. Attachments are capped at 25 MB (Gmail's own limit).
+   - An attachment response is streamed under its own cap, about 34 MB of base64. Its `data` field is decoded straight from the UTF-8 bytes, so one attachment costs about its base64 size plus its own size in memory.
 9. **Read-only (rule 6):** only GET requests reach Gmail (apart from the token endpoint), and the scope is read-only anyway. Redirects are not followed.
-10. **Endpoints are server configuration:** `TALENT_RESERVOIR_GMAIL_URL`, `_GOOGLE_TOKEN_URL`, `_GOOGLE_AUTH_URL`, https only (loopback allowed for tests). Egress: `gmail.googleapis.com` and `oauth2.googleapis.com` (doc 09).
+10. **Endpoints are server configuration:** `TALENT_RESERVOIR_GMAIL_URL`, `_GOOGLE_TOKEN_URL`, `_GOOGLE_AUTH_URL`.
+    - Both hosts check them at startup: https only (loopback allowed for tests), and the redirect must be a plain loopback address. Egress: `gmail.googleapis.com` and `oauth2.googleapis.com` (doc 09).
 
 ## Consequences
 

@@ -91,7 +91,8 @@ public sealed partial class CandidateSearch(MeiliClient meili, AppDbContext db, 
 
     private static readonly string[] Highlighted = ["full_name", "current_title", "headline"];
 
-    public async Task<SearchResult> SearchAsync(SearchViewer viewer, SearchRequest request, CancellationToken ct)
+    /// <param name="receivedSince">Only candidates received (last seen) at or after this: saved-search alerts (ADR 0020).</param>
+    public async Task<SearchResult> SearchAsync(SearchViewer viewer, SearchRequest request, CancellationToken ct, DateTimeOffset? receivedSince = null)
     {
         List<Guid>? jobScope = null;
         if (!viewer.SeesAll)
@@ -117,6 +118,7 @@ public sealed partial class CandidateSearch(MeiliClient meili, AppDbContext db, 
         // A candidate code ("C-000123") is a lookup, not words: Meili would split it and match every code on "C".
         var q = request.Q?.Trim() ?? "";
         var filter = BuildFilter(tenant.OrgId, request.Filters, jobScope);
+        if (receivedSince is { } since) filter += $" AND last_seen_at >= {Num(since.ToUnixTimeSeconds())}";
         if (CodePattern().IsMatch(q))
         {
             filter += $" AND code = {Quote(q.ToUpperInvariant())}";

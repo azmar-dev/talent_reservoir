@@ -1,5 +1,6 @@
 using System.Text;
 using TalentReservoir.Api.Endpoints;
+using TalentReservoir.Application.Export;
 using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
@@ -186,18 +187,37 @@ public sealed class OrgSettingsTests
 
 public sealed class CsvTests
 {
-    [Theory] // doc 06 §9
-    [InlineData("=1+1", "'=1+1")]
-    [InlineData("+1", "'+1")]
-    [InlineData("-1", "'-1")]
-    [InlineData("@SUM(A1)", "'@SUM(A1)")]
-    [InlineData("\tx", "'\tx")]
-    [InlineData("plain", "plain")]
+    [Theory] // doc 06 §9; every cell is quoted (review B-M1)
+    [InlineData("=1+1", "\"'=1+1\"")]
+    [InlineData("+1", "\"'+1\"")]
+    [InlineData("-1", "\"'-1\"")]
+    [InlineData("@SUM(A1)", "\"'@SUM(A1)\"")]
+    [InlineData("\tx", "\"'\tx\"")]
+    [InlineData("plain", "\"plain\"")]
     [InlineData("a,b", "\"a,b\"")]
     [InlineData("say \"hi\"", "\"say \"\"hi\"\"\"")]
     [InlineData("=a,\"b\"", "\"'=a,\"\"b\"\"\"")]
-    [InlineData(null, "")]
+    [InlineData(null, "\"\"")]
+    [InlineData("\rx", "\"'\rx\"")]
+    [InlineData("  =cmd", "\"'  =cmd\"")]
+    [InlineData("\u00A0-2", "\"'\u00A0-2\"")]
+    [InlineData("\uFEFF@x", "\"'\uFEFF@x\"")]
+    [InlineData("\u200D\u2060=x", "\"'\u200D\u2060=x\"")]
+    [InlineData("\u3000+x", "\"'\u3000+x\"")]
+    [InlineData("\uFF1DHYPERLINK()", "\"'\uFF1DHYPERLINK()\"")]
+    [InlineData("Ali;=HYPERLINK(1)", "\"Ali;=HYPERLINK(1)\"")]
+    [InlineData("a-b", "\"a-b\"")]
+    [InlineData("line1\nline2", "\"line1\nline2\"")]
+    [InlineData("كوردی", "\"كوردی\"")]
     public void Cells_are_neutralised_and_quoted(string? input, string expected) => Assert.Equal(expected, Csv.Cell(input));
+
+    [Fact]
+    public void Document_has_bom_header_and_crlf_rows()
+    {
+        var bytes = Csv.Document(["A", "B"], [["=x", null], ["1", "y,z"]]);
+        Assert.Equal(Csv.Bom, bytes[..3]);
+        Assert.Equal("\"A\",\"B\"\r\n\"'=x\",\"\"\r\n\"1\",\"y,z\"\r\n", Encoding.UTF8.GetString(bytes[3..]));
+    }
 }
 
 public sealed class EmailTemplateTests

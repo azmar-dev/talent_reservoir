@@ -52,7 +52,7 @@ Forgotten password: an emailed reset link (1 h, single use), **still requiring T
 | View CV (sanitized PDF), profile, scores | ✅ | ✅ | assigned jobs only |
 | Change stage, add notes, override scores | ✅ | ✅ | assigned jobs: notes + stage suggestion |
 | Download **original** attachment | ✅ (audited) — *not built yet* | ❌ | ❌ |
-| Export candidates (CSV) | ✅ (audited) — *not built yet* | ✅ (audited, max 500 rows) — *not built yet* | ❌ |
+| Export candidates (CSV, with email and phone) | ✅ (audited, up to the 5,000-result search limit) | ✅ (audited, max 500 rows) | ❌ |
 | Merge, split or erase candidates | ✅ (step-up) | merge only | ❌ |
 | Backlog attribution | ✅ | ✅ | ❌ |
 

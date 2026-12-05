@@ -16,5 +16,8 @@ internal sealed class SavedSearchConfiguration : IEntityTypeConfiguration<SavedS
         b.Property(x => x.QueryJson).HasColumnName("query").HasColumnType("jsonb");
         b.HasOne<AppUser>().WithMany().HasForeignKey(x => new { x.OrgId, x.UserId }).HasPrincipalKey(u => new { u.OrgId, u.Id }).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.OrgId, x.UserId, x.Name }).IsUnique();
+        b.HasIndex(x => new { x.OrgId, x.UserId }).HasFilter("alert_enabled").HasDatabaseName("ix_saved_searches_alerts");
+        // Two digest passes at once (overlapping Workers): the second save fails, so no email goes out twice (review C-M1).
+        b.Property(x => x.AlertSentOn).IsConcurrencyToken();
     }
 }

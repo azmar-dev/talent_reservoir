@@ -28,6 +28,7 @@ public sealed class FakeGmail : IAsyncDisposable
     public const string ClientSecret = "fake-client-secret";
     public const string GoodCode = "good-code";
     public const string BroadCode = "broad-code";
+    public const string NoScopeCode = "noscope-code";
 
     public RSA Key { get; } = RSA.Create(2048);
     public string KeyId { get; } = "0123456789abcdef0123456789abcdef01234567";
@@ -161,6 +162,7 @@ public sealed class FakeGmail : IAsyncDisposable
                 {
                     GoodCode => Json(new { access_token = Token("code"), refresh_token = "1//good-refresh", expires_in = 3599, scope = GoogleTokenProvider.ReadOnlyScope }),
                     BroadCode => Json(new { access_token = Token("code"), refresh_token = "1//broad-refresh", expires_in = 3599, scope = "https://mail.google.com/" }),
+                    NoScopeCode => Json(new { access_token = Token("code"), refresh_token = "1//noscope-refresh", expires_in = 3599 }),
                     _ => Json(new { error = "invalid_grant", error_description = "Bad Request" }, statusCode: 400),
                 };
             case "refresh_token":
@@ -169,6 +171,7 @@ public sealed class FakeGmail : IAsyncDisposable
                 {
                     "1//good-refresh" => Json(new { access_token = Token("r"), expires_in = 3599, scope = GoogleTokenProvider.ReadOnlyScope + " openid" }),
                     "1//broad-refresh" => Json(new { access_token = Token("r"), expires_in = 3599, scope = "https://mail.google.com/ " + GoogleTokenProvider.ReadOnlyScope }),
+                    "1//noscope-refresh" => Json(new { access_token = Token("r"), expires_in = 3599 }),
                     _ => Json(new { error = "invalid_grant", error_description = "Token has been expired or revoked." }, statusCode: 400),
                 };
             default:

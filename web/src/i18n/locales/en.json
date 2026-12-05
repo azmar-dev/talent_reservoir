@@ -1048,7 +1048,16 @@
     "deleteSaved": "Delete saved search {{name}}",
     "deepHint": "Type at least 3 characters to search CV text.",
     "tooBroad": "This phrase appears in too many CVs. Use a longer or more specific phrase.",
-    "slowDown": "Too many text searches in a minute. Wait a moment and try again."
+    "slowDown": "Too many text searches in a minute. Wait a moment and try again.",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportCapped": "Exports the first {{max}} results.",
+    "exportTruncated": "Exported the first {{rows}} of {{total}} results.",
+    "alert": "Email me new matches daily",
+    "alertShort": "Daily email",
+    "savedNew": "{{name}} ({{count}} new)",
+    "newBadge_one": "{{count}} new",
+    "newBadge_other": "{{count}} new"
   },
   "candidates": {
     "notScored": "Not scored",

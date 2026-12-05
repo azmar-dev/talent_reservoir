@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { api, call, type Schemas } from "./client";
+import { api, call, resetAntiforgery, toApiError, type Schemas } from "./client";
 
 export type CandidateDetail = Schemas["CandidateDetail"];
 export type CandidateApplication = Schemas["CandidateApplicationRow"];
@@ -150,4 +150,51 @@ export function stageVariant(stage: string): "healthy" | "degraded" | "unhealthy
   if (stage === "Interview" || stage === "Shortlisted") return "degraded";
   if (stage === "Rejected" || stage === "Withdrawn") return "unhealthy";
   return "neutral";
+}
+
+/** Recruiters get at most this many rows per export (doc 06 §4); Admins up to the search limit. */
+export const RECRUITER_EXPORT_MAX = 500;
+
+export interface CandidateExport {
+  blob: Blob;
+  fileName: string;
+  rows: number;
+  total: number;
+}
+
+/** The current search as CSV (Admins and Recruiters; audited by the server). */
+export async function exportCandidates(body: Schemas["SearchRequest"]): Promise<CandidateExport> {
+  const send = () => api.POST("/api/candidates/export", { body, parseAs: "blob" });
+  let result = await send();
+  if (!result.response.ok) {
+    let err = toApiError(result.response.status, result.error);
+    if (err.code === "antiforgery") {
+      resetAntiforgery();
+      result = await send();
+      if (!result.response.ok) err = toApiError(result.response.status, result.error);
+    }
+    if (!result.response.ok) throw err;
+  }
+  const res = result.response;
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const fileName = /filename="?([\w.-]+)"?/.exec(disposition)?.[1] ?? "candidates.csv";
+  return {
+    blob: result.data as Blob,
+    fileName,
+    rows: Number(res.headers.get("X-Export-Rows") ?? 0),
+    total: Number(res.headers.get("X-Export-Total") ?? 0),
+  };
+}
+
+/** Hands a downloaded file to the browser's save dialog. */
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

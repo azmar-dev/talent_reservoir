@@ -26,6 +26,8 @@ export interface SearchParams {
   page?: number;
   /** Exact phrase in CV text (doc 05 §5) instead of the reservoir search. */
   deep?: boolean;
+  /** Opens a saved search by id (the alert digest's links, ADR 0020); replaced by its query once loaded. */
+  saved?: string;
 }
 
 export const SORTS = ["relevance", "last_seen_at:desc", "first_seen_at:desc", "years_experience:desc", "best_fit_score:desc", "times_received:desc"] as const;
@@ -73,6 +75,7 @@ export function parseSearchParams(raw: Record<string, unknown>): SearchParams {
     sort: typeof raw.sort === "string" && (SORTS as readonly string[]).includes(raw.sort) && raw.sort !== "relevance" ? raw.sort : undefined,
     page: num(raw.page, 2, 100),
     deep: raw.deep === true || raw.deep === "1" || raw.deep === "true" ? true : undefined,
+    saved: typeof raw.saved === "string" && GUID.test(raw.saved) ? raw.saved : undefined,
   };
   return clean(p);
 }
