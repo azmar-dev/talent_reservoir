@@ -2,6 +2,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ThemeProvider } from "@/components/theme-provider";
+import { HelpProvider } from "@/help/help-context";
+import { HelpSidebar } from "@/help/help-sidebar";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -10,7 +12,10 @@ export interface RouterContext {
 function RootLayout() {
   return (
     <ThemeProvider>
-      <Outlet />
+      <HelpProvider>
+        <Outlet />
+        <HelpSidebar />
+      </HelpProvider>
     </ThemeProvider>
   );
 }

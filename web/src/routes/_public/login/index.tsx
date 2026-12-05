@@ -54,10 +54,10 @@ function LoginPage() {
     >
       <h1 className="text-xl font-semibold">{t("auth.login.title")}</h1>
       {formError && <Alert>{formError}</Alert>}
-      <Field label={t("common.email")} error={form.formState.errors.email?.message}>
+      <Field help="account.email" label={t("common.email")} error={form.formState.errors.email?.message}>
         <Input type="email" autoComplete="username" autoFocus {...form.register("email")} />
       </Field>
-      <Field label={t("common.password")} error={form.formState.errors.password?.message}>
+      <Field help="account.password" label={t("common.password")} error={form.formState.errors.password?.message}>
         <Input type="password" autoComplete="current-password" {...form.register("password")} />
       </Field>
       <Button type="submit" disabled={login.isPending}>

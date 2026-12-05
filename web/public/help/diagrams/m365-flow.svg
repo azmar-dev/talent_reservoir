@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14">
+  <title>Connecting a Microsoft 365 mailbox</title>
+  <rect width="720" height="400" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+  </defs>
+  <!-- Microsoft 365 side -->
+  <rect x="16" y="16" width="430" height="368" rx="12" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="32" y="44" font-weight="700" fill="#0f172a">Your Microsoft 365</text>
+
+  <rect x="36" y="64" width="390" height="86" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="52" y="90" font-weight="700" fill="#1e3a8a">1 · Microsoft Entra ID: app registration</text>
+  <text x="52" y="112" fill="#334155">Directory (tenant) ID · Application (client) ID</text>
+  <text x="52" y="132" fill="#334155">Certificate (recommended) or client secret</text>
+
+  <rect x="36" y="170" width="390" height="86" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+  <text x="52" y="196" font-weight="700" fill="#14532d">2 · Exchange Online: RBAC for Applications</text>
+  <text x="52" y="218" fill="#334155">Role "Application Mail.Read" (read-only)</text>
+  <text x="52" y="238" fill="#334155">Scope: members of the "CV mailboxes" group only</text>
+
+  <rect x="36" y="276" width="390" height="92" rx="8" fill="#ffffff" stroke="#9333ea" stroke-width="2"/>
+  <text x="52" y="302" font-weight="700" fill="#581c87">3 · Mail-enabled security group</text>
+  <text x="52" y="324" fill="#334155">careers@example.com · jobs@example.com</text>
+  <text x="52" y="346" fill="#64748b">Every other mailbox stays out of reach</text>
+
+  <line x1="231" y1="150" x2="231" y2="168" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="231" y1="256" x2="231" y2="274" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- App side -->
+  <rect x="490" y="120" width="214" height="160" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="506" y="150" font-weight="700" fill="#7c2d12">4 · This app's Worker</text>
+  <text x="506" y="176" fill="#334155">Signs in as the app</text>
+  <text x="506" y="198" fill="#334155">Reads new mail every minute</text>
+  <text x="506" y="220" fill="#334155">Read-only: never deletes,</text>
+  <text x="506" y="240" fill="#334155">moves or marks as read</text>
+  <text x="506" y="264" fill="#64748b" font-size="12">Credential stored encrypted</text>
+
+  <line x1="488" y1="170" x2="430" y2="110" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <text x="462" y="128" fill="#475569" font-size="12">sign in</text>
+  <line x1="488" y1="250" x2="430" y2="320" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <text x="466" y="300" fill="#475569" font-size="12">read</text>
+</svg>

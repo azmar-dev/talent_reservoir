@@ -5,6 +5,7 @@
   "description": "Playwright end-to-end tests against the local stack (deploy/scripts/dev-up.sh).",
   "scripts": {
     "test": "playwright test",
+    "screens": "HELP_SCREENS=1 playwright test help.spec.ts",
     "install-browser": "playwright install chromium"
   },
   "packageManager": "pnpm@10.15.1",

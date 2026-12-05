@@ -396,7 +396,7 @@
       "folder": "Folder",
       "folderHint": "Inbox, or the name of a folder at the top level or under Inbox.",
       "credentials": "App registration",
-      "credentialsHint": "From the Microsoft Entra app registration. See deploy/README-graph.md: the app must be limited to the CV mailboxes.",
+      "credentialsHint": "From the Microsoft Entra app registration. The app must be limited to the CV mailboxes: the ? next to “App registration” opens the step-by-step guide.",
       "changeCredentials": "Change the app registration or credential",
       "credentialType": "Credential type",
       "useCertificate": "Certificate (recommended)",
@@ -408,7 +408,9 @@
       "clientSecret": "Secret value",
       "secretHint": "Stored encrypted and never shown again.",
       "keepHint": "Leave empty to keep the stored credential.",
-      "retestNote": "Changing the mailbox, folder or credentials disables the source until a new connection test passes."
+      "retestNote": "Changing the mailbox, folder or credentials disables the source until a new connection test passes.",
+      "statusLabel": "Status",
+      "actionsLabel": "Test, enable and other actions"
     },
     "pipeline": {
       "title": "Pipeline",
@@ -1200,5 +1202,13 @@
       "queued_one": "{{count}} application queued.",
       "queued_other": "{{count}} applications queued."
     }
+  },
+  "help": {
+    "button": "Help",
+    "about": "Help: {{label}}",
+    "close": "Close help",
+    "back": "Back",
+    "guide": "Step-by-step guide",
+    "missing": "No help for this yet"
   }
 }

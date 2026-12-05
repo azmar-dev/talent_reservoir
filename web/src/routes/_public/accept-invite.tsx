@@ -73,13 +73,13 @@ function AcceptInvitePage() {
       {formError && <Alert>{formError}</Alert>}
       {/* Lets password managers save the right account name. */}
       <input type="email" autoComplete="username" value={invite.data.email} readOnly hidden />
-      <Field label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
+      <Field help="account.displayName" label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
         <Input autoComplete="name" {...form.register("displayName")} />
       </Field>
-      <Field label={t("common.password")} error={form.formState.errors.password?.message} hint={t("validation.passwordLength")}>
+      <Field help="account.newPassword" label={t("common.password")} error={form.formState.errors.password?.message} hint={t("validation.passwordLength")}>
         <Input type="password" autoComplete="new-password" autoFocus {...form.register("password")} />
       </Field>
-      <Field label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
+      <Field help="account.newPassword" label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
         <Input type="password" autoComplete="new-password" {...form.register("confirm")} />
       </Field>
       <Button type="submit" disabled={accept.isPending}>

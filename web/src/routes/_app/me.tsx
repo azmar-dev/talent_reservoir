@@ -82,13 +82,13 @@ function ProfileSection({ account }: { account: Schemas["AccountResponse"] }) {
     <Section title={t("me.profile.title")}>
       <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))}>
         {message && <Alert variant={message.ok ? "success" : "error"}>{message.text}</Alert>}
-        <Field label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
+        <Field help="me.displayName" label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
           <Input autoComplete="name" {...form.register("displayName")} />
         </Field>
-        <Field label={t("me.profile.phone")} error={form.formState.errors.phone?.message}>
+        <Field help="me.phone" label={t("me.profile.phone")} error={form.formState.errors.phone?.message}>
           <Input type="tel" autoComplete="tel" {...form.register("phone")} />
         </Field>
-        <Field label={t("me.profile.timeZone")} error={form.formState.errors.timeZone?.message}>
+        <Field help="me.timeZone" label={t("me.profile.timeZone")} error={form.formState.errors.timeZone?.message}>
           <Select {...form.register("timeZone")}>
             {timeZones.map((tz) => (
               <option key={tz} value={tz}>
@@ -137,7 +137,7 @@ function EmailSection({ account }: { account: Schemas["AccountResponse"] }) {
         <p className="text-sm text-muted-foreground">{t("me.email.current", { email: account.email })}</p>
         {sentTo && <Alert variant="success">{t("me.email.sent", { email: sentTo })}</Alert>}
         {formError && <Alert>{formError}</Alert>}
-        <Field label={t("me.email.new")} error={form.formState.errors.newEmail?.message}>
+        <Field help="me.newEmail" label={t("me.email.new")} error={form.formState.errors.newEmail?.message}>
           <Input type="email" autoComplete="off" {...form.register("newEmail")} />
         </Field>
         <Button type="submit" className="self-start" disabled={change.isPending}>
@@ -182,13 +182,13 @@ function PasswordSection() {
       >
         {done && <Alert variant="success">{t("me.password.done")}</Alert>}
         {formError && <Alert>{formError}</Alert>}
-        <Field label={t("me.password.current")} error={form.formState.errors.currentPassword?.message}>
+        <Field help="me.currentPassword" label={t("me.password.current")} error={form.formState.errors.currentPassword?.message}>
           <Input type="password" autoComplete="current-password" {...form.register("currentPassword")} />
         </Field>
-        <Field label={t("me.password.new")} error={form.formState.errors.newPassword?.message} hint={t("validation.passwordLength")}>
+        <Field help="me.newPassword" label={t("me.password.new")} error={form.formState.errors.newPassword?.message} hint={t("validation.passwordLength")}>
           <Input type="password" autoComplete="new-password" {...form.register("newPassword")} />
         </Field>
-        <Field label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
+        <Field help="me.newPassword" label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
           <Input type="password" autoComplete="new-password" {...form.register("confirm")} />
         </Field>
         <Button type="submit" className="self-start" disabled={change.isPending}>

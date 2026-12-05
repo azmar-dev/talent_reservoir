@@ -64,13 +64,13 @@ function ResetPage() {
       <h1 className="text-xl font-semibold">{t("auth.reset.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("auth.reset.intro")}</p>
       {formError && <Alert>{formError}</Alert>}
-      <Field label={t("auth.reset.newPassword")} error={form.formState.errors.password?.message} hint={t("validation.passwordLength")}>
+      <Field help="account.newPassword" label={t("auth.reset.newPassword")} error={form.formState.errors.password?.message} hint={t("validation.passwordLength")}>
         <Input type="password" autoComplete="new-password" autoFocus {...form.register("password")} />
       </Field>
-      <Field label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
+      <Field help="account.newPassword" label={t("common.confirmPassword")} error={form.formState.errors.confirm?.message}>
         <Input type="password" autoComplete="new-password" {...form.register("confirm")} />
       </Field>
-      <Field label={useRecovery ? t("common.recoveryCode") : t("common.code")} error={form.formState.errors.code?.message}>
+      <Field help="account.code" label={useRecovery ? t("common.recoveryCode") : t("common.code")} error={form.formState.errors.code?.message}>
         <Input inputMode={useRecovery ? "text" : "numeric"} autoComplete="one-time-code" {...form.register("code")} />
       </Field>
       <Button variant="link" onClick={() => setUseRecovery(!useRecovery)}>

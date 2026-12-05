@@ -143,19 +143,19 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
           <CardTitle>{t("admin.org.general")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Field label={t("admin.org.name")} error={err.name?.message}>
+          <Field help="organization.name" label={t("admin.org.name")} error={err.name?.message}>
             <Input {...form.register("name")} />
           </Field>
-          <Field label={t("admin.org.displayName")} error={err.displayName?.message}>
+          <Field help="organization.displayName" label={t("admin.org.displayName")} error={err.displayName?.message}>
             <Input {...form.register("displayName")} />
           </Field>
-          <Field label={t("admin.org.careersEmail")} error={err.careersEmail?.message} hint={t("admin.org.careersEmailHint")}>
+          <Field help="organization.careersEmail" label={t("admin.org.careersEmail")} error={err.careersEmail?.message} hint={t("admin.org.careersEmailHint")}>
             <Input type="email" {...form.register("careersEmail")} />
           </Field>
-          <Field label={t("admin.org.jobCodePrefix")} error={err.jobCodePrefix?.message} hint={t("admin.org.jobCodePrefixHint")}>
+          <Field help="organization.jobCodePrefix" label={t("admin.org.jobCodePrefix")} error={err.jobCodePrefix?.message} hint={t("admin.org.jobCodePrefixHint")}>
             <Input className="uppercase" maxLength={6} {...form.register("jobCodePrefix", { setValueAs: (v: string) => v.toUpperCase() })} />
           </Field>
-          <Field label={t("admin.org.timeZone")}>
+          <Field help="organization.timeZone" label={t("admin.org.timeZone")}>
             <Select {...form.register("defaultTimeZone")}>
               {timeZones.map((tz) => (
                 <option key={tz} value={tz}>
@@ -164,7 +164,7 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
               ))}
             </Select>
           </Field>
-          <Field label={t("admin.org.phoneRegion")} error={err.defaultPhoneRegion?.message} hint={t("admin.org.phoneRegionHint")}>
+          <Field help="organization.phoneRegion" label={t("admin.org.phoneRegion")} error={err.defaultPhoneRegion?.message} hint={t("admin.org.phoneRegionHint")}>
             <Input maxLength={2} className="uppercase" {...form.register("defaultPhoneRegion")} />
           </Field>
         </CardContent>
@@ -183,7 +183,7 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
             <ColourField form={form} name="mutedColor" label={t("admin.org.mutedColor")} />
             <FontField form={form} name="headingFont" label={t("admin.org.headingFont")} />
             <FontField form={form} name="bodyFont" label={t("admin.org.bodyFont")} />
-            <Field label={t("admin.org.cornerStyle")}>
+            <Field help="organization.cornerStyle" label={t("admin.org.cornerStyle")}>
               <Select {...form.register("cornerStyle")}>
                 {CORNERS.map((c) => (
                   <option key={c} value={c}>
@@ -192,7 +192,7 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
                 ))}
               </Select>
             </Field>
-            <Field label={t("admin.org.headerStyle")}>
+            <Field help="organization.headerStyle" label={t("admin.org.headerStyle")}>
               <Select {...form.register("headerStyle")}>
                 {HEADERS.map((h) => (
                   <option key={h} value={h}>
@@ -202,7 +202,7 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
               </Select>
             </Field>
           </div>
-          <Field label={t("admin.org.defaultMode")} hint={t("admin.org.modeHint")}>
+          <Field help="organization.defaultMode" label={t("admin.org.defaultMode")} hint={t("admin.org.modeHint")}>
             <Select {...form.register("defaultMode")}>
               {MODES.map((m) => (
                 <option key={m} value={m}>
@@ -229,12 +229,21 @@ function OrganizationForm({ org }: { org: Schemas["OrganizationResponse"] }) {
 
 type ColourName = "primaryColor" | "accentColor" | "darkSurfaceColor" | "mutedColor";
 
+const FIELD_HELP = {
+  primaryColor: "organization.primaryColor",
+  accentColor: "organization.accentColor",
+  darkSurfaceColor: "organization.darkSurfaceColor",
+  mutedColor: "organization.mutedColor",
+  headingFont: "organization.fonts",
+  bodyFont: "organization.fonts",
+} as const;
+
 function ColourField({ form, name, label, hint }: { form: UseFormReturn<Values>; name: ColourName; label: string; hint?: string }) {
   const { t } = useTranslation();
   const value = useWatch({ control: form.control, name });
   const field = form.register(name);
   return (
-    <Field label={label} hint={hint} error={form.formState.errors[name]?.message}>
+    <Field help={FIELD_HELP[name]} label={label} hint={hint} error={form.formState.errors[name]?.message}>
       <div className="flex items-center gap-2">
         <input
           type="color"
@@ -260,7 +269,7 @@ function FontField({ form, name, label }: { form: UseFormReturn<Values>; name: "
     void FONTS[value]?.load?.();
   }, [value]);
   return (
-    <Field label={label}>
+    <Field help={FIELD_HELP[name]} label={label}>
       <Select {...form.register(name)} style={{ fontFamily: FONTS[value]?.family }}>
         {Object.entries(FONTS).map(([key, f]) => (
           <option key={key} value={key}>

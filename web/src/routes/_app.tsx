@@ -6,6 +6,7 @@ import { api, call } from "@/api/client";
 import { StepUpProvider } from "@/components/step-up";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
+import { PageHelpButton } from "@/help/help-sidebar";
 
 /** Every page behind sign-in. Unenrolled users can only finish authenticator setup (doc 06 §1). */
 export const Route = createFileRoute("/_app")({
@@ -102,6 +103,7 @@ function AppLayout() {
                 </>
               )}
             </nav>
+            <PageHelpButton className={brandHeader ? "text-brand-foreground hover:bg-brand-foreground/10" : undefined} />
             <Link to="/me" className={navLink}>
               {me.displayName}
             </Link>

@@ -27,7 +27,7 @@ function ForgotPage() {
         <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit((v) => send.mutate(v))}>
           <p className="text-sm text-muted-foreground">{t("auth.forgot.intro")}</p>
           {send.isError && <Alert>{send.error.message}</Alert>}
-          <Field label={t("common.email")} error={form.formState.errors.email?.message}>
+          <Field help="account.email" label={t("common.email")} error={form.formState.errors.email?.message}>
             <Input type="email" autoComplete="username" autoFocus {...form.register("email")} />
           </Field>
           <Button type="submit" disabled={send.isPending}>

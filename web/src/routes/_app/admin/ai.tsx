@@ -194,10 +194,10 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
         >
           {formError && <Alert>{formError}</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("admin.ai.key")} error={errors.key?.message} hint={t("admin.ai.keyHint")}>
+            <Field help="ai.key" label={t("admin.ai.key")} error={errors.key?.message} hint={t("admin.ai.keyHint")}>
               <Input {...form.register("key")} />
             </Field>
-            <Field label={t("admin.ai.kindLabel")}>
+            <Field help="ai.kind" label={t("admin.ai.kindLabel")}>
               <Select
                 {...form.register("kind", {
                   onChange: (e: { target: { value: AiProviderKind } }) => {
@@ -212,16 +212,16 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
                 ))}
               </Select>
             </Field>
-            <Field label={t("admin.ai.baseUrl")} error={errors.baseUrl?.message}>
+            <Field help="ai.baseUrl" label={t("admin.ai.baseUrl")} error={errors.baseUrl?.message}>
               <Input {...form.register("baseUrl")} />
             </Field>
-            <Field label={t("admin.ai.model")} error={errors.model?.message}>
+            <Field help="ai.model" label={t("admin.ai.model")} error={errors.model?.message}>
               <Input {...form.register("model")} />
             </Field>
-            <Field label={t("admin.ai.apiKey")} error={errors.apiKey?.message} hint={editing ? t("admin.ai.apiKeyKeep") : undefined}>
+            <Field help="ai.apiKey" label={t("admin.ai.apiKey")} error={errors.apiKey?.message} hint={editing ? t("admin.ai.apiKeyKeep") : undefined}>
               <Input type="password" autoComplete="off" {...form.register("apiKey")} />
             </Field>
-            <Field label={t("admin.ai.policyLabel")} hint={t("admin.ai.policyHint")}>
+            <Field help="ai.dataPolicy" label={t("admin.ai.policyLabel")} hint={t("admin.ai.policyHint")}>
               <Select {...form.register("dataPolicy")}>
                 {AI_DATA_POLICIES.map((p) => (
                   <option key={p} value={p}>
@@ -230,16 +230,16 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
                 ))}
               </Select>
             </Field>
-            <Field label={t("admin.ai.rpm")} error={errors.rpm?.message}>
+            <Field help="ai.rpm" label={t("admin.ai.rpm")} error={errors.rpm?.message}>
               <Input inputMode="numeric" {...form.register("rpm")} />
             </Field>
-            <Field label={t("admin.ai.tpm")} error={errors.tpm?.message}>
+            <Field help="ai.tpm" label={t("admin.ai.tpm")} error={errors.tpm?.message}>
               <Input inputMode="numeric" {...form.register("tpm")} />
             </Field>
-            <Field label={t("admin.ai.costIn")} error={errors.costInPer1M?.message}>
+            <Field help="ai.costIn" label={t("admin.ai.costIn")} error={errors.costInPer1M?.message}>
               <Input inputMode="decimal" {...form.register("costInPer1M")} />
             </Field>
-            <Field label={t("admin.ai.costOut")} error={errors.costOutPer1M?.message}>
+            <Field help="ai.costOut" label={t("admin.ai.costOut")} error={errors.costOutPer1M?.message}>
               <Input inputMode="decimal" {...form.register("costOutPer1M")} />
             </Field>
           </div>
@@ -400,7 +400,7 @@ function Budget({ data }: { data: AiOverview }) {
         {error && <Alert>{error}</Alert>}
         {used !== null && used >= 100 && <Alert>{t("admin.ai.budgetReached")}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("admin.ai.budgetLabel")} hint={t("admin.ai.budgetHint")}>
+          <Field help="ai.budget" label={t("admin.ai.budgetLabel")} hint={t("admin.ai.budgetHint")}>
             <Input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
           </Field>
         </div>

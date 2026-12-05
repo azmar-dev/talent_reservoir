@@ -95,10 +95,10 @@ function StepUpDialog({ onDone, onCancel }: { onDone: () => void; onCancel: () =
         </h2>
         <p className="text-sm text-muted-foreground">{t("auth.stepUp.intro")}</p>
         {confirm.isError && <Alert>{confirm.error.message}</Alert>}
-        <Field label={t("common.password")}>
+        <Field help="account.stepUp" label={t("common.password")}>
           <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required />
         </Field>
-        <Field label={t("common.code")}>
+        <Field help="account.stepUp" label={t("common.code")}>
           <Input inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} required />
         </Field>
         <div className="flex justify-end gap-2">

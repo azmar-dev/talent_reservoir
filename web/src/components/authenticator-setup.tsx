@@ -46,7 +46,7 @@ export function AuthenticatorSetup({
         </code>
       </div>
       {error && <Alert>{error}</Alert>}
-      <Field label={t("common.code")} hint={t("auth.setup.expires")}>
+      <Field help="account.code" label={t("common.code")} hint={t("auth.setup.expires")}>
         <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} required />
       </Field>
       <Button type="submit" disabled={verify.isPending || code.replace(/\s/g, "").length !== 6}>

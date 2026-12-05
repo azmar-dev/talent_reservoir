@@ -18,6 +18,7 @@ import {
   type MailSourceMode,
 } from "@/api/mail-sources";
 import { Field } from "@/components/field";
+import { HelpButton } from "@/help/help-button";
 import { isCancelled, useStepUp } from "@/components/step-up";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +83,8 @@ function SourceCard({ source: s }: { source: MailSource }) {
               {s.address} · {s.folder} · {t(`admin.sources.kinds.${s.kind}`, { defaultValue: s.kind })}
             </p>
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <HelpButton topic="sources.status" label={t("admin.sources.statusLabel")} />
             <Badge variant={s.enabled ? "healthy" : "neutral"}>{s.enabled ? t("admin.sources.enabled") : t("admin.sources.disabled")}</Badge>
             {state === "error" && <Badge variant="unhealthy">{t("admin.sources.failing")}</Badge>}
             {state === "waiting" && <Badge variant="degraded">{t("admin.sources.waiting")}</Badge>}
@@ -111,13 +113,15 @@ function SourceCard({ source: s }: { source: MailSource }) {
             <div className="flex flex-col gap-1 text-sm" data-testid="test-result">
               <div className="flex items-center gap-2">
                 <span className="font-medium">{t("admin.sources.test")}</span>
+                <HelpButton topic="sources.test" label={t("admin.sources.test")} />
                 <Badge variant={testVariant(s.testStatus)}>{t(`admin.sources.testStatus.${s.testStatus}`)}</Badge>
               </div>
               {s.testMessage && <p className={s.testStatus === "Failed" ? "text-danger" : "text-muted-foreground"}>{s.testMessage}</p>}
               {!s.enabled && !s.canEnable && <p className="text-xs text-muted-foreground">{t("admin.sources.testFirst")}</p>}
             </div>
             {error && <Alert>{error}</Alert>}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <HelpButton topic="sources.actions" label={t("admin.sources.actionsLabel")} />
               <Button size="sm" variant="outline" disabled={act.isPending || s.testStatus === "Pending"} onClick={() => run(() => call(() => api.POST("/api/admin/mail-sources/{id}/test", path)))}>
                 {s.testStatus === "Pending" ? t("admin.sources.testing") : t("admin.sources.runTest")}
               </Button>
@@ -307,16 +311,16 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
           })}
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("admin.sources.name")} error={errors.name?.message}>
+            <Field help="sources.name" label={t("admin.sources.name")} error={errors.name?.message}>
               <Input {...form.register("name")} />
             </Field>
-            <Field label={t("admin.sources.address")} error={errors.address?.message} hint={t("admin.sources.addressHint")}>
+            <Field help="sources.address" label={t("admin.sources.address")} error={errors.address?.message} hint={t("admin.sources.addressHint")}>
               <Input type="email" autoComplete="off" {...form.register("address")} />
             </Field>
-            <Field label={t("admin.sources.folder")} error={errors.folder?.message} hint={t("admin.sources.folderHint")}>
+            <Field help="sources.folder" label={t("admin.sources.folder")} error={errors.folder?.message} hint={t("admin.sources.folderHint")}>
               <Input {...form.register("folder")} />
             </Field>
-            <Field label={t("admin.sources.mode")} error={errors.mode?.message} hint={t("admin.sources.modeHint")}>
+            <Field help="sources.mode" label={t("admin.sources.mode")} error={errors.mode?.message} hint={t("admin.sources.modeHint")}>
               <Select {...form.register("mode")}>
                 {MAIL_SOURCE_MODES.map((m) => (
                   <option key={m} value={m}>
@@ -328,25 +332,29 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
           </div>
 
           <fieldset className="flex flex-col gap-4 rounded-md border border-border p-4">
-            <legend className="px-1 text-sm font-medium">{t("admin.sources.credentials")}</legend>
+            <legend className="flex items-center gap-1 px-1 text-sm font-medium">
+              {t("admin.sources.credentials")} <HelpButton topic="sources.credentials" label={t("admin.sources.credentials")} />
+            </legend>
             <p className="text-xs text-muted-foreground">{t("admin.sources.credentialsHint")}</p>
             {editing && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={changeCredentials} onChange={(e) => setChangeCredentials(e.target.checked)} />
                 {t("admin.sources.changeCredentials")}
+                <HelpButton topic="sources.changeCredentials" label={t("admin.sources.changeCredentials")} />
               </label>
             )}
             {changeCredentials && (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={t("admin.sources.tenantId")} error={errors.credentials?.tenantId?.message}>
+                  <Field help="sources.tenantId" label={t("admin.sources.tenantId")} error={errors.credentials?.tenantId?.message}>
                     <Input autoComplete="off" {...form.register("credentials.tenantId")} />
                   </Field>
-                  <Field label={t("admin.sources.clientId")} error={errors.credentials?.clientId?.message}>
+                  <Field help="sources.clientId" label={t("admin.sources.clientId")} error={errors.credentials?.clientId?.message}>
                     <Input autoComplete="off" {...form.register("credentials.clientId")} />
                   </Field>
                 </div>
-                <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label={t("admin.sources.credentialType")}>
+                <div className="flex flex-wrap items-center gap-4 text-sm" role="radiogroup" aria-label={t("admin.sources.credentialType")} data-help-scope>
+                  <HelpButton topic="sources.credentialType" label={t("admin.sources.credentialType")} />
                   <label className="flex items-center gap-2">
                     <input type="radio" checked={credentialType === "certificate"} onChange={() => setCredentialType("certificate")} />
                     {t("admin.sources.useCertificate")}
@@ -358,7 +366,7 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
                 </div>
                 {credentialType === "certificate" ? (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field
+                    <Field help="sources.certificate"
                       label={t("admin.sources.certificate")}
                       error={errors.credentials?.certificatePfxBase64?.message}
                       hint={editing ? t("admin.sources.keepHint") : t("admin.sources.certificateHint")}
@@ -375,12 +383,12 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
                         }}
                       />
                     </Field>
-                    <Field label={t("admin.sources.certificatePassword")} error={errors.credentials?.certificatePassword?.message}>
+                    <Field help="sources.certificatePassword" label={t("admin.sources.certificatePassword")} error={errors.credentials?.certificatePassword?.message}>
                       <Input type="password" autoComplete="new-password" {...form.register("credentials.certificatePassword")} />
                     </Field>
                   </div>
                 ) : (
-                  <Field
+                  <Field help="sources.clientSecret"
                     label={t("admin.sources.clientSecret")}
                     error={errors.credentials?.clientSecret?.message}
                     hint={editing ? t("admin.sources.keepHint") : t("admin.sources.secretHint")}

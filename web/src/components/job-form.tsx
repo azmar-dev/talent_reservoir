@@ -105,17 +105,17 @@ export function JobForm({
     <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
       <fieldset disabled={disabled || form.formState.isSubmitting} className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
-          <Field label={t("jobs.fields.title")} error={errors.title?.message}>
+          <Field help="job.title" label={t("jobs.fields.title")} error={errors.title?.message}>
             <Input autoComplete="off" {...form.register("title")} />
           </Field>
         </div>
-        <Field label={t("jobs.fields.department")} error={errors.department?.message}>
+        <Field help="job.department" label={t("jobs.fields.department")} error={errors.department?.message}>
           <Input {...form.register("department")} />
         </Field>
-        <Field label={t("jobs.fields.location")} error={errors.location?.message}>
+        <Field help="job.location" label={t("jobs.fields.location")} error={errors.location?.message}>
           <Input {...form.register("location")} />
         </Field>
-        <Field label={t("jobs.fields.employmentType")}>
+        <Field help="job.employmentType" label={t("jobs.fields.employmentType")}>
           <Select {...form.register("employmentType")}>
             <option value="">{t("jobs.employmentType.none")}</option>
             {EMPLOYMENT_TYPES.map((e) => (
@@ -125,7 +125,7 @@ export function JobForm({
             ))}
           </Select>
         </Field>
-        <Field label={t("jobs.fields.seniority")}>
+        <Field help="job.seniority" label={t("jobs.fields.seniority")}>
           <Select {...form.register("seniority")}>
             <option value="">{t("jobs.seniority.none")}</option>
             {SENIORITIES.map((s) => (
@@ -136,12 +136,12 @@ export function JobForm({
           </Select>
         </Field>
         <div className="md:col-span-2">
-          <Field label={t("jobs.fields.description")} hint={t("jobs.fields.descriptionHint")} error={errors.descriptionMd?.message}>
+          <Field help="job.description" label={t("jobs.fields.description")} hint={t("jobs.fields.descriptionHint")} error={errors.descriptionMd?.message}>
             <Textarea rows={6} {...form.register("descriptionMd")} />
           </Field>
         </div>
         <div className="md:col-span-2">
-          <Field label={t("jobs.fields.requirements")} hint={t("jobs.fields.requirementsHint")} error={errors.requirementsMd?.message}>
+          <Field help="job.requirements" label={t("jobs.fields.requirements")} hint={t("jobs.fields.requirementsHint")} error={errors.requirementsMd?.message}>
             <Textarea rows={5} {...form.register("requirementsMd")} />
           </Field>
         </div>
@@ -154,15 +154,15 @@ export function JobForm({
             </span>
           </label>
         )}
-        <Field label={t("jobs.fields.opensAt")} error={errors.opensAt?.message}>
+        <Field help="job.opensAt" label={t("jobs.fields.opensAt")} error={errors.opensAt?.message}>
           <Input type="date" {...form.register("opensAt")} />
         </Field>
-        <Field label={t("jobs.fields.closesAt")} error={errors.closesAt?.message}>
+        <Field help="job.closesAt" label={t("jobs.fields.closesAt")} error={errors.closesAt?.message}>
           <Input type="date" {...form.register("closesAt")} />
         </Field>
         {(legacy || job) && (
           <div className="md:col-span-2">
-            <Field label={t("jobs.fields.aliases")} hint={t("jobs.fields.aliasesHint")} error={errors.legacyAliases?.message}>
+            <Field help="job.aliases" label={t("jobs.fields.aliases")} hint={t("jobs.fields.aliasesHint")} error={errors.legacyAliases?.message}>
               <Textarea rows={3} {...form.register("legacyAliases")} />
             </Field>
           </div>

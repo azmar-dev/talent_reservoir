@@ -62,7 +62,7 @@ function SecondFactorPage() {
       <h1 className="text-xl font-semibold">{t("auth.twoFactor.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("auth.twoFactor.intro")}</p>
       {error && <Alert>{error}</Alert>}
-      <Field label={useRecovery ? t("common.recoveryCode") : t("common.code")}>
+      <Field help="account.code" label={useRecovery ? t("common.recoveryCode") : t("common.code")}>
         <Input
           value={value}
           onChange={(e) => setValue(e.target.value)}

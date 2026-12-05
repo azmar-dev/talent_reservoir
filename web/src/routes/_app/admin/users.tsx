@@ -216,13 +216,13 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
             invite.mutate(v);
           })}
         >
-          <Field label={t("common.email")} error={form.formState.errors.email?.message}>
+          <Field help="users.email" label={t("common.email")} error={form.formState.errors.email?.message}>
             <Input type="email" autoComplete="off" {...form.register("email")} />
           </Field>
-          <Field label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
+          <Field help="users.displayName" label={t("common.displayName")} error={form.formState.errors.displayName?.message}>
             <Input autoComplete="off" {...form.register("displayName")} />
           </Field>
-          <Field label={t("admin.users.role")}>
+          <Field help="users.role" label={t("admin.users.role")}>
             <Select {...form.register("role")}>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
