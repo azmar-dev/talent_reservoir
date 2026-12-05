@@ -21,6 +21,7 @@ import {
 } from "@/api/ai";
 import { api, call } from "@/api/client";
 import { Field } from "@/components/field";
+import { HelpButton } from "@/help/help-button";
 import { isCancelled, useStepUp } from "@/components/step-up";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +87,8 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
               {t(`admin.ai.kind.${p.kind}`)} · {p.model} · {p.baseUrl}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <HelpButton topic="ai.status" label={t("admin.ai.statusLabel")} />
             <Badge variant={p.dataPolicy === "NoTraining" ? "healthy" : "degraded"}>{t(`admin.ai.policy.${p.dataPolicy}`)}</Badge>
             {!p.enabled && <Badge variant="neutral">{t("admin.ai.disabled")}</Badge>}
             <Badge variant={testVariant(p.testStatus)}>{t(`admin.ai.test.${p.testStatus}`)}</Badge>
@@ -100,7 +102,8 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
           {t("admin.ai.limits", { rpm: p.rpm, tpm: p.tpm })} · {t("admin.ai.costs", { input: formatUsd(p.costInPer1M), output: formatUsd(p.costOutPer1M) })}
           {p.testedAt && <> · {t("admin.ai.testedAt", { at: formatDateTime(p.testedAt) })}</>}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <HelpButton topic="ai.test" label={t("admin.ai.testButton")} />
           <Button size="sm" variant="outline" disabled={test.isPending || p.testStatus === "Requested"} onClick={() => test.mutate()}>
             {t("admin.ai.testButton")}
           </Button>
@@ -246,16 +249,20 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
           <div className="flex flex-col gap-2 text-sm">
             <label className="flex items-center gap-2">
               <input type="checkbox" {...form.register("enabled")} /> {t("admin.ai.enabled")}
+              <HelpButton topic="ai.enabled" label={t("admin.ai.enabled")} />
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" {...form.register("supportsLengthLimits")} /> {t("admin.ai.supportsLengthLimits")}
+              <HelpButton topic="ai.supportsLengthLimits" label={t("admin.ai.supportsLengthLimits")} />
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" {...form.register("supportsPattern")} /> {t("admin.ai.supportsPattern")}
+              <HelpButton topic="ai.supportsPattern" label={t("admin.ai.supportsPattern")} />
             </label>
             {form.watch("kind") === "Gemini" && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" {...form.register("useBatchForBacklog")} /> {t("admin.ai.useBatchForBacklog")}
+              <HelpButton topic="ai.batch" label={t("admin.ai.useBatchForBacklog")} />
               </label>
             )}
           </div>
@@ -301,9 +308,11 @@ function Routing({ data }: { data: AiOverview }) {
   };
 
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{t("admin.ai.routingTitle")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {t("admin.ai.routingTitle")} <HelpButton topic="ai.routing" label={t("admin.ai.routingTitle")} />
+        </CardTitle>
         <p className="text-sm text-muted-foreground">{t("admin.ai.routingIntro")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -393,7 +402,9 @@ function Budget({ data }: { data: AiOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("admin.ai.budgetTitle")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {t("admin.ai.budgetTitle")} <HelpButton topic="ai.budget" label={t("admin.ai.budgetTitle")} />
+        </CardTitle>
         <p className="text-sm text-muted-foreground">{t("admin.ai.budgetIntro")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -407,7 +418,7 @@ function Budget({ data }: { data: AiOverview }) {
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={strict} onChange={(e) => setStrict(e.target.checked)} />
           <span>
-            {t("admin.ai.strict")}
+            {t("admin.ai.strict")} <HelpButton topic="ai.strict" label={t("admin.ai.strict")} />
             <span className="block text-muted-foreground">{t("admin.ai.strictHint")}</span>
           </span>
         </label>
@@ -432,7 +443,9 @@ function Spend({ data }: { data: AiOverview }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("admin.ai.spendTitle")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+          {t("admin.ai.spendTitle")} <HelpButton topic="ai.spend" label={t("admin.ai.spendTitle")} />
+        </CardTitle>
         <p className="text-sm text-muted-foreground" data-testid="ai-spend">
           {t("admin.ai.spendMonth", { amount: formatUsd(data.spentThisMonthUsd) })} · {t("admin.ai.spendToday", { amount: formatUsd(data.spentTodayUsd) })}
           {used !== null && <> · {t("admin.ai.budgetUsed", { percent: used })}</>}

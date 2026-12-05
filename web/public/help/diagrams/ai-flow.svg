@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13">
+  <title>How the AI is used</title>
+  <rect width="720" height="300" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+  <rect x="14" y="40" width="160" height="200" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="28" y="68" font-weight="700" fill="#1e3a8a">1 · CV text</text>
+  <text x="28" y="94" fill="#334155">From the safe PDF,</text>
+  <text x="28" y="114" fill="#334155">never the file itself</text>
+  <rect x="196" y="40" width="160" height="200" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="210" y="68" font-weight="700" fill="#14532d">2 · Redaction</text>
+  <text x="210" y="94" fill="#334155">Emails, phones, links</text>
+  <text x="210" y="114" fill="#334155">always removed</text>
+  <text x="210" y="142" fill="#334155">Names too, if the</text>
+  <text x="210" y="162" fill="#334155">provider may train</text>
+  <rect x="378" y="40" width="160" height="200" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="392" y="68" font-weight="700" fill="#7c2d12">3 · Provider</text>
+  <text x="392" y="94" fill="#334155">Chosen by Routing</text>
+  <text x="392" y="114" fill="#334155">for the purpose;</text>
+  <text x="392" y="134" fill="#334155">fallback if it fails</text>
+  <text x="392" y="162" fill="#334155">Within RPM / TPM</text>
+  <text x="392" y="182" fill="#334155">and the budget</text>
+  <rect x="560" y="40" width="146" height="200" rx="10" fill="#faf5ff" stroke="#9333ea" stroke-width="2"/>
+  <text x="574" y="68" font-weight="700" fill="#581c87">4 · Answer</text>
+  <text x="574" y="94" fill="#334155">Checked against</text>
+  <text x="574" y="114" fill="#334155">the format (one</text>
+  <text x="574" y="134" fill="#334155">retry if wrong)</text>
+  <text x="574" y="162" fill="#334155">Stored with model</text>
+  <text x="574" y="182" fill="#334155">and prompt version</text>
+  <text x="574" y="210" fill="#64748b">Advice only</text>
+  <line x1="176" y1="140" x2="194" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="358" y1="140" x2="376" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="540" y1="140" x2="558" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
+  <text x="14" y="276" fill="#64748b">Spend is recorded per call from the prices you enter for each provider.</text>
+</svg>

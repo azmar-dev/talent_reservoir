@@ -586,7 +586,8 @@
       "invalid": "Invalid answers",
       "tokensIn": "Input tokens",
       "tokensOut": "Output tokens",
-      "cost": "Cost"
+      "cost": "Cost",
+      "statusLabel": "Provider status"
     }
   },
   "home": {
