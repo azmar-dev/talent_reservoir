@@ -123,6 +123,7 @@ app.MapScoringEndpoints();
 app.MapSearchEndpoints();
 app.MapCandidateEndpoints();
 app.MapExportEndpoints();
+app.MapPasskeyEndpoints();
 app.MapBacklogEndpoints();
 app.MapSocialEndpoints();
 app.MapJobPostEndpoints();

@@ -284,7 +284,7 @@ system_emails                           -- outbox for invites/resets/notificatio
   attempts, last_error, created_at, sent_at
 ```
 
-Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is `user_sessions.step_up_at` (ADR 0006). The Identity tables are named `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`; they are filtered by org in `UserDirectory`, not by the global query filter (ADR 0006).
+Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is `user_sessions.step_up_at` (ADR 0006). The Identity tables are named `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`, and `user_passkeys` (credential id key, user id, JSON data: public key, sign count, name, flags; ADR 0021); they are filtered by org in `UserDirectory`, not by the global query filter (ADR 0006).
 
 ## Integrity rules
 

@@ -331,8 +331,9 @@ public static class AuthEndpoints
         if (!reset.Succeeded)
             return reset.Errors.Any(e => e.Code == "InvalidToken") ? Problem(StatusCodes.Status400BadRequest, "reset_invalid", badLink) : Invalid(reset, "password");
         await users.ResetAccessFailedCountAsync(user);
+        var passkeys = await users.RemoveAllPasskeysAsync(user); // account recovery resets passkeys too (ADR 0021)
         await sessions.RevokeAllAsync(user.Id, keep: null, "password_reset", ct);
-        await audit.RecordNowAsync(AuditActions.PasswordReset, "user", user.Id.ToString(), userId: user.Id, orgId: user.OrgId, ct: ct);
+        await audit.RecordNowAsync(AuditActions.PasswordReset, "user", user.Id.ToString(), new { passkeysRemoved = passkeys }, user.Id, user.OrgId, ct);
         return TypedResults.NoContent();
     }
 
@@ -375,9 +376,10 @@ public static class AuthEndpoints
 
         await users.SetLockoutEnabledAsync(user, true);
         await users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue); // until an administrator unlocks it
+        var passkeys = await users.RemoveAllPasskeysAsync(user); // "this wasn't me": an intruder's passkey must not outlive the lock (ADR 0021)
         await users.UpdateSecurityStampAsync(user);
         await sessions.RevokeAllAsync(user.Id, keep: null, "locked_by_user", ct);
-        await audit.RecordNowAsync(AuditActions.AccountLockedByUser, "user", user.Id.ToString(), userId: user.Id, orgId: user.OrgId, ct: ct);
+        await audit.RecordNowAsync(AuditActions.AccountLockedByUser, "user", user.Id.ToString(), new { passkeysRemoved = passkeys }, user.Id, user.OrgId, ct);
         return TypedResults.NoContent();
     }
 

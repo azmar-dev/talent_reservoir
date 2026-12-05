@@ -25,6 +25,9 @@ public static class AuditActions
     public const string LoginFailed = "auth.login.failed";
     public const string LoginLockedOut = "auth.login.locked_out";
     public const string TwoFactorSucceeded = "auth.2fa.succeeded";
+    public const string PasskeyAdded = "user.passkey.added";
+    public const string PasskeyRemoved = "user.passkey.removed";
+    public const string PasskeyRenamed = "user.passkey.renamed";
     public const string TwoFactorFailed = "auth.2fa.failed";
     public const string RecoveryCodeUsed = "auth.2fa.recovery_code_used";
     public const string Logout = "auth.logout";

@@ -86,7 +86,9 @@
       "title": "Sign in",
       "submit": "Sign in",
       "forgot": "Forgot your password?",
-      "locked": "Too many failed attempts. Try again in 15 minutes."
+      "locked": "Too many failed attempts. Try again in 15 minutes.",
+      "passkey": "Sign in with a passkey",
+      "or": "or"
     },
     "twoFactor": {
       "title": "Two-factor sign-in",
@@ -94,7 +96,8 @@
       "useRecovery": "Use a recovery code instead",
       "useCode": "Use the authenticator app",
       "submit": "Verify",
-      "expired": "Your sign-in expired. Start again."
+      "expired": "Your sign-in expired. Start again.",
+      "usePasskey": "Use a passkey instead"
     },
     "setup": {
       "title": "Set up two-factor sign-in",
@@ -183,8 +186,7 @@
       "start": "Set up a new authenticator",
       "recoveryLeft": "{{count}} recovery codes left.",
       "regenerate": "Generate new recovery codes",
-      "regenerateHint": "Old codes stop working.",
-      "passkeysSoon": "Passkeys will be added here later."
+      "regenerateHint": "Old codes stop working."
     },
     "sessions": {
       "title": "Sessions",
@@ -206,6 +208,20 @@
       "light": "Light",
       "dark": "Dark",
       "system": "Match this device"
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "intro": "A passkey signs you in with your device's lock (fingerprint, face or PIN) instead of your password. It also works as the second step after your password.",
+      "name": "Passkey name",
+      "nameHint": "So you can tell your passkeys apart, for example \"Work laptop\".",
+      "add": "Add a passkey",
+      "added": "Passkey added. We emailed you about it.",
+      "removed": "Passkey removed.",
+      "rename": "Rename",
+      "remove": "Remove",
+      "created": "Added",
+      "synced": "synced across your devices",
+      "unsupported": "Passkeys need a current browser and the app opened at its usual address (a name, not an IP address)."
     }
   },
   "admin": {

@@ -18,6 +18,10 @@ The 6-digit code your authenticator app shows for {{product}} right now. It chan
 
 **Lost your phone?** Choose *Use a recovery code instead* and enter one of the 10 recovery codes you saved when you set up the app. Each code works once. Then set up the app again under **Profile & security**. If you have neither the app nor a recovery code, ask an Admin to reset your two-factor sign-in.
 
+## Passkeys {#passkey}
+
+If you added a passkey on the **Profile & security** page, choose **Sign in with a passkey** and confirm with your fingerprint, face or PIN. You do not need your password or code. After your password, **Use a passkey instead** works in place of the authenticator code.
+
 ## Set up two-factor sign-in {#setup}
 
 Required once, when you first sign in:

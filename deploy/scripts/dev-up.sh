@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command to build and run the whole stack locally for review:  deploy/scripts/dev-up.sh
-# Then open http://127.0.0.1:${TALENT_RESERVOIR_API_PORT:-8480}
+# Then open http://localhost:${TALENT_RESERVOIR_API_PORT:-8480}
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -55,6 +55,6 @@ for _ in $(seq 1 90); do
 done
 scripts/dev-status.sh || true
 echo
-echo "Open $url   ·   email (Mailpit): http://127.0.0.1:${TALENT_RESERVOIR_MAILPIT_PORT:-8025}"
+echo "Open http://localhost:${TALENT_RESERVOIR_API_PORT:-8480}   ·   email (Mailpit): http://127.0.0.1:${TALENT_RESERVOIR_MAILPIT_PORT:-8025}"
 echo "First run: deploy/scripts/dev-cli.sh init-org ... then create-admin (see deploy/README.md)."
 echo "First start: ClamAV downloads its signatures (a few minutes) before clamd turns healthy."

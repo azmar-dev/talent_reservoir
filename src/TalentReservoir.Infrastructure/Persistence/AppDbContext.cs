@@ -102,6 +102,16 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
         base.OnModelCreating(builder); // Identity model first; our configurations rename and extend it.
 
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        // Passkeys (ADR 0021), mapped as Identity schema v3 maps them: the base model does not add them here.
+        builder.Entity<Microsoft.AspNetCore.Identity.IdentityUserPasskey<Guid>>(b =>
+        {
+            b.ToTable("user_passkeys");
+            b.HasKey(p => p.CredentialId);
+            b.Property(p => p.CredentialId).HasMaxLength(1024);
+            b.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).IsRequired().OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(p => p.UserId);
+            b.OwnsOne(p => p.Data).ToJson();
+        });
 
         foreach (var entityType in builder.Model.GetEntityTypes())
         {

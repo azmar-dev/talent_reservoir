@@ -122,11 +122,12 @@ public static class AccountEndpoints
             await users.AccessFailedAsync(user);
             return Problem(StatusCodes.Status400BadRequest, "invalid_code", "That code is not valid. Check the time on your phone and try again.");
         }
+        var passkeys = await users.RemoveAllPasskeysAsync(user); // a new second factor replaces every old one (ADR 0021)
         // Review L7: other sessions end at once (not only at the next stamp check) and the user is told.
         await sessions.RevokeAllAsync(user.Id, current.SessionId, "authenticator_changed", ct);
         var lockToken = await tokens.CreateLockTokenAsync(user, LockPurposes.AuthenticatorChange);
         outbox.Enqueue(user.OrgId, user.Email!, EmailTemplates.AuthenticatorChanged(await OrgDisplayNameAsync(db, user.OrgId, ct), links.LockAccount(user.Id, lockToken)));
-        audit.Record(AuditActions.TwoFactorReenrolled, "user", user.Id.ToString());
+        audit.Record(AuditActions.TwoFactorReenrolled, "user", user.Id.ToString(), new { passkeysRemoved = passkeys });
         await db.SaveChangesAsync(ct);
         await signIn.RefreshSignInAsync(user);
         return TypedResults.Ok(new AuthEndpoints.RecoveryCodesResponse(codes));

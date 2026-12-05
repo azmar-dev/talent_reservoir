@@ -9,7 +9,7 @@ deploy/scripts/dev-down.sh     # stop (data in deploy/.data is kept)
 deploy/scripts/dev-cli.sh ...  # run a talent-reservoir CLI command in the API container
 ```
 
-Open **http://127.0.0.1:8480**. First run, create an organization and its first admin (example values):
+Open **http://localhost:8480** (passkeys need this name; http://127.0.0.1:8480 works for everything else). First run, create an organization and its first admin (example values):
 
 ```bash
 deploy/scripts/dev-cli.sh init-org --name "Demo Organization" --slug demo --time-zone Asia/Baghdad --phone-region IQ

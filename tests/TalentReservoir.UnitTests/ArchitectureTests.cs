@@ -96,6 +96,9 @@ public class ArchitectureTests
             .Where(f => f.Contains($"{Path.DirectorySeparatorChar}TalentReservoir.Api{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => forbidden.IsMatch(File.ReadAllText(f)))
             .Select(f => Path.GetRelativePath(RepoRoot(), f))
+            // Its own Data Protection purpose for the passkey ceremony cookie (ADR 0021): no mail credential in reach.
+            .Where(rel => rel != Path.Combine("src", "TalentReservoir.Api", "Security", "PasskeyCeremony.cs")
+                || File.ReadAllText(Path.Combine(RepoRoot(), rel)).Contains("ConfigOf", StringComparison.Ordinal))
             .ToList();
         Assert.True(offenders.Count == 0, "Mail provider or credential decryption in the API: " + string.Join(", ", offenders));
     }

@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useMe } from "@/api/auth";
+import { addPasskey, passkeysQuery, removePasskey, renamePasskey, type Passkey } from "@/api/passkeys";
 import { api, call, type Schemas } from "@/api/client";
 import { AuthenticatorSetup, RecoveryCodes } from "@/components/authenticator-setup";
 import { Field } from "@/components/field";
@@ -18,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpButton } from "@/help/help-button";
 import { Input, Select } from "@/components/ui/input";
 import { applyServerErrors, formatDateTime, timeZones } from "@/lib/forms";
+import { PasskeyCancelled, passkeysSupported } from "@/lib/webauthn";
 
 export const Route = createFileRoute("/_app/me")({ component: ProfilePage });
 
@@ -49,6 +51,7 @@ function ProfilePage() {
           <EmailSection account={account.data} />
           <PasswordSection />
           <AuthenticatorSection account={account.data} />
+          <PasskeysSection />
           <AppearanceSection />
           <div className="lg:col-span-2">
             <SessionsSection />
@@ -259,10 +262,134 @@ function AuthenticatorSection({ account }: { account: Schemas["AccountResponse"]
             </Button>
             <span className="text-xs text-muted-foreground">{t("me.authenticator.regenerateHint")}</span>
           </div>
-          <p className="text-xs text-muted-foreground">{t("me.authenticator.passkeysSoon")}</p>
         </div>
       )}
     </Section>
+  );
+}
+
+/** Passkeys (ADR 0021): sign in with the device's lock instead of a password, or use one as the second step. */
+function PasskeysSection() {
+  const { t } = useTranslation();
+  const { data: me } = useMe();
+  const stepUp = useStepUp();
+  const queryClient = useQueryClient();
+  const passkeys = useQuery(passkeysQuery);
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const supported = passkeysSupported();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["passkeys"] });
+  const onError = (e: Error) => {
+    if (isCancelled(e) || e instanceof PasskeyCancelled) return;
+    setMessage({ ok: false, text: e.message });
+  };
+  const add = useMutation({
+    mutationFn: () => stepUp(() => addPasskey(name.trim())),
+    onSuccess: async () => {
+      setName("");
+      setMessage({ ok: true, text: t("me.passkeys.added") });
+      await refresh();
+    },
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => stepUp(() => removePasskey(id)),
+    onSuccess: async () => {
+      setMessage({ ok: true, text: t("me.passkeys.removed") });
+      await refresh();
+    },
+    onError,
+  });
+  const list = passkeys.data ?? [];
+  return (
+    <Section help="me.passkeys" title={t("me.passkeys.title")}>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">{t("me.passkeys.intro")}</p>
+        {message && <Alert variant={message.ok ? "success" : undefined}>{message.text}</Alert>}
+        {list.length > 0 && (
+          <ul className="flex flex-col divide-y divide-border" data-testid="passkeys">
+            {list.map((p) => (
+              <PasskeyRow key={p.id} passkey={p} timeZone={me?.timeZone} onRemove={() => remove.mutate(p.id)} removing={remove.isPending} onRenamed={refresh} />
+            ))}
+          </ul>
+        )}
+        {supported ? (
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMessage(null);
+              add.mutate();
+            }}
+          >
+            <Field help="me.passkeys" label={t("me.passkeys.name")} hint={t("me.passkeys.nameHint")}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
+            </Field>
+            <Button className="self-start" type="submit" variant="outline" disabled={add.isPending || name.trim().length === 0}>
+              {t("me.passkeys.add")}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-sm">{t("me.passkeys.unsupported")}</p>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function PasskeyRow({ passkey, timeZone, onRemove, removing, onRenamed }: {
+  passkey: Passkey; timeZone?: string; onRemove: () => void; removing: boolean; onRenamed: () => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(passkey.name);
+  const rename = useMutation({
+    mutationFn: () => renamePasskey(passkey.id, name.trim()),
+    onSuccess: async () => {
+      setEditing(false);
+      await onRenamed();
+    },
+  });
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+      {editing ? (
+        <form
+          className="flex flex-1 flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            rename.mutate();
+          }}
+        >
+          <Field help="me.passkeys" label={t("me.passkeys.name")} error={rename.error?.message}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus />
+          </Field>
+          <Button size="sm" type="submit" disabled={rename.isPending || name.trim().length === 0}>
+            {t("common.save")}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
+            {t("common.cancel")}
+          </Button>
+        </form>
+      ) : (
+        <>
+          <div className="min-w-0">
+            <p className="truncate font-medium">{passkey.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("me.passkeys.created")}: {formatDateTime(passkey.createdAt, timeZone)}
+              {passkey.backedUp && <> · {t("me.passkeys.synced")}</>}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              {t("me.passkeys.rename")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onRemove} disabled={removing}>
+              {t("me.passkeys.remove")}
+            </Button>
+          </div>
+        </>
+      )}
+    </li>
   );
 }
 

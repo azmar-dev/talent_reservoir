@@ -34,6 +34,7 @@ public static class IdentitySetup
                 o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 o.SignIn.RequireConfirmedEmail = false; // invites prove ownership of the address
                 o.Tokens.AuthenticatorIssuer = Domain.ProductInfo.Name;
+                o.Stores.SchemaVersion = IdentitySchemaVersions.Version3; // user_passkeys (ADR 0021)
             })
             .AddEntityFrameworkStores<AppDbContext>()
             .AddUserStore<AppUserStore>()

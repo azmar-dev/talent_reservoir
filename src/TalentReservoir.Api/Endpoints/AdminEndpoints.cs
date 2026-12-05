@@ -98,9 +98,11 @@ public static class AdminEndpoints
         var user = await directory.FindAsync(id, ct);
         if (user is null) return TypedResults.NotFound();
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct); // every factor goes, with its audit entry, or none (review L4)
         await users.SetTwoFactorEnabledAsync(user, false);
         await users.RemoveAuthenticationTokenAsync(user, "[AspNetUserStore]", "AuthenticatorKey");
         await users.RemoveAuthenticationTokenAsync(user, "[AspNetUserStore]", "RecoveryCodes");
+        await users.RemoveAllPasskeysAsync(user); // a reset resets every second factor (ADR 0021)
         await users.UpdateSecurityStampAsync(user);
         await sessions.RevokeAllAsync(user.Id, keep: null, "2fa_reset_by_admin", ct);
         // The user gets a single-use setup link (new password + new authenticator): the old password alone
@@ -109,6 +111,7 @@ public static class AdminEndpoints
         outbox.Enqueue(user.OrgId, user.Email!, EmailTemplates.AccountSetup(await OrgDisplayNameAsync(db, user.OrgId, ct), setup.Link!, setup.ExpiresAt!.Value));
         audit.Record(AuditActions.TwoFactorResetByAdmin, "user", user.Id.ToString(), new { setupLinkId = setup.InviteId });
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return TypedResults.NoContent();
     }
 

@@ -18,7 +18,14 @@
 
 - TOTP (RFC 6238) via Identity's authenticator support. The QR code is rendered server-side. Provide 10 single-use recovery codes, shown once and stored hashed.
 - Mandatory for every user; no "remember this device" (every sign-in needs the second factor, ADR 0006).
-- **Passkeys (WebAuthn)** come in a later phase as an additional factor or passwordless option, using .NET 10 Identity passkey support. Design the UI's security page to accommodate it.
+- **Passkeys (WebAuthn)** (Phase 12, ADR 0021), with .NET 10 Identity's passkey handler:
+  - They work for passwordless sign-in and as the second step after the password. TOTP and recovery codes stay available.
+  - User verification is required (PIN or biometric), credentials are discoverable, and attestation is `none`.
+  - The RP ID is the `PUBLIC_URL` host, and the origin must equal the `PUBLIC_URL` origin. At an IP address, passkeys are unavailable (409).
+  - Adding or removing one needs step-up, is audited (`user.passkey.added` / `user.passkey.removed`) and emails the user with a lock link. The limit is 10 per user.
+  - The ceremony state lives in a 5-minute, Data-Protected, single-use cookie.
+  - A failed second-step passkey counts toward lockout.
+  - The admin 2FA reset, a self-lock ("this wasn't me"), a forgotten-password reset and authenticator re-enrolment all remove every passkey. A routine password change keeps them.
 
 ## 4. Sessions
 

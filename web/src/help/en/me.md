@@ -50,6 +50,19 @@ At least **12 characters**; very common passwords are refused. A long phrase of 
 
 **Recovery codes** let you sign in when you do not have your phone. The page shows how many are left. **Generate new recovery codes** gives you 10 new ones; the old ones stop working, so save the new ones right away.
 
+## Passkeys {#passkeys}
+
+A **passkey** lets you sign in with your device's own lock (fingerprint, face or PIN) instead of typing your password and code. It is stored on your laptop, phone or security key, or in your password manager, and only works on this app's address, so a fake sign-in page cannot use it.
+
+- **Add a passkey**: type a name you will recognise (for example "Work laptop"), then follow your browser's prompt. You confirm it's you first. We email you whenever a passkey is added or removed. You can keep up to 10.
+- **Rename** changes only the name you see here.
+- **Remove** stops that passkey from signing in. Do this if you lose the device.
+- **Synced** means your browser or password manager copies the passkey to your other devices.
+
+Your password and authenticator app keep working. Your passkeys are removed when you lock your account with a "this wasn't me" link, reset a forgotten password, set up a new authenticator app, or when an administrator resets your two-factor sign-in. After that, add them again.
+
+Passkeys need the app opened at its usual name (not an IP address). If you see "Passkeys need a current browser…", ask your administrator which address to use.
+
 ## Sessions {#sessions}
 
 Every device and browser signed in to your account, with where and when it was last active. **Sign out** ends one session at once; **Sign out all other sessions** ends all but this one. Use it if you signed in on a shared computer, or see a session you do not recognise (and then change your password).

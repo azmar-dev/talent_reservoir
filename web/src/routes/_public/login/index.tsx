@@ -6,12 +6,15 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { onAuthChanged } from "@/api/auth";
+import { signInWithPasskey } from "@/api/passkeys";
 import { api, call } from "@/api/client";
 import { Field } from "@/components/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { HelpButton } from "@/help/help-button";
 import { safeRedirect } from "@/lib/redirect";
+import { PasskeyCancelled, passkeysSupported } from "@/lib/webauthn";
 
 const search = z.object({ redirect: z.string().optional() });
 
@@ -42,6 +45,16 @@ function LoginPage() {
     },
     onError: (e) => setFormError(e.message),
   });
+  const passkey = useMutation({
+    mutationFn: signInWithPasskey,
+    onSuccess: async () => {
+      await onAuthChanged(queryClient);
+      await navigate({ href: safeRedirect(redirect) });
+    },
+    onError: (e) => {
+      if (!(e instanceof PasskeyCancelled)) setFormError(e.message);
+    },
+  });
 
   return (
     <form
@@ -63,6 +76,26 @@ function LoginPage() {
       <Button type="submit" disabled={login.isPending}>
         {t("auth.login.submit")}
       </Button>
+      {passkeysSupported() && (
+        <>
+          <p className="text-center text-xs text-muted-foreground">{t("auth.login.or")}</p>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              disabled={passkey.isPending}
+              onClick={() => {
+                setFormError(null);
+                passkey.mutate();
+              }}
+            >
+              {t("auth.login.passkey")}
+            </Button>
+            <HelpButton topic="account.passkey" label={t("auth.login.passkey")} />
+          </div>
+        </>
+      )}
       <Link to="/forgot-password" className="text-center text-sm text-muted-foreground underline-offset-4 hover:underline">
         {t("auth.login.forgot")}
       </Link>

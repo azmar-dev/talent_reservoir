@@ -27,6 +27,8 @@ public static class AuthSetup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentRequest, HttpCurrentRequest>();
         services.AddTalentReservoirIdentity();
+        services.Configure<IdentityPasskeyOptions>(o => PasskeyCeremony.Configure(o, settings)); // ADR 0021
+        services.AddSingleton<PasskeyCeremony>();
 
         services.ConfigureApplicationCookie(o =>
         {

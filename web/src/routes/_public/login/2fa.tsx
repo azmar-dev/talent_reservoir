@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { onAuthChanged } from "@/api/auth";
+import { secondStepWithPasskey } from "@/api/passkeys";
 import { api, ApiError, call } from "@/api/client";
 import { Field } from "@/components/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeRedirect } from "@/lib/redirect";
+import { PasskeyCancelled, passkeysSupported } from "@/lib/webauthn";
 
 export const Route = createFileRoute("/_public/login/2fa")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -37,6 +39,19 @@ function SecondFactorPage() {
       if (e instanceof ApiError && e.code === "two_factor_expired") setExpired(true);
       setError(e.message);
       setValue("");
+    },
+  });
+
+  const passkey = useMutation({
+    mutationFn: secondStepWithPasskey,
+    onSuccess: async () => {
+      await onAuthChanged(queryClient);
+      await navigate({ href: safeRedirect(redirect) });
+    },
+    onError: (e) => {
+      if (e instanceof PasskeyCancelled) return;
+      if (e instanceof ApiError && e.code === "two_factor_expired") setExpired(true);
+      setError(e.message);
     },
   });
 
@@ -85,6 +100,19 @@ function SecondFactorPage() {
       >
         {useRecovery ? t("auth.twoFactor.useCode") : t("auth.twoFactor.useRecovery")}
       </Button>
+      {passkeysSupported() && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={passkey.isPending}
+          onClick={() => {
+            setError(null);
+            passkey.mutate();
+          }}
+        >
+          {t("auth.twoFactor.usePasskey")}
+        </Button>
+      )}
     </form>
   );
 }

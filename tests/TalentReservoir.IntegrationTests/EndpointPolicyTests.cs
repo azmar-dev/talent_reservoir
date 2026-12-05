@@ -19,6 +19,7 @@ public sealed class EndpointPolicyTests(PostgresFixture pg) : IDisposable
         "GET /health/live", "GET /health/ready", "GET /api/system/info", "GET /api/antiforgery", "GET /api/branding/", "GET /api/branding/images/{id:guid}",
         "POST /api/auth/login", "POST /api/auth/login/2fa", "POST /api/auth/invites/inspect", "POST /api/auth/invites/accept",
         "POST /api/auth/password/forgot", "POST /api/auth/password/reset", "POST /api/auth/email/confirm", "POST /api/auth/lock",
+        "POST /api/auth/passkey/options", "POST /api/auth/passkey", "POST /api/auth/login/2fa/passkey/options", "POST /api/auth/login/2fa/passkey",
         "GET /openapi/{documentName}.json",
         "* /api/{**rest}", "GET,HEAD {*path:nonfile}",
     ];

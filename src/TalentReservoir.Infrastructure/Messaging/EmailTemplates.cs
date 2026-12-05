@@ -59,6 +59,21 @@ public static class EmailTemplates
         "If this wasn't you, lock your account now with this link and contact your administrator:",
         lockLink, "If it was you, no action is needed.");
 
+    /// <summary>A passkey was added to the account (ADR 0021). The passkey's name is the user's own label.</summary>
+    public static RenderedEmail PasskeyAdded(string orgName, string passkeyName, string lockLink) => Build(
+        "passkey_added",
+        $"A passkey was added to your {ProductInfo.Name} account",
+        $"A passkey named \"{passkeyName}\" can now sign in to your {orgName} account.",
+        "If this wasn't you, lock your account now with this link and contact your administrator:",
+        lockLink, "If it was you, no action is needed.");
+
+    public static RenderedEmail PasskeyRemoved(string orgName, string passkeyName, string lockLink) => Build(
+        "passkey_removed",
+        $"A passkey was removed from your {ProductInfo.Name} account",
+        $"The passkey named \"{passkeyName}\" can no longer sign in to your {orgName} account.",
+        "If this wasn't you, lock your account now with this link and contact your administrator:",
+        lockLink, "If it was you, no action is needed.");
+
     /// <summary>To the org's Admins when a connected Facebook or LinkedIn page stops accepting posts (doc 07 §3).</summary>
     public static RenderedEmail SocialDisconnected(string orgName, string channel, string link) => Build(
         "social_disconnected",
