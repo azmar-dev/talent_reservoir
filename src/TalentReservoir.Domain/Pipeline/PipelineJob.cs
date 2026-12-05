@@ -46,10 +46,26 @@ public static class PipelineKinds
     /// <summary>Backlog AI attribution of an unassigned backlog application (doc 03 §7, entity: application).</summary>
     public const string ApplicationAttribute = "application.attribute";
 
+    /// <summary>Exchange an OAuth code (or a chosen Facebook Page) for tokens (entity: social account, ADR 0017).</summary>
+    public const string SocialConnect = "social.connect";
+
+    /// <summary>Daily health check of a connected channel; LinkedIn token refresh (entity: social account, doc 07 §3).</summary>
+    public const string SocialCheck = "social.check";
+
+    /// <summary>Write a job post's text with the AI, or the fixed template (entity: job post, doc 07 §2).</summary>
+    public const string PostWrite = "post.write";
+
+    /// <summary>Have the extractor draw a job post's card image (entity: job post, ADR 0017).</summary>
+    public const string PostRender = "post.render";
+
+    /// <summary>Publish a job post to its channel. Never retried after the request was sent (entity: job post).</summary>
+    public const string PostPublish = "post.publish";
+
     public static readonly IReadOnlyList<string> All =
     [
         MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
         CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll, ApplicationAttribute,
+        SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish,
     ];
 
     /// <summary>

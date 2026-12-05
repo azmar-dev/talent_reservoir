@@ -96,6 +96,28 @@ public static partial class PostRules
         _ => ("We're hiring", "Job ID", "Apply"),
     };
 
+    /// <summary>The employment type on the card, in the post's language.</summary>
+    public static string EmploymentTypeLabel(string lang, Jobs.EmploymentType type) => (lang, type) switch
+    {
+        ("ar", Jobs.EmploymentType.FullTime) => "دوام كامل",
+        ("ar", Jobs.EmploymentType.PartTime) => "دوام جزئي",
+        ("ar", Jobs.EmploymentType.Contract) => "عقد",
+        ("ar", Jobs.EmploymentType.Temporary) => "مؤقت",
+        ("ar", Jobs.EmploymentType.Internship) => "تدريب",
+        ("ckb", Jobs.EmploymentType.FullTime) => "کاتی تەواو",
+        ("ckb", Jobs.EmploymentType.PartTime) => "کاتی بەشێک",
+        ("ckb", Jobs.EmploymentType.Contract) => "گرێبەست",
+        ("ckb", Jobs.EmploymentType.Temporary) => "کاتی",
+        ("ckb", Jobs.EmploymentType.Internship) => "ڕاهێنان",
+        (_, Jobs.EmploymentType.FullTime) => "Full time",
+        (_, Jobs.EmploymentType.PartTime) => "Part time",
+        (_, Jobs.EmploymentType.Contract) => "Contract",
+        (_, Jobs.EmploymentType.Temporary) => "Temporary",
+        _ => "Internship",
+    };
+
+    public static string LanguageName(string lang) => lang switch { "ar" => "Arabic", "ckb" => "Kurdish (Sorani, Arabic script)", _ => "English" };
+
     /// <summary>A Page address or a manually made post's address: https on the channel's own domain only.</summary>
     public static bool IsChannelUrl(SocialChannel channel, string? url)
     {

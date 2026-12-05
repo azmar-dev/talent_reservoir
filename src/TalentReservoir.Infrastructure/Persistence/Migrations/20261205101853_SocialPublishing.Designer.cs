@@ -14,7 +14,7 @@ using TalentReservoir.Infrastructure.Persistence;
 namespace TalentReservoir.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261205100531_SocialPublishing")]
+    [Migration("20261205101853_SocialPublishing")]
     partial class SocialPublishing
     {
         /// <inheritdoc />
@@ -3077,6 +3077,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ScheduledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at");
+
+                    b.Property<DateTimeOffset?>("SendStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("send_started_at");
 
                     b.Property<string>("Status")
                         .IsRequired()

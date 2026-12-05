@@ -26,6 +26,7 @@ public class SchemaTranslationTests
     [InlineData("fit_assessment.v1")]
     [InlineData("job_attribution.v1")]
     [InlineData("provider_test.v1")]
+    [InlineData("post_text.v1")]
     public void Gemini_schemas_use_only_the_openapi_subset(string name)
     {
         var schema = SchemaLibrary.For(name, SchemaDialect.Gemini, new SchemaSupport(false, true)).Schema;
@@ -43,6 +44,7 @@ public class SchemaTranslationTests
     [InlineData("cv_extraction.v1")]
     [InlineData("fit_assessment.v1")]
     [InlineData("job_attribution.v1")]
+    [InlineData("post_text.v1")]
     public void Openai_strict_schemas_require_every_property_and_forbid_others(string name)
     {
         var schema = SchemaLibrary.For(name, SchemaDialect.OpenAiStrict, new SchemaSupport(true, true)).Schema;

@@ -50,6 +50,9 @@ public sealed class TalentReservoirSettings
     public Uri GraphApiUrl { get; init; } = new("https://graph.microsoft.com/v1.0/");
     public Uri GraphLoginUrl { get; init; } = new("https://login.microsoftonline.com/");
 
+    /// <summary>Facebook and LinkedIn endpoints and versions (doc 07, ADR 0017). Server config only; tests point them at fakes.</summary>
+    public SocialSettings Social { get; init; } = new();
+
     /// <summary>How often each enabled mail source is polled (doc 03 §1.1; default 60 s).</summary>
     public TimeSpan MailPollInterval { get; init; } = TimeSpan.FromSeconds(60);
 
@@ -94,6 +97,16 @@ public sealed class TalentReservoirSettings
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
             GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),
             GraphLoginUrl = Get("GRAPH_LOGIN_URL") is { Length: > 0 } loginUrl ? new Uri(loginUrl.TrimEnd('/') + "/") : new Uri("https://login.microsoftonline.com/"),
+            Social = new SocialSettings
+            {
+                FacebookGraphUrl = Get("FACEBOOK_GRAPH_URL") is { Length: > 0 } fbg ? new Uri(fbg.TrimEnd('/') + "/") : new SocialSettings().FacebookGraphUrl,
+                FacebookDialogUrl = Get("FACEBOOK_DIALOG_URL") is { Length: > 0 } fbd ? new Uri(fbd.TrimEnd('/') + "/") : new SocialSettings().FacebookDialogUrl,
+                FacebookGraphVersion = Get("FACEBOOK_GRAPH_VERSION") is { Length: > 0 } fbv && SocialSettings.IsGraphVersion(fbv) ? fbv : new SocialSettings().FacebookGraphVersion,
+                LinkedInApiUrl = Get("LINKEDIN_API_URL") is { Length: > 0 } lia ? new Uri(lia.TrimEnd('/') + "/") : new SocialSettings().LinkedInApiUrl,
+                LinkedInAuthUrl = Get("LINKEDIN_AUTH_URL") is { Length: > 0 } lio ? new Uri(lio.TrimEnd('/') + "/") : new SocialSettings().LinkedInAuthUrl,
+                LinkedInVersion = Get("LINKEDIN_VERSION") is { Length: > 0 } liv && SocialSettings.IsLinkedInVersion(liv) ? liv : new SocialSettings().LinkedInVersion,
+                LinkedInApiEnabled = string.Equals(Get("LINKEDIN_API"), "true", StringComparison.OrdinalIgnoreCase),
+            },
             MailPollInterval = int.TryParse(Get("MAIL_POLL_SECONDS"), out var poll) && poll >= 15 ? TimeSpan.FromSeconds(poll) : TimeSpan.FromSeconds(60),
             Pipeline = new Pipeline.PipelineSettings(
                 Workers(Get("PIPELINE_LIST_WORKERS"), Infrastructure.Pipeline.PipelineSettings.Default.ListWorkers),

@@ -13,6 +13,7 @@ public static class SystemJobs
     {
         // Filled from Phase 3 on, e.g. "src/TalentReservoir.Worker/Pipeline/PipelineJobClaimer.cs".
         "src/TalentReservoir.Infrastructure/Llm/LlmBatchOrgs.cs", // org ids with batch work only; each org is then processed under its tenant (ADR 0015)
+        "src/TalentReservoir.Infrastructure/Social/SocialDue.cs", // org ids with due scheduled posts or channel checks only; each org is then handled under its tenant (ADR 0017)
     };
 
     /// <summary>

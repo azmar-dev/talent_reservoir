@@ -3075,6 +3075,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at");
 
+                    b.Property<DateTimeOffset?>("SendStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("send_started_at");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(14)

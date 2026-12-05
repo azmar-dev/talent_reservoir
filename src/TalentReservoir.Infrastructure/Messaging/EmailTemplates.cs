@@ -58,6 +58,14 @@ public static class EmailTemplates
         "If this wasn't you, lock your account now with this link and contact your administrator:",
         lockLink, "If it was you, no action is needed.");
 
+    /// <summary>To the org's Admins when a connected Facebook or LinkedIn page stops accepting posts (doc 07 §3).</summary>
+    public static RenderedEmail SocialDisconnected(string orgName, string channel, string link) => Build(
+        "social_disconnected",
+        $"{channel} posting stopped working in {ProductInfo.Name}",
+        $"{ProductInfo.Name} for {orgName} can no longer post to the {channel} page: the connection was refused. Posts for {channel} are now made by hand until it is connected again.",
+        "Reconnect the page here:",
+        link, "You receive this because you are an administrator.");
+
     private static RenderedEmail Build(string kind, string subject, string intro, string action, string link, string footer)
     {
         var text = $"{intro}\n\n{action}\n{link}\n\n{footer}\n";

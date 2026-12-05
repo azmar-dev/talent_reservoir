@@ -41,6 +41,12 @@ public sealed class JobPost : IOrgScoped, IAuditedEntity
     public string? TextPromptVersion { get; set; }
 
     public DateTimeOffset? ScheduledAt { get; set; }
+
+    /// <summary>
+    /// Set just before the Worker sends the post. Publishing is not idempotent (Facebook and LinkedIn would post
+    /// twice), so a run that finds this set after an interruption marks the post Failed instead of sending again.
+    /// </summary>
+    public DateTimeOffset? SendStartedAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
     public string? ExternalId { get; set; }
     public string? ExternalUrl { get; set; }

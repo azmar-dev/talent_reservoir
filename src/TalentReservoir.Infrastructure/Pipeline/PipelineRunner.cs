@@ -30,6 +30,11 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.SearchReindex => 1,
         PipelineKinds.SearchRebuildAll => 1,
         PipelineKinds.ApplicationAttribute => 2, // provider rate limits decide the real pace
+        PipelineKinds.SocialConnect => 1,
+        PipelineKinds.SocialCheck => 1,
+        PipelineKinds.PostWrite => 1,
+        PipelineKinds.PostRender => 1,          // the extractor's image slot takes one at a time
+        PipelineKinds.PostPublish => 1,
         _ => 0,
     };
 }

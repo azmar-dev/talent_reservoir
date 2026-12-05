@@ -97,4 +97,17 @@ public static class AuditActions
     public const string BacklogMapped = "backlog.mapped";
     public const string BacklogAttributionRequested = "backlog.attribution_requested";
     public const string ApplicationAttributed = "application.attributed";
+    public const string SocialSettingsChanged = "social.settings_changed";
+    public const string SocialConnectStarted = "social.connect_started";
+    public const string SocialConnected = "social.connected";
+    public const string SocialConnectFailed = "social.connect_failed";
+    public const string SocialDisconnected = "social.disconnected";
+    public const string SocialCheckFailed = "social.check_failed";
+    public const string JobPostCreated = "job_post.created";
+    public const string JobPostPublishRequested = "job_post.publish_requested";
+    public const string JobPostScheduled = "job_post.scheduled";
+    public const string JobPostPublished = "job_post.published";
+    public const string JobPostFailed = "job_post.failed";
+    public const string JobPostMarkedPosted = "job_post.marked_posted";
+    public const string JobPostDeleted = "job_post.deleted";
 }

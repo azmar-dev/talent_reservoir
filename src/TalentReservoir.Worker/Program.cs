@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Social;
 using TalentReservoir.Infrastructure.Pipeline;
 using TalentReservoir.Infrastructure;
 using TalentReservoir.Infrastructure.Configuration;
@@ -29,6 +30,8 @@ builder.Services.AddThreatPipeline(settings.Pipeline);
 builder.Services.AddHostedService<PipelineService>();
 builder.Services.AddHostedService<LlmBatchService>();
 builder.Services.AddHostedService<SearchIndexerService>();
+builder.Services.AddSocialPublishing();
+builder.Services.AddHostedService<SocialService>();
 
 await builder.Build().RunAsync();
 return 0;

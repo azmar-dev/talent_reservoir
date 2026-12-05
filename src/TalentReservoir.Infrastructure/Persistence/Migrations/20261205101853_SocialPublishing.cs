@@ -29,6 +29,7 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     text_model = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     text_prompt_version = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                     scheduled_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    send_started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     published_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     external_id = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     external_url = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
