@@ -13,6 +13,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ function JobPage() {
             <span className="font-mono" data-testid="job-code">
               {j.code}
             </span>
+            <HelpButton topic="job.status" label={t("jobs.columns.status")} />
             <Badge variant={statusVariant(j.status as JobStatus)} data-testid="job-status">
               {t(`jobs.status.${j.status}`)}
             </Badge>
@@ -63,7 +65,7 @@ function JobPage() {
         </div>
         {staff && <StatusActions job={j} />}
       </div>
-      <nav role="tablist" aria-label={t("jobs.tabs.label")} className="flex gap-1 border-b border-border">
+      <nav role="tablist" aria-label={t("jobs.tabs.label")} className="flex items-center gap-1 border-b border-border">
         {(["details", "applicants"] as const).map((x) => (
           <Link
             key={x}
@@ -78,6 +80,7 @@ function JobPage() {
             {t(`jobs.tabs.${x}`)}
           </Link>
         ))}
+        <HelpButton topic="job.applicants" label={t("jobs.tabs.applicants")} className="ms-1" />
       </nav>
       {tab === "applicants" ? (
         <ApplicantsBoard jobId={j.id} staff={staff} />
@@ -164,7 +167,9 @@ function CodeCard({ job }: { job: JobDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("jobs.code.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("jobs.code.title")} <HelpButton topic="job.code" label={t("jobs.code.title")} />
+          </CardTitle>
         <p className="text-sm text-muted-foreground">{t("jobs.code.hint")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm">
@@ -188,9 +193,11 @@ function SubjectTester() {
   const [subject, setSubject] = useState("");
   const test = useMutation({ mutationFn: (s: string) => call(() => api.POST("/api/jobs/match-subject", { body: { subject: s } })) });
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{t("jobs.tester.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("jobs.tester.title")} <HelpButton topic="job.tester" label={t("jobs.tester.title")} />
+          </CardTitle>
         <p className="text-sm text-muted-foreground">{t("jobs.tester.hint")}</p>
       </CardHeader>
       <CardContent>
@@ -248,9 +255,11 @@ function AccessCard({ jobId }: { jobId: string }) {
   const ineligible = access.data?.ineligible ?? [];
 
   return (
-    <Card>
+    <Card data-help-scope>
       <CardHeader>
-        <CardTitle>{t("jobs.access.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-1">
+            {t("jobs.access.title")} <HelpButton topic="job.access" label={t("jobs.access.title")} />
+          </CardTitle>
         <p className="text-sm text-muted-foreground">{t("jobs.access.hint")}</p>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

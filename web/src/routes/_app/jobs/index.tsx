@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { HelpButton } from "@/help/help-button";
 import { Table, Td, Th } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,8 @@ function JobsPage() {
           </Button>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3" data-help-scope>
+        <HelpButton topic="jobs.status" label={t("jobs.columns.status")} />
         <div role="tablist" aria-label={t("jobs.columns.status")} className="flex flex-wrap gap-1 rounded-md bg-muted p-1">
           {[undefined, ...JOB_STATUSES].map((s) => (
             <button

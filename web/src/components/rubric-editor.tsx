@@ -7,6 +7,7 @@ import type { JobDetail } from "@/api/jobs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HelpButton } from "@/help/help-button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -84,7 +85,9 @@ export function RubricEditor({ job, canEdit }: { job: JobDetail; canEdit: boolea
     <Card data-testid="rubric-editor">
       <CardHeader>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <CardTitle>{t("jobs.rubric.title")}</CardTitle>
+          <CardTitle className="flex items-center gap-1">
+            {t("jobs.rubric.title")} <HelpButton topic="job.rubric" label={t("jobs.rubric.title")} />
+          </CardTitle>
           <span className="text-xs text-muted-foreground">
             {t("jobs.rubric.version", { version: base })} · {t("jobs.rubric.summary", { count: rubric.criteria.length, weight: totalWeight(rubric) })}
             {dirty && <span className="ms-2 font-medium text-foreground">· {t("jobs.rubric.unsaved")}</span>}
@@ -172,9 +175,12 @@ function CriterionRow({
 
   const control = (name: string, label: string, node: ReactElement<Record<string, unknown>>, wide = false) => (
     <div className={wide ? "flex min-w-48 flex-[2] flex-col gap-1" : "flex min-w-32 flex-1 flex-col gap-1"}>
-      <Label htmlFor={`${id}-${name}`} className="text-xs">
-        {label}
-      </Label>
+      <div className="flex items-center gap-1">
+        <Label htmlFor={`${id}-${name}`} className="text-xs">
+          {label}
+        </Label>
+        <HelpButton topic={`job.criterion-${name === "value" ? kind : name}`} label={label} />
+      </div>
       {cloneElement(node, { id: `${id}-${name}`, disabled: readOnly, "aria-invalid": errors[name] ? true : undefined })}
       {errors[name] && <p className="text-xs text-danger">{errors[name]}</p>}
     </div>
@@ -251,6 +257,7 @@ function CriterionRow({
         <label className="flex h-9 items-center gap-2 text-sm">
           <input type="checkbox" checked={knockout} disabled={readOnly || c.importance !== "must"} onChange={(e) => onKnockout(e.target.checked)} />
           {t("jobs.rubric.knockout")}
+          <HelpButton topic="job.criterion-knockout" label={t("jobs.rubric.knockout")} />
         </label>
         {!readOnly && (
           <div className="ms-auto flex gap-1">

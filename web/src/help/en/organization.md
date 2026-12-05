@@ -12,15 +12,15 @@ The short name shown in the header, on the sign-in page and in emails, for examp
 
 ## Careers email {#careersEmail}
 
-The address applicants send their CVs to, for example `careers@example.com`. It appears in job posts next to the Job ID ("send your CV to … with HR-2026-014 in the subject").
+The address applicants send their CVs to, for example `careers@example.com`. It appears in job posts next to the Job ID ("send your CV to … with HR-2026-0014-B in the subject").
 
 It should be one of the mailboxes connected under **Mail sources**, otherwise CVs sent to it are never read.
 
 ## Job code prefix {#jobCodePrefix}
 
-The letters at the start of every Job ID, 2–6 capital letters. With `HR`, jobs get IDs like `HR-2026-001`, `HR-2026-002` … numbered per year.
+The letters at the start of every Job ID, 2–6 capital letters. With `HR`, jobs get IDs like `HR-2026-0001-I`, `HR-2026-0002-G` …: the prefix, the year, a number counted per year, and a **check character** that lets {{product}} notice a mistyped ID.
 
-Applicants put the Job ID in their email subject, so {{product}} knows which job a CV is for. Changing the prefix affects **new** jobs only; existing Job IDs keep working.
+Applicants put the Job ID in their email subject, so {{product}} knows which job a CV is for. Changing the prefix affects **new** jobs only; existing Job IDs, and emails that use them, keep working.
 
 ## Default time zone {#timeZone}
 

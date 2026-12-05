@@ -247,7 +247,7 @@
       "careersEmail": "Careers email",
       "careersEmailHint": "Applicants send CVs here; shown in job posts.",
       "jobCodePrefix": "Job code prefix",
-      "jobCodePrefixHint": "2–6 capital letters, e.g. HR → HR-2026-001.",
+      "jobCodePrefixHint": "2–6 capital letters, e.g. HR → HR-2026-0001-I.",
       "timeZone": "Default time zone",
       "phoneRegion": "Default phone region",
       "phoneRegionHint": "Two-letter country code used to read local phone numbers, e.g. IQ.",

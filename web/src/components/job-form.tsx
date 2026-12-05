@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { dateOnly, EMPLOYMENT_TYPES, fromDateInput, SENIORITIES, type JobDetail, type JobRequest } from "@/api/jobs";
 import { Field } from "@/components/field";
+import { HelpButton } from "@/help/help-button";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -149,7 +150,9 @@ export function JobForm({
           <label className="flex items-start gap-2 text-sm md:col-span-2">
             <input type="checkbox" className="mt-1" {...form.register("legacy")} />
             <span>
-              <span className="font-medium">{t("jobs.fields.legacy")}</span>
+              <span className="flex items-center gap-1 font-medium">
+                {t("jobs.fields.legacy")} <HelpButton topic="job.legacy" label={t("jobs.fields.legacy")} />
+              </span>
               <span className="block text-xs text-muted-foreground">{t("jobs.fields.legacyHint")}</span>
             </span>
           </label>

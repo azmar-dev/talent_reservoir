@@ -42,7 +42,7 @@ export function ApplicantsBoard({ jobId, staff }: { jobId: string; staff: boolea
     <div className="flex flex-col gap-2">
       {!staff && <p className="text-sm text-muted-foreground">{t("board.suggestHint")}</p>}
       {move.isError && <Alert>{move.error.message}</Alert>}
-      <div className="flex gap-3 overflow-x-auto pb-2" data-testid="applicants-board">
+      <div className="flex gap-3 overflow-x-auto pb-2" data-testid="applicants-board" data-help-scope>
         {STAGES.map((stage, i) => (
           <section key={stage} aria-label={t(`stage.${stage}`)} className="flex w-64 shrink-0 flex-col gap-2 rounded-lg bg-muted p-2" data-testid={`column-${stage}`}>
             <h3 className="flex items-center justify-between px-1 text-sm font-medium">
