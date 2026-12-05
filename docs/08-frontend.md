@@ -91,3 +91,23 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
   - file lifecycle and allowed networks in settings (Phase 11);
   - Playwright for the email change flow and ManualOnly posting (Phases 1 and 10 specs).
 
+## In-context help (Phase 9b, ADR 0016)
+
+- **Where it shows:** a "?" (`HelpButton`) sits beside every field and every control that could be unclear. `Field` requires a `help` topic (`"<page>.<section>"`, or `null`). The header's **Help** button, and the one on the sign-in pages, open help for the current page.
+- **The sidebar** (`help-sidebar.tsx`):
+  - sits at the end edge, at most half the page wide;
+  - is not modal, so the page stays usable beside it;
+  - opens at the clicked field's section and highlights it;
+  - guide links open inside it, with **Back**;
+  - Esc returns focus to the "?" that opened it.
+- **Content:**
+  - one Markdown file per page in `web/src/help/en`, plus step-by-step guides in `en/guides`;
+  - `## Title {#id}` marks a section, and `{{product}}` stands for the product name;
+  - only `https://`, `guide:` and `#` links, and images under `/help/`.
+- **Images:**
+  - diagrams are hand-written SVG in `web/public/help/diagrams`;
+  - screenshots in `web/public/help/screens` are regenerated with `cd tests/e2e && pnpm screens`, on synthetic data.
+- **Tests:**
+  - `src/help/coverage.test.ts` checks that topics, sections, pages, links and images all resolve;
+  - the e2e test `help.spec.ts` fails if a visible input has no "?" beside it or no `data-help-scope` block around it.
+

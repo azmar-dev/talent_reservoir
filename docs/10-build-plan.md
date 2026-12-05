@@ -110,6 +110,8 @@ Work strictly in order. Each phase ends with its acceptance criteria passing, a 
 - **Language:** English only for now, through i18n.
 - **Content:** help text lives in versioned content files, not in components, and is company-agnostic (rule 15). The sidebar is keyboard accessible and opens at the field whose "?" was clicked.
 
+**As built (ADR 0016):** content in `web/src/help/en/*.md` with a small safe renderer; guides for Microsoft 365 / Entra, Gemini and OpenAI-compatible providers. The Gmail guide ships with the Gmail connector (Phase 12), because until then there is nothing to configure; the Facebook and LinkedIn guides ship with Phase 10.
+
 **Accept:**
 - Every form field and setting has a "?" with help text.
 - Every external-setup flow (Graph, Gmail, each AI provider kind) has a step-by-step guide.

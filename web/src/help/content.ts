@@ -50,13 +50,12 @@ export function parseDoc(id: string, source: string): HelpDoc {
 
 const fileId = (path: string) => path.replace(/^.*\//, "").replace(/\.md$/, "");
 
-export const helpPages: Record<string, HelpDoc> = Object.fromEntries(
-  Object.entries(pageFiles).map(([path, src]) => [fileId(path), parseDoc(fileId(path), src)]),
-);
+// Null-prototype maps: "constructor" or "__proto__" as an id finds nothing (security review L2).
+const table = (entries: [string, HelpDoc][]): Record<string, HelpDoc> => Object.assign(Object.create(null) as Record<string, HelpDoc>, Object.fromEntries(entries));
 
-export const helpGuides: Record<string, HelpDoc> = Object.fromEntries(
-  Object.entries(guideFiles).map(([path, src]) => [fileId(path), parseDoc(fileId(path), src)]),
-);
+export const helpPages = table(Object.entries(pageFiles).map(([path, src]) => [fileId(path), parseDoc(fileId(path), src)]));
+
+export const helpGuides = table(Object.entries(guideFiles).map(([path, src]) => [fileId(path), parseDoc(fileId(path), src)]));
 
 /** "sources.address" → the Mail sources page, scrolled to the address field. */
 export function resolveTopic(topic: string): { page: HelpDoc; section?: HelpSection } | null {

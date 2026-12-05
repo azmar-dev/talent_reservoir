@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { parseDoc } from "./content";
+import { helpGuides, parseDoc, resolveTopic } from "./content";
 import { Blocks, parseBlocks } from "./markdown";
 
 const links = { guide: vi.fn(), section: vi.fn() };
@@ -20,6 +20,22 @@ describe("help markdown", () => {
     for (const a of container.querySelectorAll("a")) expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText(/bad/)).toBeTruthy();
+  });
+
+  it("rejects odd link schemes, hosts and image paths (security review L1, L2)", () => {
+    const { container } = render(
+      <Blocks blocks={parseBlocks("[a](HTTPS://x.example) [b](//evil.example/x) [c](https://a@evil.example) [d](guide:__proto__) [e](guide:a/b)\n\n![x](/help/../api/x.png)\n\n![y](/help/x.svg?y)\n\n![z](/help/diagrams/ok.svg)")} links={links} />,
+    );
+    expect(container.querySelectorAll("a")).toHaveLength(0);
+    // guide:__proto__ is a well-formed id; it opens nothing because the guide table has no prototype.
+    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["d"]);
+    expect([...container.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["/help/diagrams/ok.svg"]);
+  });
+
+  it("ids never reach the object prototype", () => {
+    expect(helpGuides["__proto__"]).toBeUndefined();
+    expect(helpGuides["constructor"]).toBeUndefined();
+    expect(resolveTopic("toString.x")).toBeNull();
   });
 
   it("splits a page into field and general sections, ignoring # inside code", () => {

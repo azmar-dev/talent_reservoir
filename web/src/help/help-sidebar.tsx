@@ -24,7 +24,7 @@ export function HelpSidebar() {
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && !e.defaultPrevented) close(); // a dialog that handled Esc keeps the help open
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

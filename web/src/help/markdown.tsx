@@ -16,7 +16,7 @@ export type Block =
   | { kind: "table"; header: string[]; rows: string[][] }
   | { kind: "image"; src: string; alt: string };
 
-const IMAGE = /^!\[([^\]]*)\]\((\/help\/[\w./-]+)\)$/;
+const IMAGE = /^!\[([^\]]*)\]\((\/help\/(?:[\w-]+\/)*[\w-]+\.(?:svg|png))\)$/; // no '..', no query
 
 export function parseBlocks(source: string): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
@@ -127,7 +127,7 @@ export function Inline({ text, links }: { text: string; links: LinkHandler }) {
 
 function HelpLink({ label, href, links }: { label: string; href: string; links: LinkHandler }) {
   const cls = "text-primary underline underline-offset-2 hover:no-underline";
-  if (href.startsWith("guide:"))
+  if (/^guide:[\w-]+$/.test(href))
     return (
       <button type="button" className={cls} onClick={() => links.guide(href.slice(6))}>
         {label}

@@ -102,3 +102,13 @@ describe("help coverage", () => {
     }
   });
 });
+
+describe("help images", () => {
+  it("SVG diagrams have no script, handlers or outside references", () => {
+    const dir = path.join(PUBLIC, "help/diagrams");
+    for (const name of readdirSync(dir)) {
+      const svg = readFileSync(path.join(dir, name), "utf8");
+      expect(svg, name).not.toMatch(/<script|foreignObject|\son\w+=|href=|<image|<use|@import|url\((?!#)/i);
+    }
+  });
+});

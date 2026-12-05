@@ -6,6 +6,7 @@ import { mark, shot } from "./help-shots";
 // links to step-by-step guides, and Esc gives focus back. With HELP_SCREENS=1 it also regenerates the screenshots
 // the help pages show (web/public/help/screens), on synthetic data only (rule 8).
 const screens = !!process.env.HELP_SCREENS;
+if (screens && ORG !== "e2e") throw new Error("HELP_SCREENS runs only against the e2e org (synthetic data)");
 
 test("the help sidebar explains each field and links to the setup guides", async ({ page }) => {
   test.setTimeout(300_000);
@@ -20,7 +21,7 @@ test("the help sidebar explains each field and links to the setup guides", async
   if (screens) {
     const card = page.getByTestId("mail-source").first();
     await mark(page, [card.getByRole("button", { name: "Test connection" }), card.getByRole("button", { name: /^(Enable|Disable)$/ })]);
-    await shot(page, page.locator("main"), "sources-list");
+    await shot(page, card, "sources-list"); // one card: other e2e runs leave more sources behind
   }
 
   // The page's Help button opens help for the page.
@@ -56,7 +57,6 @@ test("the help sidebar explains each field and links to the setup guides", async
   const external = sidebar.getByRole("link", { name: /Microsoft Entra admin center/ });
   await expect(external).toHaveAttribute("target", "_blank");
   await expect(external).toHaveAttribute("rel", "noopener noreferrer");
-  if (screens) await shot(page, page, "help-sidebar");
   await sidebar.getByRole("button", { name: "Back" }).click();
   await expect(sidebar.getByRole("heading", { name: "Mail sources", level: 2 })).toBeVisible();
   await sidebar.getByRole("button", { name: "Close help" }).click();

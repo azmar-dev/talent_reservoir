@@ -395,7 +395,7 @@
       },
       "name": "Name",
       "address": "Mailbox address",
-      "addressHint": "The CV mailbox, e.g. careers@your-domain.",
+      "addressHint": "The CV mailbox, e.g. careers@example.com.",
       "folder": "Folder",
       "folderHint": "Inbox, or the name of a folder at the top level or under Inbox.",
       "credentials": "App registration",
