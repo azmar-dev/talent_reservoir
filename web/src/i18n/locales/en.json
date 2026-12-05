@@ -76,7 +76,8 @@
     "ai": "AI",
     "candidates": "Candidates",
     "inbox": "Unassigned",
-    "settings": "Settings"
+    "settings": "Settings",
+    "backlog": "Backlog"
   },
   "auth": {
     "login": {
@@ -531,6 +532,7 @@
       "enabled": "Enabled",
       "supportsLengthLimits": "Supports length limits in the response schema",
       "supportsPattern": "Supports patterns in the response schema",
+      "useBatchForBacklog": "Use batch mode for the backlog import (half price, results within 24 h)",
       "save": "Save",
       "cancel": "Cancel",
       "edit": "Edit",
@@ -1050,7 +1052,29 @@
     "subject": "Email subject",
     "received": "Received",
     "assign": "Assign",
-    "pickJobFor": "Job for {{name}}"
+    "pickJobFor": "Job for {{name}}",
+    "filterLabel": "Show",
+    "filters": {
+      "All": "All",
+      "Backlog": "Historical mail",
+      "Live": "New mail",
+      "Suggested": "AI suggestions"
+    },
+    "historical": "Historical",
+    "select": "Select {{name}}",
+    "selectPage": "Select every CV on this page",
+    "selected_one": "{{count}} selected of {{total}}",
+    "selected_other": "{{count}} selected of {{total}}",
+    "bulkJob": "Job for the selected CVs",
+    "assignSelected": "Assign selected",
+    "acceptSelected_one": "Accept {{count}} AI suggestion",
+    "acceptSelected_other": "Accept {{count}} AI suggestions",
+    "bulkResult": "{{assigned}} assigned, {{skipped}} skipped.",
+    "suggests": "AI suggests {{job}} ({{confidence}} %)",
+    "accept": "Accept",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}"
   },
   "settings": {
     "title": "Settings",
@@ -1085,5 +1109,96 @@
     "application.added": "Added to a job",
     "application.assigned": "Assigned to a job",
     "application.fit_overridden": "Fit criterion overridden"
+  },
+  "backlog": {
+    "title": "Backlog import",
+    "intro": "Historical CVs from your mailboxes: see what the import will cost and take before it starts, then attribute the emails to jobs by subject, by hand or with AI. Every CV joins the reservoir whatever its attribution.",
+    "status": {
+      "NotStarted": "Not started",
+      "Running": "Running",
+      "Paused": "Paused"
+    },
+    "mode": {
+      "Both": "New and historical mail",
+      "Live": "New mail only",
+      "Backfill": "Historical mail only"
+    },
+    "duration": {
+      "underMinute": "under a minute",
+      "minutes_one": "about {{count}} minute",
+      "minutes_other": "about {{count}} minutes",
+      "hours": "about {{hours}} h {{minutes}} min",
+      "days_one": "about {{count}} day",
+      "days_other": "about {{count}} days"
+    },
+    "import": {
+      "title": "Import",
+      "source": "Mailbox",
+      "mode": "Keeps",
+      "before": "Historical before",
+      "emails": "Historical emails",
+      "oldest": "Oldest",
+      "noSources": "No mailbox has historical mail yet. Add a mail source that keeps historical mail (Admin → Mail sources).",
+      "withCvs": "Emails with files",
+      "cvsWaiting": "Files still to process",
+      "cost": "AI extraction cost",
+      "costBatch": "AI extraction cost (batch, half price)",
+      "noProvider": "No AI provider",
+      "time": "Time",
+      "basis": {
+        "default": "{{provider}} · {{model}}, from typical CV sizes",
+        "history": "{{provider}} · {{model}}, from your past extractions"
+      },
+      "batchHint": "Plus up to 24 h for batch results.",
+      "progress": "{{processed}} of {{total}} emails done ({{percent}} %)",
+      "rate_one": "{{count}} per hour",
+      "rate_other": "{{count}} per hour",
+      "spent": "{{amount}} spent on AI",
+      "awaitingAi_one": "{{count}} CV waiting for AI",
+      "awaitingAi_other": "{{count}} CVs waiting for AI",
+      "start": "Start import",
+      "resume": "Resume import",
+      "pause": "Pause import",
+      "confirm": "Start the import? The estimated AI cost is {{cost}}.",
+      "confirmYes": "Yes, start",
+      "liveNote": "New mail is never held back by the import."
+    },
+    "results": {
+      "title": "Attribution",
+      "applications": "Historical applications",
+      "attributed": "With a job",
+      "unassigned": "Without a job",
+      "suggested": "AI suggestions to review",
+      "noRole_one": "{{count}} email's subject names no role",
+      "noRole_other": "{{count}} emails' subjects name no role",
+      "openInbox": "Open the historical CVs in the inbox",
+      "reviewSuggestions": "Review the AI suggestions"
+    },
+    "clusters": {
+      "title": "Subjects",
+      "intro": "Emails grouped by what their subject says, largest first. Map a group to a job, or create a legacy job for it: its emails are assigned, and the subjects are remembered so later historical mail is matched automatically.",
+      "none": "No unattributed historical mail with a subject that names a role.",
+      "emails_one": "{{count}} email",
+      "emails_other": "{{count}} emails",
+      "members_one": "{{count}} spelling",
+      "members_other": "{{count}} spellings: untick any that belong elsewhere",
+      "jobFor": "Job for “{{label}}”",
+      "map": "Map to job",
+      "createLegacy": "Create legacy job and map",
+      "mapped": "Mapped “{{label}}”: {{applications}} applications assigned, {{messages}} emails marked.",
+      "remaining_one": "{{count}} more email is left in this group: map it again to continue.",
+      "remaining_other": "{{count}} more emails are left in this group: map it again to continue."
+    },
+    "ai": {
+      "title": "AI attribution",
+      "intro": "For what the subject groups do not cover, the AI compares each email with the jobs open when it arrived. Confident answers (80 % or more) are applied; the rest become suggestions for you to accept or ignore in the inbox. The AI never rejects anyone.",
+      "noProvider": "Route the “attribution” purpose to an AI provider first:",
+      "estimate_one": "{{count}} application to try · about {{cost}} with {{provider}} · {{model}}",
+      "estimate_other": "{{count}} applications to try · about {{cost}} with {{provider}} · {{model}}",
+      "start": "Ask AI for the rest",
+      "waitsForImport": "Runs while the import is running.",
+      "queued_one": "{{count}} application queued.",
+      "queued_other": "{{count}} applications queued."
+    }
   }
 }

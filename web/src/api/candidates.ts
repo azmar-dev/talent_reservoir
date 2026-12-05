@@ -55,8 +55,22 @@ export const fitQuery = (jobId: string, applicationId: string) =>
 export const dashboardQuery = () =>
   queryOptions({ queryKey: ["dashboard"], queryFn: () => call(() => api.GET("/api/dashboard")), refetchInterval: 60_000 });
 
-export const inboxQuery = () =>
-  queryOptions({ queryKey: ["inbox", "unassigned"], queryFn: () => call(() => api.GET("/api/applications/unassigned")) });
+export const INBOX_FILTERS = ["All", "Backlog", "Live", "Suggested"] as const;
+export type InboxFilter = (typeof INBOX_FILTERS)[number];
+export const INBOX_PAGE = 200;
+
+export const inboxQuery = (filter: InboxFilter = "All", offset = 0) =>
+  queryOptions({
+    queryKey: ["inbox", "unassigned", filter, offset],
+    queryFn: () => call(() => api.GET("/api/applications/unassigned", { params: { query: { filter, offset } } })),
+    placeholderData: keepPreviousData,
+  });
+
+export const bulkAssign = (applicationIds: string[], jobId: string) =>
+  call(() => api.POST("/api/applications/bulk-assign", { body: { applicationIds, jobId } }));
+
+export const acceptSuggestions = (applicationIds: string[]) =>
+  call(() => api.POST("/api/applications/bulk-accept", { body: { applicationIds } }));
 
 export const applicantsQuery = (jobId: string) =>
   queryOptions({

@@ -75,6 +75,8 @@ test("an admin searches the reservoir, filters, opens a CV, works an application
 
   // The unassigned inbox: assign one CV to a demo job.
   await page.getByRole("link", { name: "Unassigned", exact: true }).click();
+  await page.getByTestId("inbox-filter-Live").click(); // historical mail (backlog spec) has its own tab
+  await expect(page).toHaveURL(/filter=Live/);
   const row = page.getByTestId("inbox-row").first();
   await expect(row).toBeVisible();
   const name = await row.getByRole("link").first().textContent();

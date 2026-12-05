@@ -1544,6 +1544,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BulkAssignApplications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/applications/bulk-accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptAttributionSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{id}/assign": {
         parameters: {
             query?: never;
@@ -1554,6 +1586,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AssignApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartBacklog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PauseBacklog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBacklogClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MapBacklogCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backlog/attribute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestBacklogAttribution"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1653,6 +1781,10 @@ export interface components {
             /** Format: int32 */
             thirdPartyMessages: number | string;
         };
+        AttributionQueued: {
+            /** Format: int32 */
+            applications: number | string;
+        };
         AuditPage: {
             items: components["schemas"]["AuditRow"][];
             /** Format: date-time */
@@ -1670,6 +1802,65 @@ export interface components {
             entityId: null | string;
             ip: null | string;
             details: null | string;
+        };
+        BacklogCostEstimate: {
+            /** Format: int32 */
+            calls: number | string;
+            /** Format: double */
+            costUsd: null | number | string;
+            batch: boolean;
+            provider: null | string;
+            model: null | string;
+            basis: string;
+        };
+        BacklogOverview: {
+            status: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            sources: components["schemas"]["BacklogSourceRow"][];
+            /** Format: int32 */
+            messages: number | string;
+            /** Format: int32 */
+            withCvs: number | string;
+            /** Format: int32 */
+            processed: number | string;
+            /** Format: int32 */
+            waiting: number | string;
+            /** Format: int32 */
+            cvsWaiting: number | string;
+            /** Format: int32 */
+            awaitingAi: number | string;
+            /** Format: int32 */
+            applications: number | string;
+            /** Format: int32 */
+            attributed: number | string;
+            /** Format: int32 */
+            unassigned: number | string;
+            /** Format: int32 */
+            suggested: number | string;
+            /** Format: int32 */
+            noRoleInSubject: number | string;
+            extraction: components["schemas"]["BacklogCostEstimate"];
+            attribution: components["schemas"]["BacklogCostEstimate"];
+            duration: null | string;
+            /** Format: double */
+            perHour: null | number | string;
+            eta: null | string;
+            /** Format: double */
+            spentUsd: number | string;
+        };
+        BacklogSourceRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            mode: string;
+            /** Format: date-time */
+            backfillBefore: null | string;
+            enabled: boolean;
+            /** Format: int32 */
+            messages: number | string;
+            /** Format: date-time */
+            oldest: null | string;
         };
         BrandingImageInfo: {
             /** Format: uuid */
@@ -1715,6 +1906,20 @@ export interface components {
             cornerStyle?: string;
             headerStyle?: string;
             defaultMode?: string;
+        };
+        BulkAssignRequest: {
+            applicationIds: string[];
+            /** Format: uuid */
+            jobId: string;
+        };
+        BulkRequest: {
+            applicationIds: string[];
+        };
+        BulkResult: {
+            /** Format: int32 */
+            assigned: number | string;
+            /** Format: int32 */
+            skipped: number | string;
         };
         CandidateApplicationRow: {
             /** Format: uuid */
@@ -1828,6 +2033,24 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        ClusterMember: {
+            key: string;
+            /** Format: int32 */
+            emails: number | string;
+        };
+        ClusterRow: {
+            id: string;
+            label: string;
+            /** Format: int32 */
+            emails: number | string;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            members: components["schemas"]["ClusterMember"][];
+            /** Format: uuid */
+            suggestedJobId: null | string;
         };
         CodeRequest: {
             code: string;
@@ -2061,6 +2284,11 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        InboxPage: {
+            rows: components["schemas"]["InboxRow"][];
+            /** Format: int32 */
+            total: number | string;
+        };
         InboxRow: {
             /** Format: uuid */
             applicationId: string;
@@ -2075,6 +2303,13 @@ export interface components {
             subject: null | string;
             /** Format: int32 */
             messages: number | string;
+            backlog: boolean;
+            /** Format: uuid */
+            suggestedJobId: null | string;
+            suggestedJobTitle: null | string;
+            /** Format: float */
+            confidence: null | number | string;
+            reason: null | string;
         };
         InviteCreated: {
             /** Format: uuid */
@@ -2267,6 +2502,24 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
+        MapRequest: {
+            keys: string[];
+            /** Format: uuid */
+            jobId: string;
+        };
+        MapResult: {
+            /** Format: int32 */
+            messages: number | string;
+            /** Format: int32 */
+            applications: number | string;
+            /** Format: int32 */
+            aliases: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            remaining: number | string;
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -2400,6 +2653,8 @@ export interface components {
             enabled: boolean;
             supportsPattern: boolean;
             supportsLengthLimits: boolean;
+            /** @default false */
+            useBatchForBacklog: boolean;
         };
         ProviderView: {
             /** Format: uuid */
@@ -2421,6 +2676,7 @@ export interface components {
             enabled: boolean;
             supportsPattern: boolean;
             supportsLengthLimits: boolean;
+            useBatchForBacklog: boolean;
             testStatus: components["schemas"]["LlmProviderTestStatus"];
             testMessage: null | string;
             /** Format: date-time */
@@ -5467,7 +5723,10 @@ export interface operations {
     };
     ListUnassignedApplications: {
         parameters: {
-            query?: never;
+            query?: {
+                filter?: string;
+                offset?: number | string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5480,7 +5739,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InboxRow"][];
+                    "application/json": components["schemas"]["InboxPage"];
+                };
+            };
+        };
+    };
+    BulkAssignApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptAttributionSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -5507,6 +5832,135 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogOverview"];
+                };
+            };
+        };
+    };
+    StartBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PauseBacklog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListBacklogClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRow"][];
+                };
+            };
+        };
+    };
+    MapBacklogCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestBacklogAttribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionQueued"];
                 };
             };
         };

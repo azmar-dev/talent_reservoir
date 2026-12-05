@@ -134,6 +134,7 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
     enabled: z.boolean(),
     supportsPattern: z.boolean(),
     supportsLengthLimits: z.boolean(),
+    useBatchForBacklog: z.boolean(),
   });
   type Values = z.input<typeof schema>;
   type Output = z.output<typeof schema>;
@@ -153,6 +154,7 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
       enabled: provider?.enabled ?? true,
       supportsPattern: provider?.supportsPattern ?? false,
       supportsLengthLimits: provider?.supportsLengthLimits ?? true,
+      useBatchForBacklog: provider?.useBatchForBacklog ?? false,
     },
   });
   const errors = form.formState.errors;
@@ -251,6 +253,11 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
             <label className="flex items-center gap-2">
               <input type="checkbox" {...form.register("supportsPattern")} /> {t("admin.ai.supportsPattern")}
             </label>
+            {form.watch("kind") === "Gemini" && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" {...form.register("useBatchForBacklog")} /> {t("admin.ai.useBatchForBacklog")}
+              </label>
+            )}
           </div>
           <div className="flex gap-2">
             <Button type="submit" disabled={save.isPending}>

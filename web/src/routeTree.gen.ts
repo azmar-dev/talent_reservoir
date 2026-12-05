@@ -22,6 +22,7 @@ import { Route as PublicResetPasswordRouteImport } from './routes/_public/reset-
 import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
+import { Route as AppAdminBacklogRouteImport } from './routes/_app/admin/backlog'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
 import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
@@ -97,6 +98,11 @@ const AppAdminAiRoute = AppAdminAiRouteImport.update({
 const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminBacklogRoute = AppAdminBacklogRouteImport.update({
+  id: '/backlog',
+  path: '/backlog',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/backlog': typeof AppAdminBacklogRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/setup-2fa': typeof PublicSetup2faRoute
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/backlog': typeof AppAdminBacklogRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
@@ -233,6 +241,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/admin/ai': typeof AppAdminAiRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/backlog': typeof AppAdminBacklogRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
   '/_app/admin/settings': typeof AppAdminSettingsRoute
@@ -261,6 +270,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/ai'
     | '/admin/audit'
+    | '/admin/backlog'
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
@@ -287,6 +297,7 @@ export interface FileRouteTypes {
     | '/setup-2fa'
     | '/admin/ai'
     | '/admin/audit'
+    | '/admin/backlog'
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/admin/ai'
     | '/_app/admin/audit'
+    | '/_app/admin/backlog'
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
     | '/_app/admin/settings'
@@ -428,6 +440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAuditRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/backlog': {
+      id: '/_app/admin/backlog'
+      path: '/backlog'
+      fullPath: '/admin/backlog'
+      preLoaderRoute: typeof AppAdminBacklogRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/organization': {
       id: '/_app/admin/organization'
       path: '/organization'
@@ -525,6 +544,7 @@ declare module '@tanstack/react-router' {
 interface AppAdminRouteChildren {
   AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminBacklogRoute: typeof AppAdminBacklogRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
   AppAdminSettingsRoute: typeof AppAdminSettingsRoute
@@ -535,6 +555,7 @@ interface AppAdminRouteChildren {
 const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAiRoute: AppAdminAiRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminBacklogRoute: AppAdminBacklogRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,
   AppAdminSettingsRoute: AppAdminSettingsRoute,

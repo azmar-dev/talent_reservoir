@@ -84,6 +84,9 @@ function AppLayout() {
                   <Link to="/admin/pipeline" className={navLink}>
                     {t("nav.pipeline")}
                   </Link>
+                  <Link to="/admin/backlog" className={navLink}>
+                    {t("nav.backlog")}
+                  </Link>
                   <Link to="/admin/ai" className={navLink}>
                     {t("nav.ai")}
                   </Link>
