@@ -26,6 +26,10 @@ public static class PipelineSetup
             c.MaxResponseContentBufferSize = ExtractorDocumentClient.MaxResponseBytes;
         });
         services.AddScoped<PipelineScheduler>();
+        // The nightly file lifecycle pass (doc 03 §8) and branding object sweep: Worker only, like the stages they queue.
+        services.AddScoped<MediaOrphanSweep>();
+        services.AddScoped<Files.FileLifecycleDue>();
+        services.AddScoped<Files.FileLifecycleSweep>();
         services.AddScoped<AttachmentTransitions>();
         services.AddScoped<IPipelineStage, MessageAttachmentsStage>();
         services.AddScoped<IPipelineStage, AttachmentFetchStage>();

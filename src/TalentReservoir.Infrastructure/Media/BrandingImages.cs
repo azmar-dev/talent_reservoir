@@ -41,11 +41,9 @@ public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGener
         };
         // Content-addressed per org: an identical file is stored once (CLAUDE.md storage rule).
         var key = MediaAsset.QuarantineKey(request.OrgId ?? throw new InvalidOperationException("No org."), sha);
-        if (!await store.ExistsAsync(Buckets.Quarantine, key, ct))
-        {
-            buffer.Position = 0;
-            await store.PutAsync(Buckets.Quarantine, key, buffer, "application/octet-stream", ct);
-        }
+        // Written unconditionally (same key, same bytes): the API's storage key may write cv-quarantine but not read it.
+        buffer.Position = 0;
+        await store.PutAsync(Buckets.Quarantine, key, buffer, "application/octet-stream", ct);
 
         // A newer upload replaces any still waiting for the same slot. The slot lock serializes this with other
         // uploads, removals and the Worker's activation, so the newest upload always wins (review M3).

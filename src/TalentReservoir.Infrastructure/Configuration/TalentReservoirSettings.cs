@@ -24,6 +24,10 @@ public sealed class TalentReservoirSettings
     public required string S3Region { get; init; }
     [JsonIgnore] public string? S3AccessKey { get; init; }
     [JsonIgnore] public string? S3SecretKey { get; init; }
+    /// <summary>migrate only: the API's own storage key, which it grants read on cv-clean, cv-archive and media and
+    /// write-only on cv-quarantine (ADR 0018). The API itself receives it as its S3_ACCESS_KEY/S3_SECRET_KEY.</summary>
+    [JsonIgnore] public string? S3ApiAccessKey { get; init; }
+    [JsonIgnore] public string? S3ApiSecretKey { get; init; }
     public Uri? GarageAdminUrl { get; init; }
     [JsonIgnore] public string? GarageAdminToken { get; init; }
     public required Uri Clamd { get; init; }
@@ -92,6 +96,8 @@ public sealed class TalentReservoirSettings
             S3Region = Get("S3_REGION") ?? "garage",
             S3AccessKey = Secret("S3_ACCESS_KEY"),
             S3SecretKey = Secret("S3_SECRET_KEY"),
+            S3ApiAccessKey = Secret("S3_API_ACCESS_KEY"),
+            S3ApiSecretKey = Secret("S3_API_SECRET_KEY"),
             GarageAdminUrl = Get("GARAGE_ADMIN_URL") is { } g ? new Uri(g) : null,
             GarageAdminToken = Secret("GARAGE_ADMIN_TOKEN"),
             Clamd = new Uri(Get("CLAMD") ?? "tcp://clamd:3310"),

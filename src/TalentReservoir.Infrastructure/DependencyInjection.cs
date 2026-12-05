@@ -53,9 +53,6 @@ public static class DependencyInjection
         services.AddSearch();
         services.AddSingleton<IObjectStore, S3ObjectStore>();
         services.AddScoped<Files.FileStorage>(); // transparent hot/archive reads, archive and purge (doc 03 §8)
-        services.AddScoped<Media.MediaOrphanSweep>(); // branding objects nothing shows any more (nightly)
-        services.AddScoped<Files.FileLifecycleDue>();
-        services.AddScoped<Files.FileLifecycleSweep>();
 
         if (useDataProtection)
             AddDataProtection(services, settings, environment);

@@ -36,18 +36,23 @@ To review the screens with data, fill the org with synthetic candidates, generat
 4. Before the first `up`: set `TALENT_RESERVOIR_CADDY_IP` in `.env`, run `scripts/firewall-docker-user.sh` as root, and install `systemd/talent-reservoir-firewall.service` so the rules return after a reboot.
 5. `docker compose up -d`. The `migrate` service applies database migrations and sets up the Garage buckets, then exits; `api` and `worker` start after it.
 6. Create the organization and first admin: `docker compose exec api dotnet TalentReservoir.Api.dll init-org --name … --slug … --time-zone …`, then `… create-admin --org <slug> --email <address>`; it prints a single-use setup link (24 h). Set `TALENT_RESERVOIR_PUBLIC_URL` and the system email transport (`TALENT_RESERVOIR_EMAIL_TRANSPORT`, Graph or SMTP) in `.env` first.
-7. Run `scripts/check-exposure.sh`, and the inbound test it prints from a LAN host that is not Caddy.
+7. As root: `cp sysctl/90-talent-reservoir.conf /etc/sysctl.d/ && sysctl --system` (ptrace lockdown, ADR 0018).
+8. Run `scripts/check-exposure.sh`, and the inbound test it prints from a LAN host that is not Caddy.
+9. Backups: see `docs/runbook.md` ("Backups: first setup").
 
 ### Secrets
 
 | File | Used by |
 |---|---|
-| `postgres_owner_password` | postgres (superuser in the container), migrate |
+| `postgres_bootstrap_password` | postgres: the container superuser `talent_reservoir_bootstrap`, used only by the first-init scripts |
+| `postgres_owner_password` | migrate, backup (`talent_reservoir_owner`: owns the schema, not a superuser) |
 | `postgres_app_password` | api, worker (DML-only role `talent_reservoir_app`) |
 | `meili_master_key` | meilisearch, worker |
 | `meili_search_key` | api (search only; derived from the master key and a fixed key uid by `gen-secrets.sh`, created in Meilisearch by the worker) |
-| `s3_access_key`, `s3_secret_key` | api, worker; imported into Garage by migrate |
+| `s3_access_key`, `s3_secret_key` | worker, backup; imported into Garage by migrate |
+| `s3_api_access_key`, `s3_api_secret_key` | api (read `cv-clean`/`cv-archive`/`media`, write-only `cv-quarantine`); imported and granted by migrate |
 | `garage_rpc_secret`, `garage_admin_token`, `garage_metrics_token` | garage; admin token also by migrate |
 | `dp-cert.pfx`, `dp_cert_password` | api, worker (encrypts the Data Protection key ring) |
+| `recovery_pepper` | api (HMAC key for 2FA recovery codes; required outside Development) |
 
 Compose (without swarm) mounts secret files with their host owner and mode, so each file must be readable by the user its container runs as. `secure-secrets.sh` sets exactly that in production. The local review environment cannot chown without root, so there the files are 0644 inside a 0700 directory, and Garage gets `GARAGE_ALLOW_WORLD_READABLE_SECRETS` from the dev override only.

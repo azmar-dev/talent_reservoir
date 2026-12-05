@@ -40,3 +40,15 @@ public sealed class ErasureUnitTests
         await Assert.ThrowsAsync<InvalidDataException>(() => ErasureJournal.ReadAsync(new StringReader("{\"id\":\"" + Guid.NewGuid() + "\",\"orgId\":\"" + Guid.NewGuid() + "\",\"fileSha256s\":[\"zz\"]}"), default));
     }
 }
+
+public sealed class StorageKeyTests
+{
+    [Theory]
+    [InlineData("cv-quarantine", false, true)]   // drops branding uploads in, never reads an original (rule 2)
+    [InlineData("cv-clean", true, false)]
+    [InlineData("cv-archive", true, false)]
+    [InlineData("media", true, false)]
+    [InlineData("anything-else", false, false)]
+    public void The_API_key_reads_only_what_users_may_see(string bucket, bool read, bool write) =>
+        Assert.Equal((read, write), TalentReservoir.Infrastructure.Storage.GarageBootstrapper.ApiAccess(bucket));
+}

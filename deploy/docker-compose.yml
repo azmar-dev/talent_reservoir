@@ -25,7 +25,8 @@ x-app-env: &app-env
 
 x-app-secrets: &app-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
 # The API holds only a search-only Meilisearch key (doc 05 §2, ADR 0013); the master key stays with the worker.
-x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password, recovery_pepper]
+# The API also has its own narrower storage key (read cv-clean/cv-archive/media, write-only cv-quarantine; ADR 0018).
+x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_api_access_key, s3_api_secret_key, dp_cert, dp_cert_password, recovery_pepper]
 
 services:
   # One-shot: EF migrations as the owner role, then Garage layout/buckets/key. Safe to re-run.
@@ -41,11 +42,13 @@ services:
       TALENT_RESERVOIR_DB_OWNER_PASSWORD_FILE: /run/secrets/postgres_owner_password
       TALENT_RESERVOIR_GARAGE_ADMIN_URL: http://garage:3903
       TALENT_RESERVOIR_GARAGE_ADMIN_TOKEN_FILE: /run/secrets/garage_admin_token
+      TALENT_RESERVOIR_S3_API_ACCESS_KEY_FILE: /run/secrets/s3_api_access_key   # imported with narrower grants for the API
+      TALENT_RESERVOIR_S3_API_SECRET_KEY_FILE: /run/secrets/s3_api_secret_key
       TALENT_RESERVOIR_MEILI_KEY_FILE: ""          # not needed by migrate
       TALENT_RESERVOIR_DP_KEYS_PATH: ""            # migrate does not use Data Protection
       TALENT_RESERVOIR_DP_CERT_PATH: ""
       TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: ""
-    secrets: [postgres_app_password, postgres_owner_password, s3_access_key, s3_secret_key, garage_admin_token]
+    secrets: [postgres_app_password, postgres_owner_password, s3_access_key, s3_secret_key, s3_api_access_key, s3_api_secret_key, garage_admin_token]
     networks: [backend]
     depends_on:
       postgres: { condition: service_healthy }
@@ -64,6 +67,8 @@ services:
       TALENT_RESERVOIR_MEILI_KEY_FILE: ""                                      # no master key in the API
       TALENT_RESERVOIR_MEILI_SEARCH_KEY_FILE: /run/secrets/meili_search_key
       TALENT_RESERVOIR_RECOVERY_PEPPER_FILE: /run/secrets/recovery_pepper    # API only (recovery codes)
+      TALENT_RESERVOIR_S3_ACCESS_KEY_FILE: /run/secrets/s3_api_access_key     # cannot read original attachments (rule 2)
+      TALENT_RESERVOIR_S3_SECRET_KEY_FILE: /run/secrets/s3_api_secret_key
     secrets: *api-secrets
     # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
     # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
@@ -162,9 +167,9 @@ services:
     image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     environment:                      # no env_file: postgres must not receive the app's other secrets
       POSTGRES_DB: talent_reservoir
-      POSTGRES_USER: talent_reservoir_owner
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_owner_password
-    secrets: [postgres_owner_password, postgres_app_password]
+      POSTGRES_USER: talent_reservoir_bootstrap   # superuser, used only by the first-init scripts; the schema owner is NOSUPERUSER
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_bootstrap_password
+    secrets: [postgres_bootstrap_password, postgres_owner_password, postgres_app_password]
     volumes:
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/postgres:/var/lib/postgresql/data"
       - "./postgres-init:/docker-entrypoint-initdb.d:ro"
@@ -233,9 +238,12 @@ networks:
 secrets:
   meili_master_key:        { file: ./secrets/meili_master_key }
   meili_search_key:        { file: ./secrets/meili_search_key }
+  postgres_bootstrap_password: { file: ./secrets/postgres_bootstrap_password }
   postgres_owner_password: { file: ./secrets/postgres_owner_password }
   postgres_app_password:   { file: ./secrets/postgres_app_password }
   s3_access_key:           { file: ./secrets/s3_access_key }
+  s3_api_access_key:       { file: ./secrets/s3_api_access_key }
+  s3_api_secret_key:       { file: ./secrets/s3_api_secret_key }
   s3_secret_key:           { file: ./secrets/s3_secret_key }
   garage_rpc_secret:       { file: ./secrets/garage_rpc_secret }
   garage_admin_token:      { file: ./secrets/garage_admin_token }

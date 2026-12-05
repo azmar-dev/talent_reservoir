@@ -111,4 +111,23 @@ public sealed class CliTests(PostgresFixture pg) : IDisposable
         finally { Console.SetOut(oldOut); Console.SetError(oldErr); }
         Assert.Contains("No organization with slug 'no-such-org'", stderr.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Every_cli_command_builds_its_services_in_development()
+    {
+        // Development validates every registration on build (the dev stack's `migrate` once failed on this):
+        // each command must get past host construction and fail only on its bad input.
+        var (oldOut, oldErr) = (Console.Out, Console.Error);
+        using var stderr = new StringWriter();
+        Console.SetOut(TextWriter.Null);
+        Console.SetError(stderr);
+        try
+        {
+            Assert.Equal(1, await Cli.RunAsync(["init-org", "--name", "X", "--slug", "Bad Slug!", "--time-zone", "UTC"], environment: "Development"));
+            Assert.Equal(1, await Cli.RunAsync(["create-admin", "--org", "no-such-org", "--email", "a@example.test"], environment: "Development"));
+            Assert.Equal(1, await Cli.RunAsync(["apply-erasures", "--journal", "/nonexistent/journal.jsonl"], environment: "Development"));
+        }
+        finally { Console.SetOut(oldOut); Console.SetError(oldErr); }
+        Assert.DoesNotContain("Unable to resolve service", stderr.ToString(), StringComparison.Ordinal);
+    }
 }

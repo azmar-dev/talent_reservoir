@@ -62,6 +62,10 @@ public sealed class ObjectStorageHealthCheck(IAmazonS3 s3) : IHealthCheck
                 {
                     await s3.GetBucketLocationAsync(new GetBucketLocationRequest { BucketName = bucket }, cancellationToken);
                 }
+                catch (AmazonS3Exception e) when (e.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                {
+                    // The bucket exists; this service's key just may not read it (the API and cv-quarantine, ADR 0018).
+                }
                 catch (AmazonS3Exception)
                 {
                     missing.Add(bucket);

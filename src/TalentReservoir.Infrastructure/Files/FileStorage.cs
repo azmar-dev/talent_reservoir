@@ -22,14 +22,16 @@ public sealed class FileStorage(AppDbContext db, IObjectStore store, IClock cloc
 
     public static string ArchiveKey(StoredFile f) => StoredFile.KeyFor(f.OrgId, f.Sha256) + ArchiveCodec.Suffix;
 
-    /// <summary>The file's bytes for streaming to a client, or null when they are gone (purged or missing).</summary>
+    /// <summary>
+    /// A sanitized PDF's bytes for streaming to a user, or null when they are gone (purged or missing). Reads cv-clean
+    /// and the archive only: the API's storage key has no read access to cv-quarantine (rule 2, ADR 0018).
+    /// </summary>
     public async Task<StoredObject?> OpenAsync(StoredFile file, string contentType, CancellationToken ct)
     {
         if (file.Tier == StorageTier.Purged) return null;
         var key = StoredFile.KeyFor(file.OrgId, file.Sha256);
-        if (file.Tier != StorageTier.Archive)
-            foreach (var bucket in HotBuckets(file))
-                if (await store.OpenAsync(bucket, key, ct) is { } hot) return hot with { ContentType = contentType };
+        if (file.Tier != StorageTier.Archive && await store.OpenAsync(Buckets.Clean, key, ct) is { } hot)
+            return hot with { ContentType = contentType };
         // Archived, or archived a moment ago (the hot copy goes before the row changes): decompress.
         var bytes = await ReadArchiveAsync(file, ct);
         return bytes is null ? null : new StoredObject(new MemoryStream(bytes, writable: false), contentType, bytes.LongLength);

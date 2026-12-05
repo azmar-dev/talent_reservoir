@@ -287,4 +287,4 @@ Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up s
 
 - Deleting is never cascaded automatically, except through the single `EraseCandidate` use case (doc 06 §8).
 - `audit_log`: the app DB role has INSERT and SELECT only, and a trigger refuses UPDATE, DELETE and TRUNCATE for every role.
-- The app connects as `talent_reservoir_app` (DML only). Migrations run as `talent_reservoir_owner`.
+- The app connects as `talent_reservoir_app` (DML only). Migrations run as `talent_reservoir_owner`, which owns the database and schema but is **not** a superuser. The container superuser `talent_reservoir_bootstrap` runs only the first-init scripts and creates the extensions (ADR 0018).

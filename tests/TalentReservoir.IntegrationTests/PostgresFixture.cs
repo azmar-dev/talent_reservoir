@@ -8,22 +8,30 @@ using TalentReservoir.Infrastructure.Time;
 namespace TalentReservoir.IntegrationTests;
 
 /// <summary>
-/// One Postgres 17 container per test run, initialised like production: the owner role from the image,
-/// the app role from deploy/postgres-init/sql/app-role.sql, then EF migrations applied as owner.
+/// One Postgres 17 container per test run, initialised like production: the image's bootstrap superuser runs
+/// deploy/postgres-init/sql/owner-role.sql (a NOSUPERUSER schema owner) and app-role.sql, then EF migrations are
+/// applied as the owner, so a migration that needs superuser rights fails here too.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string AppPassword = "app-test-password";
+    public const string OwnerPassword = "owner-test-password";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17.12")
         .WithDatabase("talent_reservoir")
-        .WithUsername("talent_reservoir_owner")
-        .WithPassword("owner-test-password")
+        .WithUsername("talent_reservoir_bootstrap")
+        .WithPassword("bootstrap-test-password")
         .Build();
 
-    public string OwnerConnectionString => _container.GetConnectionString();
+    private string BootstrapConnectionString => _container.GetConnectionString();
 
-    public string AppConnectionString => new NpgsqlConnectionStringBuilder(OwnerConnectionString)
+    public string OwnerConnectionString => new NpgsqlConnectionStringBuilder(BootstrapConnectionString)
+    {
+        Username = "talent_reservoir_owner",
+        Password = OwnerPassword,
+    }.ConnectionString;
+
+    public string AppConnectionString => new NpgsqlConnectionStringBuilder(BootstrapConnectionString)
     {
         Username = "talent_reservoir_app",
         Password = AppPassword,
@@ -33,15 +41,18 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         await _container.StartAsync();
 
-        var sql = await File.ReadAllTextAsync(Path.Combine(RepoRoot(), "deploy", "postgres-init", "sql", "app-role.sql"));
-        await _container.CopyAsync(System.Text.Encoding.UTF8.GetBytes(sql), "/tmp/app-role.sql");
-        var result = await _container.ExecAsync(
-        [
-            "psql", "-v", "ON_ERROR_STOP=1", "-U", "talent_reservoir_owner", "-d", "talent_reservoir",
-            "-v", $"app_password={AppPassword}", "-f", "/tmp/app-role.sql",
-        ]);
-        if (result.ExitCode != 0)
-            throw new InvalidOperationException("app-role.sql failed: " + result.Stderr);
+        foreach (var (file, variable, value) in new[] { ("owner-role.sql", "owner_password", OwnerPassword), ("app-role.sql", "app_password", AppPassword) })
+        {
+            var sql = await File.ReadAllTextAsync(Path.Combine(RepoRoot(), "deploy", "postgres-init", "sql", file));
+            await _container.CopyAsync(System.Text.Encoding.UTF8.GetBytes(sql), "/tmp/" + file);
+            var result = await _container.ExecAsync(
+            [
+                "psql", "-v", "ON_ERROR_STOP=1", "-U", "talent_reservoir_bootstrap", "-d", "talent_reservoir",
+                "-v", $"{variable}={value}", "-f", "/tmp/" + file,
+            ]);
+            if (result.ExitCode != 0)
+                throw new InvalidOperationException(file + " failed: " + result.Stderr);
+        }
 
         await using var db = CreateContext(OwnerConnectionString);
         await db.Database.MigrateAsync();
@@ -56,9 +67,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public async Task<string> CreateScratchDatabaseAsync(string name)
     {
-        await using var conn = new NpgsqlConnection(OwnerConnectionString);
+        await using var conn = new NpgsqlConnection(BootstrapConnectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", conn);
+        await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{name}\" OWNER talent_reservoir_owner", conn);
         await cmd.ExecuteNonQueryAsync();
         return new NpgsqlConnectionStringBuilder(OwnerConnectionString) { Database = name }.ConnectionString;
     }

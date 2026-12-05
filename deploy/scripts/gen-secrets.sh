@@ -15,6 +15,7 @@ put() { # put <name> <value>
 }
 
 echo "Secrets in deploy/secrets:"
+put postgres_bootstrap_password "$(rand_hex 24)"   # Postgres superuser: first init only
 put postgres_owner_password "$(rand_hex 24)"
 put postgres_app_password   "$(rand_hex 24)"
 put meili_master_key        "$(rand_hex 32)"
@@ -24,6 +25,8 @@ MEILI_SEARCH_KEY_UID="6e7f2a3c-5b1d-4c8e-9a0f-3d2b1c4e5f60"
 put meili_search_key        "$(printf '%s' "$MEILI_SEARCH_KEY_UID" | openssl dgst -sha256 -hmac "$(cat secrets/meili_master_key)" | awk '{print $NF}')"
 put s3_access_key           "GK$(rand_hex 12)"       # Garage key id format: GK + 24 hex
 put s3_secret_key           "$(rand_hex 32)"
+put s3_api_access_key       "GK$(rand_hex 12)"       # the API's narrower key (ADR 0018)
+put s3_api_secret_key       "$(rand_hex 32)"
 put garage_rpc_secret       "$(rand_hex 32)"
 put garage_admin_token      "$(rand_hex 32)"
 put garage_metrics_token    "$(rand_hex 32)"

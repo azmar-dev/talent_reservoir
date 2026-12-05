@@ -9,7 +9,8 @@ namespace TalentReservoir.Infrastructure.Storage;
 
 /// <summary>
 /// Idempotent one-shot setup of a single-node Garage through its admin API v2: assigns the node a
-/// layout role, creates the buckets, imports the app's S3 key (from secrets) and grants it read/write.
+/// layout role, creates the buckets, imports the Worker's S3 key (from secrets) and grants it read/write, and imports
+/// the API's narrower key (ADR 0018).
 /// Run by the `migrate` command. Safe to re-run.
 /// </summary>
 public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirSettings settings, ILogger<GarageBootstrapper> logger)
@@ -39,8 +40,29 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
                 permissions = new { read = true, write = true, owner = false },
             }, ct);
         }
+        if (settings.S3ApiAccessKey is { } apiKey && settings.S3ApiSecretKey is { } apiSecret)
+        {
+            // The API's key: it serves sanitized PDFs, archived CVs and images, and drops branding uploads into
+            // quarantine, but can never read an original attachment (rule 2) nor change what the Worker wrote.
+            await EnsureKeyAsync(apiKey, apiSecret, ct, "talent-reservoir-api");
+            foreach (var bucket in TalentReservoirSettings.Buckets)
+            {
+                var bucketId = await EnsureBucketAsync(bucket, ct);
+                var (read, write) = ApiAccess(bucket);
+                await PostAsync("/v2/DenyBucketKey", new { bucketId, accessKeyId = apiKey, permissions = new { read = !read, write = !write, owner = true } }, ct);
+                await PostAsync("/v2/AllowBucketKey", new { bucketId, accessKeyId = apiKey, permissions = new { read, write, owner = false } }, ct);
+            }
+        }
         LogDone(logger, TalentReservoirSettings.Buckets.Length);
     }
+
+    /// <summary>What the API's key may do per bucket (ADR 0018).</summary>
+    public static (bool Read, bool Write) ApiAccess(string bucket) => bucket switch
+    {
+        "cv-quarantine" => (false, true),
+        "cv-clean" or "cv-archive" or "media" => (true, false),
+        _ => (false, false),
+    };
 
     private async Task EnsureLayoutAsync(CancellationToken ct)
     {
@@ -59,12 +81,12 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
         LogLayout(logger, version);
     }
 
-    private async Task EnsureKeyAsync(string accessKeyId, string secret, CancellationToken ct)
+    private async Task EnsureKeyAsync(string accessKeyId, string secret, CancellationToken ct, string name = "talent-reservoir-app")
     {
         using var existing = await http.GetAsync(new Uri($"/v2/GetKeyInfo?id={Uri.EscapeDataString(accessKeyId)}", UriKind.Relative), ct);
         if (existing.IsSuccessStatusCode)
             return;
-        await PostAsync("/v2/ImportKey", new { accessKeyId, secretAccessKey = secret, name = "talent-reservoir-app" }, ct);
+        await PostAsync("/v2/ImportKey", new { accessKeyId, secretAccessKey = secret, name }, ct);
     }
 
     private async Task<string> EnsureBucketAsync(string alias, CancellationToken ct)

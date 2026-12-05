@@ -338,7 +338,9 @@ public sealed partial class AttachmentExtractStage(
         var pdfSha = SHA256.HashData(result.SanitizedPdf);
         var pdfKey = StoredFile.KeyFor(attachment.OrgId, pdfSha);
         var knownPdf = await files.FindAsync(pdfSha, ct);
-        if (FileStorage.NeedsHotCopy(knownPdf) && !await store.ExistsAsync(Buckets.Clean, pdfKey, ct))
+        // Also when the same bytes are known as an original (quarantine tier): users are served from cv-clean only, and the
+        // API's storage key cannot read cv-quarantine (rule 2).
+        if ((FileStorage.NeedsHotCopy(knownPdf) || knownPdf is { Tier: StorageTier.Quarantine }) && !await store.ExistsAsync(Buckets.Clean, pdfKey, ct))
         {
             using var pdf = new MemoryStream(result.SanitizedPdf, writable: false);
             await store.PutAsync(Buckets.Clean, pdfKey, pdf, "application/pdf", ct);
