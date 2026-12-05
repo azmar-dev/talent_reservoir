@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Domain.Backlog;
 using TalentReservoir.Domain.Candidates;
 using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Jobs;
@@ -26,6 +27,7 @@ public sealed class DemoSeeder(
     JobCodeAllocator jobCodes, ProfileBuilder profiles, CandidateRecords records, PipelineScheduler scheduler)
 {
     public const string SourceName = "Demo mailbox (synthetic)";
+    public const string BacklogSourceName = "Demo historical mailbox (synthetic)";
 
     private static readonly string[] First = ["Avery", "Jordan", "Riley", "Morgan", "Casey", "Taylor", "Rowan", "Quinn", "Emerson", "Hayden",
         "Sasha", "Kai", "Noor", "Daria", "Milan", "Ilya", "Lena", "Omar", "Rania", "Tomas", "Yara", "Bilal", "Hana", "Soren", "Aziz"];
@@ -109,73 +111,15 @@ public sealed class DemoSeeder(
         for (var i = 0; i < count; i++)
         {
             var trackIndex = rng.Next(Tracks.Length);
-            var track = Tracks[trackIndex];
-            var name = $"{First[rng.Next(First.Length)]} {Last[rng.Next(Last.Length)]}";
-            var years = Math.Round((decimal)(rng.NextDouble() * 14 + 0.5), 1);
-            var city = Cities[rng.Next(Cities.Length)];
-            var skills = track.Skills.OrderBy(_ => rng.Next()).Take(rng.Next(2, track.Skills.Length + 1)).ToList();
-            var level = Levels[rng.Next(Levels.Length)];
-            var languages = new List<CvLanguage> { new() { Language = "English", Proficiency = Proficiencies[rng.Next(Proficiencies.Length)] } };
-            if (rng.Next(2) == 0) languages.Add(new CvLanguage { Language = SecondLanguages[rng.Next(SecondLanguages.Length)], Proficiency = "Native" });
-            var since = now.Year - (int)Math.Ceiling(years);
-            var profile = new CvProfile
-            {
-                FullName = name, Headline = $"{(years >= 7 ? "Senior " : "")}{track.Title} · {years.ToString("0.#", CultureInfo.InvariantCulture)} yrs · {string.Join(", ", skills.Take(2))}",
-                Summary = $"{track.Title} with experience in {string.Join(", ", skills)}.", TotalYearsExperience = years,
-                Location = new CvLocation { City = city, Country = "Demoland" },
-                Experience =
-                [
-                    new CvExperience { Title = (years >= 7 ? "Senior " : "") + track.Title, TitleNormalized = track.Normalized, Company = "Example Works Ltd", Industry = track.Industry,
-                        Start = (now.Year - 2).ToString(CultureInfo.InvariantCulture), IsCurrent = true, Summary = $"Leads {track.Normalized} work using {skills[0]}." },
-                    new CvExperience { Title = track.Title, TitleNormalized = track.Normalized, Company = "Sample Group", Industry = track.Industry,
-                        Start = since.ToString(CultureInfo.InvariantCulture), End = (now.Year - 2).ToString(CultureInfo.InvariantCulture), Summary = $"Worked with {string.Join(" and ", skills.Skip(1).Take(2))}." },
-                ],
-                Education = [new CvEducation { Level = level, Degree = level + " degree", Field = track.Field, Institution = "Example University", GraduationYear = since - 1 }],
-                Skills = [.. skills.Select(s => new CvSkill { Name = s, Category = "technical" })],
-                Languages = languages,
-            };
-            var email = $"{name.ToLowerInvariant().Replace(' ', '.')}.{i}@example.test";
-            var lines = new List<string>
-            {
-                name, profile.Headline!, $"{city}, Demoland  |  {email}", "", "SUMMARY", profile.Summary!, "", "EXPERIENCE",
-            };
-            lines.AddRange(profile.Experience.Select(e => $"{e.Title}, {e.Company} ({e.Start}-{(e.IsCurrent ? "present" : e.End)}): {e.Summary}"));
-            lines.AddRange(["", "EDUCATION", $"{level} in {track.Field}, Example University ({since - 1})", "", "SKILLS", string.Join(", ", skills), "",
-                "LANGUAGES", string.Join(", ", languages.Select(l => $"{l.Language} ({l.Proficiency})")), "", "Synthetic CV generated for testing. Not a real person."]);
-            var text = string.Join('\n', lines);
-            var pdf = Pdf(lines);
-            var pdfSha = SHA256.HashData(pdf);
-            var key = StoredFile.KeyFor(tenant.OrgId, pdfSha);
-            await using (var body = new MemoryStream(pdf, writable: false))
-                await store.PutAsync(Buckets.Clean, key, body, "application/pdf", ct);
-
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await locks.LockOrgAsync(ct);
-            var received = now.AddHours(-rng.Next(1, 24 * 60));
-            if (i < 3) received = now.AddHours(-rng.Next(1, 20)); // something new today
-            db.StoredFiles.Add(new StoredFile { Sha256 = pdfSha, SizeBytes = pdf.Length, MimeDetected = "application/pdf", OriginalExt = "pdf", Tier = StorageTier.Clean,
-                ObjectKey = key, AvStatus = AvStatus.Clean, AvScannedAt = received, CreatedAt = received });
-            var textSha = SHA256.HashData(Encoding.UTF8.GetBytes(text));
-            var document = new CvDocument
-            {
-                Id = ids.NewId(), FileSha256 = pdfSha, SanitizedPdfSha256 = pdfSha, TextSha256 = textSha, TextNormalizedSha256 = textSha, Kind = "pdf",
-                PageCount = 1, PagesProcessed = 1, Language = "en", TextContent = text, TextNormalizedLength = text.Length,
-                ExtractionJson = profile.ToJson(), ExtractionModel = "synthetic", ExtractionPromptVersion = "demo", ExtractionSchemaVersion = "cv_profile.v1",
-                ExtractedAt = received, ExtractionStatus = ExtractionStatus.Done, GeneralQualityScore = (short)rng.Next(45, 95), CreatedAt = received,
-            };
-            document.SetSimhash(BitConverter.ToInt64(textSha, 0));
-            db.CvDocuments.Add(document);
-            var seq = await locks.NextCodeAsync(ct);
-            var candidate = new Candidate
-            {
-                Id = ids.NewId(), Code = CandidateLocks.CodeFor(seq), CodeSeq = seq, FullName = name, PrimaryEmail = email, PrimaryDocumentId = document.Id,
-                FirstSeenAt = received, LastSeenAt = received, TimesReceived = 1, CreatedAt = received, UpdatedAt = now,
-                Tags = rng.Next(6) == 0 ? ["referral"] : [],
-            };
-            db.Candidates.Add(candidate);
-            await db.SaveChangesAsync(ct);
-            document.CandidateId = candidate.Id;
-            db.CandidateIdentifiers.Add(new CandidateIdentifier { CandidateId = candidate.Id, Kind = IdentifierKind.Email, ValueNormalized = email, SourceDocumentId = document.Id, CreatedAt = received });
+            var index = i;
+            var (candidate, document, name, email, received) = await AddCandidateAsync(rng, i, Tracks[trackIndex], null,
+                () =>
+                {
+                    var at = now.AddHours(-rng.Next(1, 24 * 60));
+                    return index < 3 ? now.AddHours(-rng.Next(1, 20)) : at; // something new today
+                }, now, ct);
 
             // Applicants of a matching job, an unrelated one now and then, or none (the unassigned inbox).
             var roll = rng.Next(10);
@@ -206,6 +150,130 @@ public sealed class DemoSeeder(
         foreach (var id in applications)
             await scheduler.EnqueueAsync(PipelineKinds.ApplicationScore, id, PipelinePriority.Live, ct); // rules-only rubrics: the Worker scores them
         return true;
+    }
+
+    /// <summary>
+    /// A synthetic historical mailbox for Admin → Backlog (doc 10 Phase 9): <paramref name="count"/> backlog emails over
+    /// the past year for 8 hidden jobs (<see cref="SyntheticBacklog"/>), each already processed into a candidate and an
+    /// unassigned application, ready for clustering and attribution. Null when the org has one already.
+    /// </summary>
+    /// <param name="start">Tests: a fixed first month, so the same emails can be generated again as the hidden truth.</param>
+    public async Task<int?> SeedBacklogAsync(int count, int seed, CancellationToken ct, DateTimeOffset? start = null)
+    {
+        if (await db.MailSources.AnyAsync(s => s.Name == BacklogSourceName, ct)) return null;
+        var rng = new Random(seed);
+        var now = clock.UtcNow;
+        var source = new MailSource
+        {
+            Id = ids.NewId(), Name = BacklogSourceName, Kind = MailSourceKind.Graph, Address = "cv-history@example.test", Enabled = false,
+            Mode = MailSourceMode.Backfill, BackfillBefore = now, CreatedAt = now,
+        };
+        db.MailSources.Add(source);
+        await db.SaveChangesAsync(ct);
+        var emails = SyntheticBacklog.Generate(count, start ?? now.AddMonths(-13), seed);
+        for (var i = 0; i < emails.Count; i++)
+        {
+            var e = emails[i];
+            var (title, _, _, _) = SyntheticBacklog.Jobs[e.Job >= 0 ? e.Job : rng.Next(SyntheticBacklog.Jobs.Length)];
+            var track = Tracks.FirstOrDefault(t => t.Title == title) ?? Tracks[rng.Next(Tracks.Length)];
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await locks.LockOrgAsync(ct);
+            var (candidate, document, name, email, _) = await AddCandidateAsync(rng, 100_000 + i, track, title, () => e.ReceivedAt, now, ct, e.FromName);
+            var message = new MailMessage
+            {
+                Id = ids.NewId(), SourceId = source.Id, ProviderMessageId = "history-" + Guid.NewGuid().ToString("N"), ReceivedAt = e.ReceivedAt,
+                FromAddress = email, FromName = name, AttachmentCount = 1, CreatedAt = now, ProcessedAt = now, Subject = e.Subject,
+                SubjectKey = SubjectKey.From(e.Subject, name), IsBacklog = true,
+            };
+            db.MailMessages.Add(message);
+            var application = new JobApplication
+            {
+                Id = ids.NewId(), CandidateId = candidate.Id, DocumentId = document.Id, MessageId = message.Id, SourceId = source.Id,
+                ReceivedAt = e.ReceivedAt, Attribution = Attribution.Unassigned, CreatedAt = now, UpdatedAt = now,
+            };
+            db.Applications.Add(application);
+            db.ApplicationMessages.Add(new ApplicationMessage { ApplicationId = application.Id, MessageId = message.Id, FromCandidate = true, CreatedAt = now });
+            await db.SaveChangesAsync(ct);
+            await records.RefreshAsync(candidate, ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            await profiles.RebuildAsync(candidate.Id, ct);
+        }
+        return emails.Count;
+    }
+
+    /// <summary>
+    /// One synthetic candidate with a generated CV PDF in cv-clean, its validated extraction and email identity, inside
+    /// the caller's transaction (which holds the candidate lock). <paramref name="title"/> overrides the track's title.
+    /// </summary>
+    /// <param name="receivedAt">Drawn after the CV is generated, so the same seed always gives the same data.</param>
+    private async Task<(Candidate Candidate, CvDocument Document, string Name, string Email, DateTimeOffset Received)> AddCandidateAsync(
+        Random rng, int index, Track track, string? title, Func<DateTimeOffset> receivedAt, DateTimeOffset now, CancellationToken ct, string? fullName = null)
+    {
+        var name = fullName ?? $"{First[rng.Next(First.Length)]} {Last[rng.Next(Last.Length)]}";
+        var years = Math.Round((decimal)(rng.NextDouble() * 14 + 0.5), 1);
+        var city = Cities[rng.Next(Cities.Length)];
+        var skills = track.Skills.OrderBy(_ => rng.Next()).Take(rng.Next(2, track.Skills.Length + 1)).ToList();
+        var level = Levels[rng.Next(Levels.Length)];
+        var languages = new List<CvLanguage> { new() { Language = "English", Proficiency = Proficiencies[rng.Next(Proficiencies.Length)] } };
+        if (rng.Next(2) == 0) languages.Add(new CvLanguage { Language = SecondLanguages[rng.Next(SecondLanguages.Length)], Proficiency = "Native" });
+        var since = now.Year - (int)Math.Ceiling(years);
+        if (title is not null) track = track with { Title = title, Normalized = title.ToLowerInvariant() };
+        var profile = new CvProfile
+        {
+            FullName = name, Headline = $"{(years >= 7 ? "Senior " : "")}{track.Title} · {years.ToString("0.#", CultureInfo.InvariantCulture)} yrs · {string.Join(", ", skills.Take(2))}",
+            Summary = $"{track.Title} with experience in {string.Join(", ", skills)}.", TotalYearsExperience = years,
+            Location = new CvLocation { City = city, Country = "Demoland" },
+            Experience =
+            [
+                new CvExperience { Title = (years >= 7 ? "Senior " : "") + track.Title, TitleNormalized = track.Normalized, Company = "Example Works Ltd", Industry = track.Industry,
+                    Start = (now.Year - 2).ToString(CultureInfo.InvariantCulture), IsCurrent = true, Summary = $"Leads {track.Normalized} work using {skills[0]}." },
+                new CvExperience { Title = track.Title, TitleNormalized = track.Normalized, Company = "Sample Group", Industry = track.Industry,
+                    Start = since.ToString(CultureInfo.InvariantCulture), End = (now.Year - 2).ToString(CultureInfo.InvariantCulture), Summary = $"Worked with {string.Join(" and ", skills.Skip(1).Take(2))}." },
+            ],
+            Education = [new CvEducation { Level = level, Degree = level + " degree", Field = track.Field, Institution = "Example University", GraduationYear = since - 1 }],
+            Skills = [.. skills.Select(s => new CvSkill { Name = s, Category = "technical" })],
+            Languages = languages,
+        };
+        var email = $"{name.ToLowerInvariant().Replace(' ', '.')}.{index}@example.test";
+        var lines = new List<string>
+        {
+            name, profile.Headline!, $"{city}, Demoland  |  {email}", "", "SUMMARY", profile.Summary!, "", "EXPERIENCE",
+        };
+        lines.AddRange(profile.Experience.Select(e => $"{e.Title}, {e.Company} ({e.Start}-{(e.IsCurrent ? "present" : e.End)}): {e.Summary}"));
+        lines.AddRange(["", "EDUCATION", $"{level} in {track.Field}, Example University ({since - 1})", "", "SKILLS", string.Join(", ", skills), "",
+            "LANGUAGES", string.Join(", ", languages.Select(l => $"{l.Language} ({l.Proficiency})")), "", "Synthetic CV generated for testing. Not a real person."]);
+        var text = string.Join('\n', lines);
+        var pdf = Pdf(lines);
+        var pdfSha = SHA256.HashData(pdf);
+        var key = StoredFile.KeyFor(tenant.OrgId, pdfSha);
+        await using (var body = new MemoryStream(pdf, writable: false))
+            await store.PutAsync(Buckets.Clean, key, body, "application/pdf", ct);
+        var received = receivedAt();
+        db.StoredFiles.Add(new StoredFile { Sha256 = pdfSha, SizeBytes = pdf.Length, MimeDetected = "application/pdf", OriginalExt = "pdf", Tier = StorageTier.Clean,
+            ObjectKey = key, AvStatus = AvStatus.Clean, AvScannedAt = received, CreatedAt = received });
+        var textSha = SHA256.HashData(Encoding.UTF8.GetBytes(text));
+        var document = new CvDocument
+        {
+            Id = ids.NewId(), FileSha256 = pdfSha, SanitizedPdfSha256 = pdfSha, TextSha256 = textSha, TextNormalizedSha256 = textSha, Kind = "pdf",
+            PageCount = 1, PagesProcessed = 1, Language = "en", TextContent = text, TextNormalizedLength = text.Length,
+            ExtractionJson = profile.ToJson(), ExtractionModel = "synthetic", ExtractionPromptVersion = "demo", ExtractionSchemaVersion = "cv_profile.v1",
+            ExtractedAt = received, ExtractionStatus = ExtractionStatus.Done, GeneralQualityScore = (short)rng.Next(45, 95), CreatedAt = received,
+        };
+        document.SetSimhash(BitConverter.ToInt64(textSha, 0));
+        db.CvDocuments.Add(document);
+        var seq = await locks.NextCodeAsync(ct);
+        var candidate = new Candidate
+        {
+            Id = ids.NewId(), Code = CandidateLocks.CodeFor(seq), CodeSeq = seq, FullName = name, PrimaryEmail = email, PrimaryDocumentId = document.Id,
+            FirstSeenAt = received, LastSeenAt = received, TimesReceived = 1, CreatedAt = received, UpdatedAt = now,
+            Tags = rng.Next(6) == 0 ? ["referral"] : [],
+        };
+        db.Candidates.Add(candidate);
+        await db.SaveChangesAsync(ct);
+        document.CandidateId = candidate.Id;
+        db.CandidateIdentifiers.Add(new CandidateIdentifier { CandidateId = candidate.Id, Kind = IdentifierKind.Email, ValueNormalized = email, SourceDocumentId = document.Id, CreatedAt = received });
+        return (candidate, document, name, email, received);
     }
 
     /// <summary>A one-page, text-only PDF (Helvetica, ASCII). Made here, never parsed here (rule 1 concerns untrusted files).</summary>

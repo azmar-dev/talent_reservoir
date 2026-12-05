@@ -45,6 +45,12 @@ public sealed class LlmProviderConfig : IOrgScoped
     public bool SupportsPattern { get; set; }
     public bool SupportsLengthLimits { get; set; } = true;
 
+    /// <summary>
+    /// Backlog AI work goes through the provider's Batch API (Gemini only: half price, results within 24 h; doc 04 §2,
+    /// ADR 0015). Off by default; live mail never waits for a batch.
+    /// </summary>
+    public bool UseBatchForBacklog { get; set; }
+
     public LlmProviderTestStatus TestStatus { get; set; } = LlmProviderTestStatus.Never;
     public string? TestMessage { get; set; }
     public DateTimeOffset? TestedAt { get; set; }

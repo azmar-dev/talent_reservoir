@@ -43,11 +43,23 @@ public static class PipelineKinds
     /// <summary>The <c>reindex</c> CLI: rebuild every org into a new index and swap it in (entity: none, doc 05 §4).</summary>
     public const string SearchRebuildAll = "search.rebuild_all";
 
+    /// <summary>Backlog AI attribution of an unassigned backlog application (doc 03 §7, entity: application).</summary>
+    public const string ApplicationAttribute = "application.attribute";
+
     public static readonly IReadOnlyList<string> All =
     [
         MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
-        CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll,
+        CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll, ApplicationAttribute,
     ];
+
+    /// <summary>
+    /// The stages historical mail goes through. At backlog priority they wait until the org's backlog import runs
+    /// (ADR 0015); profile, scoring and re-scoring are not held (no backlog cost, and rubric changes must apply).
+    /// </summary>
+    public static readonly IReadOnlySet<string> BacklogHeld = new HashSet<string>(StringComparer.Ordinal)
+    {
+        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract, ApplicationAttribute,
+    };
 }
 
 /// <summary>Live mail before backlog import, so historical CVs never delay new ones (doc 03 §7).</summary>

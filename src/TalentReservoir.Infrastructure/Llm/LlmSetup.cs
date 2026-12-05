@@ -19,6 +19,10 @@ public static class LlmSetup
         services.TryAddScoped<LlmProviderRouter>();
         services.TryAddScoped<ILlmProviderRouter>(sp => sp.GetRequiredService<LlmProviderRouter>());
         services.TryAddScoped<LlmGateway>();
+        services.TryAddScoped<ILlmProviderFactory>(sp => sp.GetRequiredService<LlmProviderRouter>());
+        services.TryAddScoped<LlmBatching>();
+        services.TryAddScoped<LlmBatchProcessor>();
+        services.TryAddScoped<LlmBatchOrgs>();
         return services;
     }
 }

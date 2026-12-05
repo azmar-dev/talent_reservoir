@@ -75,6 +75,9 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<CandidateCertification> CandidateCertifications => Set<CandidateCertification>();
     public DbSet<Domain.Search.SavedSearch> SavedSearches => Set<Domain.Search.SavedSearch>();
     public DbSet<CandidateNote> CandidateNotes => Set<CandidateNote>();
+    public DbSet<Domain.Backlog.BacklogImport> BacklogImports => Set<Domain.Backlog.BacklogImport>();
+    public DbSet<LlmBatch> LlmBatches => Set<LlmBatch>();
+    public DbSet<LlmBatchItem> LlmBatchItems => Set<LlmBatchItem>();
 
     // Identity/security/system tables: not tenant-filtered; accessed only through SessionService,
     // AuditLog, invite/email services and UserDirectory (ADR 0006).

@@ -26,6 +26,16 @@ public sealed class JobApplication : IOrgScoped
     public DateTimeOffset ReceivedAt { get; set; }
     public Attribution Attribution { get; set; } = Attribution.Unassigned;
     public float? AttributionConfidence { get; set; }
+
+    /// <summary>Backlog AI attribution below the auto-apply threshold: the job it suggests (with <see cref="AttributionConfidence"/>).</summary>
+    public Guid? SuggestedJobId { get; set; }
+
+    /// <summary>Rule 5: which model and prompt attributed or suggested the job, and its one-line reason.</summary>
+    public string? AttributionModel { get; set; }
+    public string? AttributionPromptVersion { get; set; }
+    public string? AttributionReason { get; set; }
+
+    public const int MaxAttributionReasonLength = 200;
     public ApplicationStage Stage { get; set; } = ApplicationStage.New;
     /// <summary>A HiringManager's suggested stage (doc 06 §6): a Recruiter or Admin accepts it by changing the stage.</summary>
     public ApplicationStage? SuggestedStage { get; set; }

@@ -40,6 +40,7 @@ public static class PipelineSetup
         services.AddScoped<IPipelineStage, Search.SearchRebuildAllStage>();
         services.AddScoped<IPipelineStage, Scoring.ApplicationScoreStage>();
         services.AddScoped<IPipelineStage, Scoring.JobRescoreStage>();
+        services.AddScoped<IPipelineStage, ApplicationAttributeStage>();
         services.TryAddScoped<Scoring.ApplicationScorer>();
         services.AddLlm();
         services.AddSingleton<PipelineRunner>();

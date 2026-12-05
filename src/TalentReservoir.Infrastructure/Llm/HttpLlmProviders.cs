@@ -85,16 +85,72 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
     /// <returns>The answer text, the model that produced it, and token counts.</returns>
     protected abstract (string? Text, string? Model, int InputTokens, int OutputTokens) ParseResponse(string body);
 
-    private static async Task<string> ReadCappedAsync(HttpResponseMessage response, CancellationToken ct)
+    protected static async Task<string> ReadCappedAsync(HttpResponseMessage response, CancellationToken ct, int max = MaxResponseChars)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream);
-        var buffer = new char[MaxResponseChars + 1];
-        var read = 0;
+        var buffer = new char[Math.Min(max, 1 << 20) + 1];
+        var sb = new System.Text.StringBuilder();
         int n;
-        while (read < buffer.Length && (n = await reader.ReadAsync(buffer.AsMemory(read), ct)) > 0) read += n;
-        if (read > MaxResponseChars) throw new LlmInvalidOutputException("The answer was too long.", null);
-        return new string(buffer, 0, read);
+        while ((n = await reader.ReadAsync(buffer, ct)) > 0)
+        {
+            sb.Append(buffer, 0, n);
+            if (sb.Length > max) throw new LlmInvalidOutputException("The answer was too long.", null);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Sends a request that is not a completion (batch submit and poll), with the same error mapping.</summary>
+    protected async Task<string> SendAsync(HttpRequestMessage message, int maxChars, CancellationToken ct)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new LlmUnavailableException($"{Endpoint.Key} could not be reached.", inner: e);
+        }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new LlmUnavailableException($"{Endpoint.Key} did not answer in time.", inner: e);
+        }
+        using (response)
+        {
+            var body = await ReadCappedAsync(response, ct, maxChars);
+            ThrowForStatus(response, body);
+            return body;
+        }
+    }
+
+    /// <summary>One completion response read like a live answer; batch answers cost <paramref name="costFactor"/> of the list price.</summary>
+    protected LlmResult<JsonElement> ReadCompletion(string body, decimal costFactor)
+    {
+        string? text, model;
+        int inTokens, outTokens;
+        try
+        {
+            (text, model, inTokens, outTokens) = ParseResponse(body);
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new LlmInvalidOutputException("The provider's response could not be read.", null);
+        }
+        model ??= Endpoint.Model;
+        if (string.IsNullOrWhiteSpace(text)) throw new LlmInvalidOutputException("The provider returned no answer.", null, inTokens, outTokens, model);
+        JsonElement value;
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            value = doc.RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            throw new LlmInvalidOutputException("The answer was not valid JSON.", text, inTokens, outTokens, model);
+        }
+        var cost = Domain.Ai.LlmUsage.Cost(inTokens, outTokens, Endpoint.CostInPer1M, Endpoint.CostOutPer1M) * costFactor;
+        return new LlmResult<JsonElement>(value, model, inTokens, outTokens, Endpoint.Key, Endpoint.Id, cost, null);
     }
 
     private void ThrowForStatus(HttpResponseMessage response, string body)
@@ -122,25 +178,38 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         return wait is { } w ? TimeSpan.FromSeconds(Math.Clamp(w.TotalSeconds, 1, 3600)) : null;
     }
 
-    public Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> requests, CancellationToken ct) =>
-        throw new NotSupportedException("Batch mode comes with the backlog import (Phase 9).");
+    public virtual Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> requests, CancellationToken ct) =>
+        throw new NotSupportedException($"{Endpoint.Key} has no batch mode.");
 
-    public Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct) =>
-        throw new NotSupportedException("Batch mode comes with the backlog import (Phase 9).");
+    public virtual Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct) =>
+        throw new NotSupportedException($"{Endpoint.Key} has no batch mode.");
 
     protected static int Tokens(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.TryGetInt32(out var i) ? Math.Max(0, i) : 0;
 }
 
 /// <summary>Native Gemini API with structured output: <c>responseMimeType</c> + <c>responseSchema</c> (doc 04 §1).</summary>
-public sealed class GeminiProvider(HttpClient http, LlmEndpoint endpoint, LlmRateLimiter limiter) : HttpLlmProvider(http, endpoint, limiter)
+public sealed partial class GeminiProvider(HttpClient http, LlmEndpoint endpoint, LlmRateLimiter limiter) : HttpLlmProvider(http, endpoint, limiter)
 {
     protected override SchemaDialect Dialect => SchemaDialect.Gemini;
+
+    /// <summary>Batch answers cost half the list price (ADR 0015).</summary>
+    public const decimal BatchCostFactor = 0.5m;
+
+    /// <summary>Inline batch requests are limited to 20 MB by the API; we stay well under.</summary>
+    public const int MaxBatchRequestChars = 15_000_000;
+
+    public const int MaxBatchResponseChars = 64_000_000;
 
     protected override HttpRequestMessage BuildRequest(LlmJsonRequest request, JsonObject schema)
     {
         var url = new Uri(Endpoint.BaseUrl, $"v1beta/models/{Uri.EscapeDataString(Endpoint.Model)}:generateContent");
-        var body = new JsonObject
+        var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = Json(Body(request, schema)) };
+        message.Headers.Add("x-goog-api-key", Endpoint.ApiKey);
+        return message;
+    }
+
+    private static JsonObject Body(LlmJsonRequest request, JsonObject schema) => new()
         {
             ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = request.SystemPrompt }) },
             ["contents"] = new JsonArray(new JsonObject
@@ -155,10 +224,118 @@ public sealed class GeminiProvider(HttpClient http, LlmEndpoint endpoint, LlmRat
                 ["temperature"] = 0,
             },
         };
-        var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = Json(body) };
+
+    /// <summary>
+    /// Gemini Batch API, inline requests: <c>POST models/{model}:batchGenerateContent</c>; each request carries our key
+    /// in its metadata. The returned operation name ("batches/…") is the handle.
+    /// </summary>
+    public override async Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> requests, CancellationToken ct)
+    {
+        var items = new JsonArray();
+        foreach (var r in requests)
+        {
+            var schema = SchemaLibrary.For(r.Request.SchemaName, Dialect, Endpoint.Support);
+            items.Add(new JsonObject { ["request"] = Body(r.Request, schema.Schema), ["metadata"] = new JsonObject { ["key"] = r.Key } });
+        }
+        var body = new JsonObject
+        {
+            ["batch"] = new JsonObject
+            {
+                ["display_name"] = "talent-reservoir-" + DateTimeOffset.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture),
+                ["input_config"] = new JsonObject { ["requests"] = new JsonObject { ["requests"] = items } },
+            },
+        };
+        var json = body.ToJsonString();
+        if (json.Length > MaxBatchRequestChars) throw new ArgumentException("The batch is too large to send inline.", nameof(requests));
+        var url = new Uri(Endpoint.BaseUrl, $"v1beta/models/{Uri.EscapeDataString(Endpoint.Model)}:batchGenerateContent");
+        using var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
         message.Headers.Add("x-goog-api-key", Endpoint.ApiKey);
-        return message;
+        var answer = await SendAsync(message, MaxResponseChars, ct);
+        string? name;
+        try
+        {
+            using var doc = JsonDocument.Parse(answer);
+            name = doc.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            name = null;
+        }
+        if (name is null || !BatchName().IsMatch(name)) throw new LlmProviderException($"{Endpoint.Key} accepted the batch but returned no usable batch name.");
+        return new BatchHandle(Endpoint.Key, name);
     }
+
+    /// <summary>
+    /// <c>GET batches/{id}</c>. Read leniently: the state may sit in <c>metadata.state</c> or <c>state</c>, with a
+    /// <c>BATCH_STATE_</c> or <c>JOB_STATE_</c> prefix, and inline answers under <c>response</c>, <c>dest</c> or
+    /// <c>metadata.output</c> as <c>inlinedResponses</c> (possibly nested once).
+    /// </summary>
+    public override async Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct)
+    {
+        if (!BatchName().IsMatch(handle.Id)) throw new ArgumentException("Not a batch name.", nameof(handle));
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(Endpoint.BaseUrl, "v1beta/" + handle.Id));
+        message.Headers.Add("x-goog-api-key", Endpoint.ApiKey);
+        var body = await SendAsync(message, MaxBatchResponseChars, ct);
+        return ReadBatch(body);
+    }
+
+    internal BatchStatus ReadBatch(string body)
+    {
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+        var state = new[] { Prop(Prop(root, "metadata"), "state"), Prop(root, "state"), Prop(Prop(root, "batch"), "state") }
+            .Select(e => e.ValueKind == JsonValueKind.String ? e.GetString() : null).FirstOrDefault(v => v is not null) ?? "";
+        var done = Prop(root, "done").ValueKind == JsonValueKind.True;
+        if (state.EndsWith("FAILED", StringComparison.Ordinal) || state.EndsWith("CANCELLED", StringComparison.Ordinal) || state.EndsWith("EXPIRED", StringComparison.Ordinal))
+            return new BatchStatus(BatchState.Failed, [], $"The batch ended as {Safe(state)}.");
+        if (Prop(root, "error").ValueKind == JsonValueKind.Object)
+            return new BatchStatus(BatchState.Failed, [], "The provider reported an error for the batch.");
+        if (!state.EndsWith("SUCCEEDED", StringComparison.Ordinal) && !done) return new BatchStatus(BatchState.Running, []);
+
+        var inlined = Inlined(root);
+        if (inlined.ValueKind != JsonValueKind.Array)
+            return new BatchStatus(BatchState.Failed, [], "The batch finished without inline answers.");
+        var results = new List<BatchItemResult>();
+        var index = 0;
+        foreach (var item in inlined.EnumerateArray())
+        {
+            var key = Prop(Prop(item, "metadata"), "key") is { ValueKind: JsonValueKind.String } k ? k.GetString()! : index.ToString(CultureInfo.InvariantCulture);
+            index++;
+            if (Prop(item, "response") is not { ValueKind: JsonValueKind.Object } response)
+            {
+                results.Add(new BatchItemResult(key, null, "The provider returned an error for this request."));
+                continue;
+            }
+            try
+            {
+                results.Add(new BatchItemResult(key, ReadCompletion(response.GetRawText(), BatchCostFactor), null));
+            }
+            catch (LlmInvalidOutputException e)
+            {
+                results.Add(new BatchItemResult(key, null, e.Message, e.InputTokens, e.OutputTokens, e.Model));
+            }
+        }
+        return new BatchStatus(BatchState.Succeeded, results);
+    }
+
+    private static JsonElement Inlined(JsonElement root)
+    {
+        foreach (var holder in new[] { Prop(root, "response"), Prop(root, "dest"), Prop(Prop(root, "metadata"), "output"), Prop(root, "output"), Prop(Prop(root, "batch"), "output") })
+        {
+            var e = Prop(holder, "inlinedResponses");
+            if (e.ValueKind == JsonValueKind.Object) e = Prop(e, "inlinedResponses");
+            if (e.ValueKind == JsonValueKind.Array) return e;
+        }
+        return default;
+    }
+
+    private static JsonElement Prop(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) ? v : default;
+
+    private static string Safe(string state) => state.Length <= 40 && state.All(c => char.IsAsciiLetterUpper(c) || c == '_') ? state : "an unknown state";
+
+    [System.Text.RegularExpressions.GeneratedRegex("^batches/[A-Za-z0-9_-]{1,128}$")]
+    private static partial System.Text.RegularExpressions.Regex BatchName();
 
     protected override (string?, string?, int, int) ParseResponse(string body)
     {

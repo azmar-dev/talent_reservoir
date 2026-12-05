@@ -1,3 +1,4 @@
+using TalentReservoir.Infrastructure.Backlog;
 using TalentReservoir.Infrastructure.Candidates;
 using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Jobs;
@@ -37,6 +38,7 @@ builder.Services.AddBrandingImages();
 builder.Services.AddJobs();
 builder.Services.AddMailSourceAdmin();
 builder.Services.AddCandidates();
+builder.Services.AddBacklog();
 builder.Services.AddMemoryCache();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -116,6 +118,7 @@ app.MapAiAdminEndpoints();
 app.MapScoringEndpoints();
 app.MapSearchEndpoints();
 app.MapCandidateEndpoints();
+app.MapBacklogEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

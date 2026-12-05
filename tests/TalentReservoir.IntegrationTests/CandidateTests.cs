@@ -621,7 +621,7 @@ public sealed partial class CandidateTests : IDisposable
             return Task.FromResult(new LlmResult<T>(value, "fake-model", request.Input.Length / 4, 10));
         }
 
-        public Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> requests, CancellationToken ct) => throw new NotSupportedException();
+        public Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> requests, CancellationToken ct) => throw new NotSupportedException();
         public Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct) => throw new NotSupportedException();
     }
 

@@ -27,6 +27,7 @@ builder.Services.AddMediaProcessing();
 builder.Services.AddHostedService<MediaAssetService>();
 builder.Services.AddThreatPipeline(settings.Pipeline);
 builder.Services.AddHostedService<PipelineService>();
+builder.Services.AddHostedService<LlmBatchService>();
 builder.Services.AddHostedService<SearchIndexerService>();
 
 await builder.Build().RunAsync();

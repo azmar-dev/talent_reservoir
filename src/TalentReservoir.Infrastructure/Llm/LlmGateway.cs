@@ -66,6 +66,29 @@ public sealed class LlmGateway(AppDbContext db, ITenantContext tenant, IClock cl
             : (null, errors, result.Value.GetRawText());
     }
 
+    /// <summary>
+    /// One answer from a provider batch (ADR 0015): validated like a live answer and recorded as backlog usage at the
+    /// batch price. Null when it is missing or invalid; the stage then calls the provider directly, with the usual repair.
+    /// </summary>
+    public async Task<(LlmAnswer? Answer, string? Error)> AcceptBatchAsync(
+        string providerKey, Guid providerId, LlmJsonRequest request, BatchItemResult item, string promptHash, string? schemaHash, CancellationToken ct)
+    {
+        if (item.Result is not { } result)
+        {
+            await RecordAsync(providerKey, providerId, item.Model ?? "unknown", request.Purpose, item.InputTokens, item.OutputTokens, 0, false, valid: false,
+                backlog: true, promptHash, null, ct);
+            return (null, item.Error ?? "No answer.");
+        }
+        var node = JsonNode.Parse(result.Value.GetRawText());
+        var schema = SchemaLibrary.Canonical(request.SchemaName);
+        var errors = node is JsonObject ? SchemaLibrary.Validate(request.SchemaName, SchemaTranslator.NormalizeNulls(node, schema)!.ToJsonString()) : ["The answer is not a JSON object."];
+        await RecordAsync(providerKey, providerId, result.Model, request.Purpose, result.InputTokens, result.OutputTokens, result.CostUsd, false,
+            errors.Count == 0, backlog: true, promptHash, schemaHash, ct);
+        return errors.Count == 0
+            ? (new LlmAnswer((JsonObject)node!, result.Model, providerKey, schemaHash, false), null)
+            : (null, "The answer did not match the expected format.");
+    }
+
     private async Task RecordAsync(string providerKey, Guid? providerId, string model, string purpose, int inTokens, int outTokens, decimal cost,
         bool repair, bool valid, bool backlog, string promptHash, string? schemaHash, CancellationToken ct)
     {

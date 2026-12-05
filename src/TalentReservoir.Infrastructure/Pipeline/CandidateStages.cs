@@ -45,8 +45,8 @@ public sealed partial class AttachmentResolveStage(
 /// is rebuilt and the document's applications are scored. Waits while no provider is configured.
 /// </summary>
 public sealed partial class DocumentLlmExtractStage(
-    AppDbContext db, ILlmProviderRouter router, LlmGateway gateway, PipelineScheduler scheduler, ITenantContext tenant, IClock clock,
-    ILogger<DocumentLlmExtractStage> logger) : IPipelineStage
+    AppDbContext db, ILlmProviderRouter router, LlmGateway gateway, LlmBatching batches, PipelineScheduler scheduler, ITenantContext tenant,
+    IClock clock, ILogger<DocumentLlmExtractStage> logger) : IPipelineStage
 {
     public static readonly TimeSpan WaitForProvider = TimeSpan.FromHours(1);
 
@@ -59,6 +59,19 @@ public sealed partial class DocumentLlmExtractStage(
     {
         var document = await db.CvDocuments.SingleOrDefaultAsync(d => d.Id == entityId, ct);
         if (document is null || document.ExtractionStatus != ExtractionStatus.Pending) return StageOutcome.Done;
+        var backlog = priority == PipelinePriority.Backlog;
+        var direct = !backlog;
+        if (backlog)
+        {
+            var check = await batches.CheckAsync(Kind, entityId, ct);
+            if (check.Step == BatchStep.Waiting) return StageOutcome.Later(LlmBatching.Wait, LlmBatching.WaitReason);
+            if (check is { Step: BatchStep.Answered, Answer: { } batched, Saved: { } saved })
+            {
+                await ApplyAsync(document, batched, saved.Policy, priority, ct, check.ItemId);
+                return StageOutcome.Done;
+            }
+            direct = check.Step == BatchStep.Direct;
+        }
         if (await router.ProviderForAsync(LlmPurpose.Extraction, ct) is not { } provider)
             return StageOutcome.Later(WaitForProvider, "No AI provider is configured for extraction yet.");
 
@@ -83,10 +96,18 @@ public sealed partial class DocumentLlmExtractStage(
             return StageOutcome.Done;
         }
 
+        // Backlog work for a provider in batch mode waits for the batch (half price, ADR 0015).
+        if (!direct && await batches.BatchProviderAsync(LlmPurpose.Extraction, ct) is { } batchProvider)
+        {
+            await gateway.CheckBudgetAsync(backlog: true, ct);
+            await batches.QueueAsync(Kind, entityId, batchProvider.Id, new BatchedRequest(request, provider.DataPolicy), promptHash, ct);
+            return StageOutcome.Later(LlmBatching.Wait, LlmBatching.WaitReason);
+        }
+
         LlmAnswer answer;
         try
         {
-            answer = await gateway.CompleteAsync(provider, request, priority == PipelinePriority.Backlog, promptHash, ct);
+            answer = await gateway.CompleteAsync(provider, request, backlog, promptHash, ct);
         }
         catch (LlmAnswerRejectedException e)
         {
@@ -97,8 +118,17 @@ public sealed partial class DocumentLlmExtractStage(
             return StageOutcome.Done; // a definite answer: shown to admins, not retried
         }
 
+        await ApplyAsync(document, answer, provider.DataPolicy, priority, ct);
+        return StageOutcome.Done;
+    }
+
+    /// <summary>Stores a validated answer (live or from a batch) and queues the next steps; a batch item is consumed in the same transaction.</summary>
+    private async Task ApplyAsync(CvDocument document, LlmAnswer answer, LlmDataPolicy policy, short priority, CancellationToken ct, Guid? batchItem = null)
+    {
+        var region = OrgSettings.FromJson(await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct))
+            .DefaultPhoneRegion;
         var profile = CvProfile.FromJson(answer.Value.ToJsonString());
-        if (provider.DataPolicy == LlmDataPolicy.TrainingAllowed) profile.FullName = null; // names never come from such providers
+        if (policy == LlmDataPolicy.TrainingAllowed) profile.FullName = null; // names never come from such providers
         var hasContact = ContactExtractor.Identities(document.TextContent, region).Count > 0;
         document.ExtractionJson = profile.ToJson();
         document.ExtractionModel = Attachment.Truncate(answer.Model, 100);
@@ -113,9 +143,9 @@ public sealed partial class DocumentLlmExtractStage(
         if (document.CandidateId is { } candidateId) await scheduler.EnqueueAsync(PipelineKinds.CandidateProfile, candidateId, priority, ct);
         foreach (var applicationId in await db.Applications.Where(a => a.DocumentId == document.Id).Select(a => a.Id).ToListAsync(ct))
             await scheduler.EnqueueAsync(PipelineKinds.ApplicationScore, applicationId, priority, ct);
+        if (batchItem is { } item) await batches.ConsumeAsync(item, ct);
         await tx.CommitAsync(ct);
         Log.Extracted(logger, document.Id, answer.ProviderKey, answer.Repaired);
-        return StageOutcome.Done;
     }
 
     public Task GiveUpAsync(Guid entityId, string reason, CancellationToken ct) => Task.CompletedTask; // the failed job is the record

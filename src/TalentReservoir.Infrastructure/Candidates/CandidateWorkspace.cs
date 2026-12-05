@@ -39,7 +39,15 @@ public sealed record ActivityRow(DateTimeOffset At, string Action, string? UserN
 
 /// <summary>A row of the unassigned inbox (doc 08 /inbox/unassigned): an application with no job yet.</summary>
 public sealed record InboxRow(Guid ApplicationId, Guid CandidateId, string CandidateCode, string? CandidateName, string? Headline,
-    DateTimeOffset ReceivedAt, string SourceName, string? Subject, int Messages);
+    DateTimeOffset ReceivedAt, string SourceName, string? Subject, int Messages, bool Backlog,
+    Guid? SuggestedJobId, string? SuggestedJobTitle, float? Confidence, string? Reason);
+
+/// <summary>Which unassigned applications to list: all, historical mail only, live mail only, or those with an AI suggestion.</summary>
+public enum InboxFilter { All, Backlog, Live, Suggested }
+
+public sealed record InboxPage(List<InboxRow> Rows, int Total);
+
+public sealed record BulkResult(int Assigned, int Skipped);
 
 /// <summary>A job's applicant (doc 08 applicants tab, kanban by stage).</summary>
 public sealed record ApplicantRow(Guid ApplicationId, Guid CandidateId, string CandidateCode, string? CandidateName, string? Headline,
@@ -408,7 +416,9 @@ public sealed class CandidateWorkspace(
     /// Assigns an unassigned application to a job (doc 03 §6, attribution Manual). When the same CV is already an
     /// application to that job, the two become one, keeping every delivering email (doc 02).
     /// </summary>
-    public async Task<(WorkspaceError, Guid?)> AssignAsync(Guid applicationId, Guid jobId, CancellationToken ct)
+    /// <param name="attribution">Manual for a person; Inferred for the backlog AI attribution (with its confidence).</param>
+    public async Task<(WorkspaceError, Guid?)> AssignAsync(Guid applicationId, Guid jobId, CancellationToken ct,
+        Attribution attribution = Attribution.Manual, float? confidence = null)
     {
         if (!await db.Jobs.AnyAsync(j => j.Id == jobId, ct)) return (WorkspaceError.NotFound, null);
         if (!await AcceptsApplicationsAsync(jobId, ct)) return (WorkspaceError.Conflict, null);
@@ -422,7 +432,7 @@ public sealed class CandidateWorkspace(
         Guid resultId;
         if (twin is null)
         {
-            (app.JobId, app.Attribution, app.AttributionConfidence, app.UpdatedAt) = (jobId, Attribution.Manual, null, now);
+            (app.JobId, app.Attribution, app.AttributionConfidence, app.SuggestedJobId, app.UpdatedAt) = (jobId, attribution, confidence, null, now);
             resultId = app.Id;
         }
         else
@@ -439,13 +449,16 @@ public sealed class CandidateWorkspace(
             db.Applications.Remove(app);
             resultId = twin.Id;
         }
-        audit.Record(AuditActions.ApplicationAssigned, "application", resultId.ToString(), new { candidate = app.CandidateId, job = jobId, combinedFrom = twin is null ? (Guid?)null : app.Id });
+        audit.Record(attribution == Attribution.Manual ? AuditActions.ApplicationAssigned : AuditActions.ApplicationAttributed, "application", resultId.ToString(),
+            new { candidate = app.CandidateId, job = jobId, attribution = attribution.ToString(), combinedFrom = twin is null ? (Guid?)null : app.Id });
         try
         {
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException e) when (e is DbUpdateConcurrencyException || e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
+            // Nothing of the failed attempt may ride along with the caller's next save (bulk loops, review M3).
+            db.ChangeTracker.Clear();
             return (WorkspaceError.Conflict, null); // assigned or scored at the same moment: reload and try again
         }
         await FinishAsync(app.CandidateId, resultId, ct);
@@ -465,17 +478,53 @@ public sealed class CandidateWorkspace(
         await scheduler.EnqueueAsync(PipelineKinds.ApplicationScore, applicationId, PipelinePriority.Live, ct);
     }
 
-    public async Task<List<InboxRow>> InboxAsync(CancellationToken ct)
+    public async Task<InboxPage> InboxAsync(InboxFilter filter, int offset, CancellationToken ct)
     {
-        var rows = await db.Applications.AsNoTracking().Where(a => a.JobId == null)
+        var query = db.Applications.AsNoTracking().Where(a => a.JobId == null)
             .Join(db.Candidates.Where(c => c.MergedIntoId == null), a => a.CandidateId, c => c.Id, (a, c) => new { a, c })
-            .Join(db.MailMessages, x => x.a.MessageId, m => m.Id, (x, m) => new { x.a, x.c, m.Subject })
-            .Join(db.MailSources, x => x.a.SourceId, s => s.Id, (x, s) => new { x.a, x.c, x.Subject, Source = s.Name })
-            .OrderByDescending(x => x.a.ReceivedAt).Take(MaxInbox)
-            .Select(x => new InboxRow(x.a.Id, x.c.Id, x.c.Code, x.c.FullName, x.c.Headline, x.a.ReceivedAt, x.Source, x.Subject,
-                db.ApplicationMessages.Count(m => m.ApplicationId == x.a.Id)))
+            .Join(db.MailMessages, x => x.a.MessageId, m => m.Id, (x, m) => new { x.a, x.c, m.Subject, m.IsBacklog });
+        query = filter switch
+        {
+            InboxFilter.Backlog => query.Where(x => x.IsBacklog),
+            InboxFilter.Live => query.Where(x => !x.IsBacklog),
+            InboxFilter.Suggested => query.Where(x => x.a.SuggestedJobId != null),
+            _ => query,
+        };
+        var total = await query.CountAsync(ct);
+        var ordered = filter == InboxFilter.Suggested
+            ? query.OrderByDescending(x => x.a.AttributionConfidence).ThenByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id)
+            : query.OrderByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id);
+        var rows = await ordered.Skip(Math.Max(0, offset)).Take(MaxInbox)
+            .Join(db.MailSources, x => x.a.SourceId, s => s.Id, (x, s) => new { x.a, x.c, x.Subject, x.IsBacklog, Source = s.Name })
+            .GroupJoin(db.Jobs, x => x.a.SuggestedJobId, j => j.Id, (x, j) => new { x, j })
+            .SelectMany(y => y.j.DefaultIfEmpty(), (y, j) => new InboxRow(y.x.a.Id, y.x.c.Id, y.x.c.Code, y.x.c.FullName, y.x.c.Headline, y.x.a.ReceivedAt,
+                y.x.Source, y.x.Subject, db.ApplicationMessages.Count(m => m.ApplicationId == y.x.a.Id), y.x.IsBacklog,
+                y.x.a.SuggestedJobId, j == null ? null : j.Title, y.x.a.SuggestedJobId == null ? null : y.x.a.AttributionConfidence, y.x.a.AttributionReason))
             .ToListAsync(ct);
-        return rows;
+        return new InboxPage(rows, total);
+    }
+
+    public const int MaxBulk = 500;
+
+    /// <summary>Assigns many unassigned applications to one job (doc 03 §7 bulk actions); each as a person's decision.</summary>
+    public async Task<BulkResult> AssignManyAsync(IReadOnlyCollection<Guid> applicationIds, Guid jobId, CancellationToken ct)
+    {
+        var assigned = 0;
+        foreach (var id in applicationIds.Distinct().Take(MaxBulk))
+            if ((await AssignAsync(id, jobId, ct)).Item1 == WorkspaceError.None) assigned++;
+        return new BulkResult(assigned, applicationIds.Count - assigned);
+    }
+
+    /// <summary>Accepts the AI's suggested job for each application that has one: a person confirms, so the attribution is Manual.</summary>
+    public async Task<BulkResult> AcceptSuggestionsAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken ct)
+    {
+        var ids = applicationIds.Distinct().Take(MaxBulk).ToList();
+        var suggested = await db.Applications.AsNoTracking().Where(a => ids.Contains(a.Id) && a.JobId == null && a.SuggestedJobId != null)
+            .Select(a => new { a.Id, Job = a.SuggestedJobId!.Value }).ToListAsync(ct);
+        var assigned = 0;
+        foreach (var s in suggested)
+            if ((await AssignAsync(s.Id, s.Job, ct)).Item1 == WorkspaceError.None) assigned++;
+        return new BulkResult(assigned, applicationIds.Count - assigned);
     }
 
     public Task<int> InboxCountAsync(CancellationToken ct) =>

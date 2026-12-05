@@ -44,7 +44,9 @@ public static class CandidateEndpoints
         a.MapPost("/{id:guid}/suggestion", SuggestAsync).Validate<StageRequest>().WithName("SuggestApplicationStage");
         var aStaff = a.MapGroup("").RequireAuthorization(Policies.RecruiterOrAdmin);
         aStaff.MapPost("/{id:guid}/stage", SetStageAsync).Validate<StageRequest>().WithName("SetApplicationStage");
-        aStaff.MapGet("/unassigned", InboxAsync).Produces<List<InboxRow>>().WithName("ListUnassignedApplications");
+        aStaff.MapGet("/unassigned", InboxAsync).Produces<InboxPage>().WithName("ListUnassignedApplications");
+        aStaff.MapPost("/bulk-assign", BulkAssignAsync).Validate<BulkAssignRequest>().Produces<BulkResult>().WithName("BulkAssignApplications");
+        aStaff.MapPost("/bulk-accept", BulkAcceptAsync).Validate<BulkRequest>().Produces<BulkResult>().WithName("AcceptAttributionSuggestions");
         aStaff.MapPost("/{id:guid}/assign", AssignAsync).Validate<JobRef>().WithName("AssignApplication");
 
         app.MapGet("/api/jobs/{jobId:guid}/applicants", ApplicantsAsync).WithTags("Candidates").RequireAuthorization(Policies.SignedIn)
@@ -57,6 +59,10 @@ public static class CandidateEndpoints
     public sealed record NoteRequest(string Body);
     public sealed record SkillRequest(string Name);
     public sealed record JobRef(Guid JobId);
+
+    public sealed record BulkAssignRequest(List<Guid> ApplicationIds, Guid JobId);
+
+    public sealed record BulkRequest(List<Guid> ApplicationIds);
     public sealed record StageRequest(string Stage);
     public sealed record CandidateEditRequest(string? FullName, string? Headline, string? LocationCity, string? LocationCountry,
         decimal? YearsExperience, string? EducationLevel, string Status, string[]? Tags);
@@ -199,7 +205,17 @@ public static class CandidateEndpoints
         };
     }
 
-    private static async Task<IResult> InboxAsync(CandidateWorkspace w, CancellationToken ct) => TypedResults.Ok(await w.InboxAsync(ct));
+    /// <param name="filter">All (default), Backlog, Live or Suggested.</param>
+    private static async Task<IResult> InboxAsync(CandidateWorkspace w, CancellationToken ct, string? filter = null, int offset = 0) =>
+        Enum.TryParse<InboxFilter>(filter ?? nameof(InboxFilter.All), ignoreCase: false, out var f) && Enum.IsDefined(f) && offset is >= 0 and <= 1_000_000
+            ? TypedResults.Ok(await w.InboxAsync(f, offset, ct))
+            : Problem(StatusCodes.Status400BadRequest, "invalid_filter", "Unknown filter.");
+
+    private static async Task<IResult> BulkAssignAsync(BulkAssignRequest req, CandidateWorkspace w, CancellationToken ct) =>
+        TypedResults.Ok(await w.AssignManyAsync(req.ApplicationIds, req.JobId, ct));
+
+    private static async Task<IResult> BulkAcceptAsync(BulkRequest req, CandidateWorkspace w, CancellationToken ct) =>
+        TypedResults.Ok(await w.AcceptSuggestionsAsync(req.ApplicationIds, ct));
 
     private static async Task<IResult> AssignAsync(Guid id, JobRef req, CandidateWorkspace w, CancellationToken ct)
     {
@@ -256,6 +272,22 @@ public static class CandidateEndpoints
     {
         public SkillRequestValidator() => RuleFor(x => x.Name).NotEmpty().MaximumLength(Skill.MaxNameLength)
             .Must(n => SkillCatalog.Clean(n) is not null).WithMessage("Enter a skill name.");
+    }
+
+    public sealed class BulkAssignRequestValidator : AbstractValidator<BulkAssignRequest>
+    {
+        public BulkAssignRequestValidator()
+        {
+            RuleFor(x => x.JobId).NotEmpty();
+            RuleFor(x => x.ApplicationIds).NotNull().Must(l => l.Count is > 0 and <= CandidateWorkspace.MaxBulk)
+                .WithMessage($"Choose between 1 and {CandidateWorkspace.MaxBulk} applications.");
+        }
+    }
+
+    public sealed class BulkRequestValidator : AbstractValidator<BulkRequest>
+    {
+        public BulkRequestValidator() => RuleFor(x => x.ApplicationIds).NotNull().Must(l => l.Count is > 0 and <= CandidateWorkspace.MaxBulk)
+            .WithMessage($"Choose between 1 and {CandidateWorkspace.MaxBulk} applications.");
     }
 
     public sealed class JobRefValidator : AbstractValidator<JobRef>

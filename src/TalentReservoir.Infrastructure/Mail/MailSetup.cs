@@ -47,6 +47,7 @@ public static class MailSetup
         services.TryAddScoped<JobCodeResolver>();
         services.AddScoped<MailSourceClaimer>();
         services.AddScoped<MailSyncer>();
+        services.TryAddScoped<Backlog.LegacyAliasMatcher>();
         services.AddScoped<MailSourceTester>();
         return services;
     }

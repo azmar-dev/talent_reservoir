@@ -92,4 +92,9 @@ public static class AuditActions
     public const string SkillsMerged = "skills.merged";
     public const string SearchReindexRequested = "search.reindex_requested";
     public const string FitCriterionOverridden = "application.fit_overridden";
+    public const string BacklogStarted = "backlog.started";
+    public const string BacklogPaused = "backlog.paused";
+    public const string BacklogMapped = "backlog.mapped";
+    public const string BacklogAttributionRequested = "backlog.attribution_requested";
+    public const string ApplicationAttributed = "application.attributed";
 }

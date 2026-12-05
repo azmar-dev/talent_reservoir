@@ -32,8 +32,11 @@ public interface ILlmProvider
     /// <exception cref="LlmInvalidOutputException">The answer was not JSON (the caller may repair once).</exception>
     Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest request, CancellationToken ct);
 
-    /// <summary>Optional: providers without a batch API throw <see cref="NotSupportedException"/>.</summary>
-    Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> requests, CancellationToken ct);
+    /// <summary>
+    /// Optional, for backlog work at a discount (ADR 0015): providers without a batch API throw
+    /// <see cref="NotSupportedException"/>. Each request carries a key that comes back with its result.
+    /// </summary>
+    Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> requests, CancellationToken ct);
 
     Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct);
 }
@@ -54,7 +57,16 @@ public sealed record LlmResult<T>(T Value, string Model, int InputTokens, int Ou
 
 public sealed record BatchHandle(string ProviderId, string Id);
 
-public sealed record BatchStatus(bool Done, IReadOnlyList<JsonElement> Results);
+/// <param name="Key">Ours (an item id): matched with the result.</param>
+public sealed record BatchRequest(string Key, LlmJsonRequest Request);
+
+public enum BatchState { Running, Succeeded, Failed }
+
+/// <summary>One answer of a finished batch: the parsed JSON (not yet validated), or why there is none.</summary>
+public sealed record BatchItemResult(string Key, LlmResult<JsonElement>? Result, string? Error, int InputTokens = 0, int OutputTokens = 0, string? Model = null);
+
+/// <param name="Error">Why the whole batch failed (safe to show: no request content).</param>
+public sealed record BatchStatus(BatchState State, IReadOnlyList<BatchItemResult> Results, string? Error = null);
 
 /// <summary>The provider configured for a purpose (with its fallback), or null when none is (the work then waits).</summary>
 public interface ILlmProviderRouter

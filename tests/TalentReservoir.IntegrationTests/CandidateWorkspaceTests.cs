@@ -304,7 +304,7 @@ public sealed class CandidateWorkspaceTests : IDisposable
     public async Task Assigning_an_unassigned_application_moves_it_to_the_job_and_queues_scoring()
     {
         var w = await WorldAsync();
-        var inbox = await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned");
+        var inbox = (await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned")).GetProperty("rows");
         var count = await InOrgAsync(w.Org, (db, _) => db.Applications.CountAsync(a => a.JobId == null));
         Assert.Equal(count, inbox.GetArrayLength());
         Assert.Equal(count, (await w.Recruiter.Client.GetJsonAsync("/api/dashboard")).GetProperty("unassigned").GetInt32());

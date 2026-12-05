@@ -65,5 +65,20 @@ internal sealed class MailMessageConfiguration : IEntityTypeConfiguration<MailMe
         b.HasIndex(x => new { x.OrgId, x.ReceivedAt }).IsDescending(false, true);
         b.HasIndex(x => new { x.SourceId, x.ReceivedAt }).IsDescending(false, true);
         b.HasIndex(x => x.JobId);
+        b.Property(x => x.SubjectKey).HasMaxLength(Domain.Backlog.SubjectKey.MaxLength);
+        b.HasIndex(x => new { x.OrgId, x.SubjectKey }).HasFilter("is_backlog"); // backlog clusters and mapping
+    }
+}
+
+internal sealed class BacklogImportConfiguration : IEntityTypeConfiguration<Domain.Backlog.BacklogImport>
+{
+    public void Configure(EntityTypeBuilder<Domain.Backlog.BacklogImport> b)
+    {
+        b.ToTable("backlog_imports");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.OrgId).IsUnique();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
     }
 }

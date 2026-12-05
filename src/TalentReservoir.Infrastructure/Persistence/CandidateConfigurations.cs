@@ -134,6 +134,11 @@ internal sealed class JobApplicationConfiguration : IEntityTypeConfiguration<Job
         b.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         b.Property(x => x.ScoredModel).HasMaxLength(100);
         b.Property(x => x.ScoredPromptVersion).HasMaxLength(40);
+        b.HasOne<Job>().WithMany().HasForeignKey(x => new { x.OrgId, x.SuggestedJobId }).HasPrincipalKey(j => new { j.OrgId, j.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.AttributionModel).HasMaxLength(100);
+        b.Property(x => x.AttributionPromptVersion).HasMaxLength(40);
+        b.Property(x => x.AttributionReason).HasMaxLength(JobApplication.MaxAttributionReasonLength);
     }
 }
 

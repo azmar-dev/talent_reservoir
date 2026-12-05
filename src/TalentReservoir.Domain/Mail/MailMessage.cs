@@ -28,6 +28,9 @@ public sealed class MailMessage : IOrgScoped
     public string? Subject { get; set; }
     public string? BodyTextSnippet { get; set; }
 
+    /// <summary>The subject reduced to role words (<see cref="Backlog.SubjectKey"/>), for backlog clustering and legacy aliases.</summary>
+    public string? SubjectKey { get; set; }
+
     public Guid? JobId { get; set; }
     public JobMatch JobMatch { get; set; } = JobMatch.None;
     public bool IsBacklog { get; set; }

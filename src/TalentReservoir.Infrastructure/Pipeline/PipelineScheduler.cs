@@ -17,11 +17,28 @@ public sealed class PipelineScheduler(AppDbContext db, ITenantContext tenant, II
 
     public sealed record Claimed(Guid Id, Guid OrgId, string Kind, Guid EntityId, int Attempts, DateTimeOffset LockedAt);
 
-    /// <summary>Claims due jobs of one kind, live mail before backlog (FOR UPDATE SKIP LOCKED: safe with several workers).</summary>
+    /// <summary>
+    /// Claims due jobs of one kind, live mail before backlog (FOR UPDATE SKIP LOCKED: safe with several workers).
+    /// Backlog-priority jobs of the held stages are claimed only for orgs whose backlog import is Running (ADR 0015).
+    /// </summary>
     public Task<List<Claimed>> ClaimAsync(string kind, int max, string workerId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var stale = now - Lease;
+        if (PipelineKinds.BacklogHeld.Contains(kind))
+            return db.Database.SqlQuery<Claimed>($"""
+                UPDATE pipeline_jobs SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = attempts + 1
+                WHERE id IN (
+                    SELECT id FROM pipeline_jobs j
+                    WHERE kind = {kind}
+                      AND ((status = 'Pending' AND run_after <= {now}) OR (status = 'Running' AND locked_at < {stale}))
+                      AND (priority = {PipelinePriority.Live}
+                           OR EXISTS (SELECT 1 FROM backlog_imports b WHERE b.org_id = j.org_id AND b.status = 'Running'))
+                    ORDER BY priority, run_after
+                    LIMIT {max}
+                    FOR UPDATE SKIP LOCKED)
+                RETURNING id, org_id, kind, entity_id, attempts, locked_at
+                """).ToListAsync(ct);
         return db.Database.SqlQuery<Claimed>($"""
             UPDATE pipeline_jobs SET status = 'Running', locked_by = {workerId}, locked_at = {now}, attempts = attempts + 1
             WHERE id IN (

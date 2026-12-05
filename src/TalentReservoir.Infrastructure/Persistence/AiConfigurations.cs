@@ -58,3 +58,44 @@ internal sealed class LlmUsageConfiguration : IEntityTypeConfiguration<LlmUsage>
         b.HasIndex(x => new { x.OrgId, x.At });
     }
 }
+
+internal sealed class LlmBatchConfiguration : IEntityTypeConfiguration<LlmBatch>
+{
+    public void Configure(EntityTypeBuilder<LlmBatch> b)
+    {
+        b.ToTable("llm_batches");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasAlternateKey(x => new { x.OrgId, x.Id });
+        b.HasOne<LlmProviderConfig>().WithMany().HasForeignKey(x => new { x.OrgId, x.ProviderId }).HasPrincipalKey(p => new { p.OrgId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Handle).IsRequired().HasMaxLength(LlmBatch.MaxHandleLength);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.Error).HasMaxLength(LlmBatchItem.MaxErrorLength);
+        b.HasIndex(x => x.Status).HasFilter("status = 'Submitted'");
+    }
+}
+
+internal sealed class LlmBatchItemConfiguration : IEntityTypeConfiguration<LlmBatchItem>
+{
+    public void Configure(EntityTypeBuilder<LlmBatchItem> b)
+    {
+        b.ToTable("llm_batch_items");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<LlmProviderConfig>().WithMany().HasForeignKey(x => new { x.OrgId, x.ProviderId }).HasPrincipalKey(p => new { p.OrgId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<LlmBatch>().WithMany().HasForeignKey(x => new { x.OrgId, x.BatchId }).HasPrincipalKey(p => new { p.OrgId, p.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Kind).IsRequired().HasMaxLength(40);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.RequestJson).IsRequired().HasColumnName("request").HasColumnType("jsonb");
+        b.Property(x => x.AnswerJson).HasColumnName("answer").HasColumnType("jsonb");
+        b.Property(x => x.PromptHash).IsRequired().HasMaxLength(12);
+        b.Property(x => x.Model).HasMaxLength(100);
+        b.Property(x => x.Error).HasMaxLength(LlmBatchItem.MaxErrorLength);
+        // One open item per stage and entity: queuing again is a no-op (rule 10).
+        b.HasIndex(x => new { x.Kind, x.EntityId }).IsUnique().HasFilter("status IN ('Queued', 'Submitted')").HasDatabaseName("ux_llm_batch_items_open");
+        b.HasIndex(x => new { x.OrgId, x.ProviderId, x.Status });
+    }
+}

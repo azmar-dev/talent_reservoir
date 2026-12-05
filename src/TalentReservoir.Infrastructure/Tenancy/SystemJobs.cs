@@ -12,6 +12,7 @@ public static class SystemJobs
     public static readonly IReadOnlySet<string> AllowList = new HashSet<string>(StringComparer.Ordinal)
     {
         // Filled from Phase 3 on, e.g. "src/TalentReservoir.Worker/Pipeline/PipelineJobClaimer.cs".
+        "src/TalentReservoir.Infrastructure/Llm/LlmBatchOrgs.cs", // org ids with batch work only; each org is then processed under its tenant (ADR 0015)
     };
 
     /// <summary>
@@ -30,6 +31,7 @@ public static class SystemJobs
         "src/TalentReservoir.Infrastructure/Candidates/CandidateLocks.cs", // per-org advisory lock and candidate_code_sequences upsert: org_id from the tenant context
         "src/TalentReservoir.Infrastructure/Health/LlmHealth.cs", // counts across orgs for the system health page: no rows, no content
         "src/TalentReservoir.Infrastructure/Candidates/SkillCatalog.cs", // trigram lookup and insert-if-absent on skills: org_id from the tenant context
+        "src/TalentReservoir.Infrastructure/Llm/LlmBatches.cs", // llm_batch_items insert: org_id from the tenant-checked provider row; per-org advisory lock (ADR 0015)
         "src/TalentReservoir.Infrastructure/Search/SearchIndexer.cs", // search_outbox claim (routing columns + ids) and skill names for index synonyms; each org indexed under its tenant
     };
 }

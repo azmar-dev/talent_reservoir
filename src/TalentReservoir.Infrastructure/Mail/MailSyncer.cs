@@ -22,7 +22,7 @@ public sealed record MailSyncSettings(TimeSpan PollInterval)
 /// </summary>
 public sealed partial class MailSyncer(
     AppDbContext db, IEnumerable<IMailSource> sources, MailSourceSecrets secrets, JobCodeResolver resolver, IClock clock,
-    IIdGenerator ids, MailSyncSettings settings, ILogger<MailSyncer> logger)
+    IIdGenerator ids, MailSyncSettings settings, Backlog.LegacyAliasMatcher aliasMatcher, ILogger<MailSyncer> logger)
 {
     /// <summary>Pages per pass (100 messages each), so a pass ends well inside its lease; a backlog continues next pass.</summary>
     public const int MaxPagesPerPass = 10;
@@ -121,6 +121,8 @@ public sealed partial class MailSyncer(
             .ToDictionary(g => g.Key, g => g.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id).First().Id, StringComparer.Ordinal);
 
         var now = clock.UtcNow;
+        var aliases = fresh.Any(m => MailSource.Classify(source.Mode, source.BackfillBefore, m.ReceivedAt).IsBacklog)
+            ? await aliasMatcher.LoadAsync(ct) : new Dictionary<string, Guid>();
         var added = new List<MailMessage>();
         var jobs = new Dictionary<Guid, PipelineJob>();
         foreach (var m in fresh)
@@ -140,6 +142,7 @@ public sealed partial class MailSyncer(
                 IsBacklog = backlog,
                 CreatedAt = now,
             };
+            message.SubjectKey = Domain.Backlog.SubjectKey.From(message.Subject, message.FromName);
             if (m.InternetMessageId is { } imid && firstCopies.TryGetValue(CopyKey(imid, message.FromAddress), out var first))
             {
                 message.DuplicateOfId = first; // the first copy carries attribution and attachments
@@ -152,7 +155,12 @@ public sealed partial class MailSyncer(
                     message.JobId = job.JobId;
                     message.JobMatch = job.Match;
                 }
-                // Backlog messages are attributed by the backlog import (doc 03 §7).
+                // Backlog messages: a legacy alias of one job attributes them now; the rest wait for the backlog import (doc 03 §7).
+                else if (backlog && message.SubjectKey.Length > 0 && aliases.TryGetValue(message.SubjectKey, out var aliased))
+                {
+                    message.JobId = aliased;
+                    message.JobMatch = JobMatch.Probable;
+                }
                 if (m.HasAttachments)
                 {
                     // One bad message must not block the mailbox (review H1): store it and let Phase 4 list again.

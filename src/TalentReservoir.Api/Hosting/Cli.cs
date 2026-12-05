@@ -28,7 +28,7 @@ namespace TalentReservoir.Api.Hosting;
 /// </summary>
 public static partial class Cli
 {
-    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "seed-demo"];
+    private static readonly string[] Commands = ["migrate", "healthcheck", "init-org", "create-admin", "reindex", "seed-demo", "seed-backlog"];
 
     public static bool IsCommand(string[] args) => args.Length > 0 && Commands.Contains(args[0]);
 
@@ -49,7 +49,7 @@ public static partial class Cli
         builder.Services.AddTalentReservoirInfrastructure(builder.Configuration, builder.Environment, useDataProtection: needsIdentity);
         if (needsIdentity)
             builder.Services.AddTalentReservoirIdentity();
-        if (args[0] == "seed-demo") // synthetic data for local review only; never registered in the API or the Worker
+        if (args[0] is "seed-demo" or "seed-backlog") // synthetic data for local review only; never registered in the API or the Worker
         {
             builder.Services.AddJobs();
             builder.Services.AddCandidates();
@@ -66,6 +66,7 @@ public static partial class Cli
                 "create-admin" => await CreateAdminAsync(host, options),
                 "reindex" => await ReindexAsync(host),
                 "seed-demo" => await SeedDemoAsync(host, options),
+                "seed-backlog" => await SeedBacklogAsync(host, options),
                 _ => 2,
             };
         }
@@ -176,6 +177,26 @@ public static partial class Cli
         await Console.Out.WriteLineAsync(seeded
             ? $"Seeded {count} synthetic candidates and 3 demo jobs into '{slug}'. The Worker scores them and indexes them for search."
             : $"'{slug}' already has demo data; nothing added.");
+        return 0;
+    }
+
+    /// <summary>A synthetic historical mailbox for Admin → Backlog (rule 8). Refused outside Development.</summary>
+    private static async Task<int> SeedBacklogAsync(IHost host, Dictionary<string, string> o)
+    {
+        if (!host.Services.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            throw new CliException("seed-backlog runs only in the Development environment (local review), never on a server.");
+        var slug = Required(o, "org").Trim().ToLowerInvariant();
+        var count = o.TryGetValue("count", out var c) && int.TryParse(c, CultureInfo.InvariantCulture, out var n) ? n : 2000;
+        if (count is < 1 or > 5000) throw new CliException("--count: 1 to 5000.");
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var org = await db.Organizations.AsNoTracking().SingleOrDefaultAsync(x => x.Slug == slug)
+                  ?? throw new CliException($"No organization with slug '{slug}'. Run init-org first.");
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org.Id);
+        var seeded = await scope.ServiceProvider.GetRequiredService<Infrastructure.Demo.DemoSeeder>().SeedBacklogAsync(count, seed: 7, CancellationToken.None);
+        await Console.Out.WriteLineAsync(seeded is { } added
+            ? $"Seeded {added} synthetic historical emails (8 hidden jobs) into '{slug}'. Open Admin → Backlog to cluster and map them."
+            : $"'{slug}' already has a synthetic historical mailbox; nothing added.");
         return 0;
     }
 

@@ -45,7 +45,7 @@ public static class AiAdminEndpoints
     public sealed record ProviderView(
         Guid Id, string Key, LlmProviderKind Kind, string BaseUrl, string Model, bool HasApiKey, LlmProviderDataPolicy DataPolicy,
         int Rpm, int Tpm, decimal CostInPer1M, decimal CostOutPer1M, bool Enabled, bool SupportsPattern, bool SupportsLengthLimits,
-        LlmProviderTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestedAt);
+        bool UseBatchForBacklog, LlmProviderTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestedAt);
 
     public sealed record RouteView(string Purpose, Guid ProviderId, Guid? FallbackProviderId);
 
@@ -59,7 +59,8 @@ public static class AiAdminEndpoints
 
     public sealed record ProviderRequest(
         string Key, LlmProviderKind Kind, string BaseUrl, string Model, string? ApiKey, LlmProviderDataPolicy DataPolicy,
-        int Rpm, int Tpm, decimal CostInPer1M, decimal CostOutPer1M, bool Enabled, bool SupportsPattern, bool SupportsLengthLimits);
+        int Rpm, int Tpm, decimal CostInPer1M, decimal CostOutPer1M, bool Enabled, bool SupportsPattern, bool SupportsLengthLimits,
+        bool UseBatchForBacklog = false);
 
     public sealed record RoutesRequest(List<RouteView> Routes);
 
@@ -166,6 +167,7 @@ public static class AiAdminEndpoints
         p.Enabled = req.Enabled;
         p.SupportsPattern = req.SupportsPattern;
         p.SupportsLengthLimits = req.SupportsLengthLimits;
+        p.UseBatchForBacklog = req.UseBatchForBacklog && req.Kind == LlmProviderKind.Gemini; // ADR 0015: batch is Gemini-only
     }
 
     private static async Task<IResult> TestAsync(Guid id, AppDbContext db, PipelineScheduler scheduler, AuditLog audit, CancellationToken ct)
@@ -248,7 +250,7 @@ public static class AiAdminEndpoints
 
     private static ProviderView View(LlmProviderConfig p) => new(
         p.Id, p.Key, p.Kind, p.BaseUrl, p.Model, p.ApiKeyEncrypted is not null, p.DataPolicy, p.Rpm, p.Tpm, p.CostInPer1M, p.CostOutPer1M,
-        p.Enabled, p.SupportsPattern, p.SupportsLengthLimits, p.TestStatus, p.TestMessage, p.TestedAt);
+        p.Enabled, p.SupportsPattern, p.SupportsLengthLimits, p.UseBatchForBacklog, p.TestStatus, p.TestMessage, p.TestedAt);
 
     // ---- validation ------------------------------------------------------------------------------
 

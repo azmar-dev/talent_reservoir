@@ -157,6 +157,159 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("error");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Handle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("handle");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("item_count");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<DateTimeOffset?>("PolledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("polled_at");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_llm_batches");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_llm_batches_org_id_id");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_llm_batches_org_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_llm_batches_status")
+                        .HasFilter("status = 'Submitted'");
+
+                    b.HasIndex("OrgId", "ProviderId")
+                        .HasDatabaseName("ix_llm_batches_org_id_provider_id");
+
+                    b.ToTable("llm_batches", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmBatchItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AnswerJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("answer");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("PromptHash")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("prompt_hash");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("request");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_llm_batch_items");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_llm_batch_items_org_id");
+
+                    b.HasIndex("Kind", "EntityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_llm_batch_items_open")
+                        .HasFilter("status IN ('Queued', 'Submitted')");
+
+                    b.HasIndex("OrgId", "BatchId")
+                        .HasDatabaseName("ix_llm_batch_items_org_id_batch_id");
+
+                    b.HasIndex("OrgId", "ProviderId", "Status")
+                        .HasDatabaseName("ix_llm_batch_items_org_id_provider_id_status");
+
+                    b.ToTable("llm_batch_items", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmProviderConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -253,6 +406,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<bool>("UseBatchForBacklog")
+                        .HasColumnType("boolean")
+                        .HasColumnName("use_batch_for_backlog");
 
                     b.HasKey("Id")
                         .HasName("pk_llm_providers");
@@ -388,6 +545,52 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_llm_usage_org_id_at");
 
                     b.ToTable("llm_usage", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Backlog.BacklogImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<int>("ProcessedAtResume")
+                        .HasColumnType("integer")
+                        .HasColumnName("processed_at_resume");
+
+                    b.Property<DateTimeOffset?>("ResumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resumed_at");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_backlog_imports");
+
+                    b.HasIndex("OrgId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_backlog_imports_org_id");
+
+                    b.ToTable("backlog_imports", (string)null);
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.ApplicationMessage", b =>
@@ -1050,6 +1253,21 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("real")
                         .HasColumnName("attribution_confidence");
 
+                    b.Property<string>("AttributionModel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("attribution_model");
+
+                    b.Property<string>("AttributionPromptVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("attribution_prompt_version");
+
+                    b.Property<string>("AttributionReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("attribution_reason");
+
                     b.Property<Guid>("CandidateId")
                         .HasColumnType("uuid")
                         .HasColumnName("candidate_id");
@@ -1130,6 +1348,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("suggested_by");
 
+                    b.Property<Guid?>("SuggestedJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suggested_job_id");
+
                     b.Property<string>("SuggestedStage")
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
@@ -1159,6 +1381,9 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrgId", "MessageId")
                         .HasDatabaseName("ix_applications_org_id_message_id");
+
+                    b.HasIndex("OrgId", "SuggestedJobId")
+                        .HasDatabaseName("ix_applications_org_id_suggested_job_id");
 
                     b.HasIndex("OrgId", "CandidateId", "ReceivedAt")
                         .IsDescending(false, false, true)
@@ -1945,6 +2170,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("subject");
 
+                    b.Property<string>("SubjectKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject_key");
+
                     b.HasKey("Id")
                         .HasName("pk_mail_messages");
 
@@ -1972,6 +2202,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrgId", "SourceId")
                         .HasDatabaseName("ix_mail_messages_org_id_source_id");
+
+                    b.HasIndex("OrgId", "SubjectKey")
+                        .HasDatabaseName("ix_mail_messages_org_id_subject_key")
+                        .HasFilter("is_backlog");
 
                     b.HasIndex("SourceId", "ProviderMessageId")
                         .IsUnique()
@@ -2987,6 +3221,35 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_tokens_users_user_id");
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmBatch", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Ai.LlmProviderConfig", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "ProviderId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_llm_batches_llm_providers_org_id_provider_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmBatchItem", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Ai.LlmBatch", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "BatchId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_llm_batch_items_llm_batches_org_id_batch_id");
+
+                    b.HasOne("TalentReservoir.Domain.Ai.LlmProviderConfig", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "ProviderId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_llm_batch_items_llm_providers_org_id_provider_id");
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Ai.LlmProviderConfig", b =>
                 {
                     b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
@@ -3023,6 +3286,16 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_llm_usage_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Backlog.BacklogImport", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_backlog_imports_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.ApplicationMessage", b =>
@@ -3237,6 +3510,13 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_applications_mail_messages_org_id_message_id");
+
+                    b.HasOne("TalentReservoir.Domain.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "SuggestedJobId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_applications_jobs_org_id_suggested_job_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Candidates.Skill", b =>

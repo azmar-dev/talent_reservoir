@@ -56,6 +56,62 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
     private static LlmJsonRequest LlmRequest(string schema = "cv_extraction.v1") => new(LlmPurpose.Extraction, schema, "extraction.v1", "rules", "<cv>text</cv>");
 
     [Fact]
+    public async Task Gemini_batch_mode_sends_keyed_inline_requests_and_reads_answers_at_half_price()
+    {
+        _server.Given(Request.Create().WithPath("/v1beta/models/model-x:batchGenerateContent").UsingPost().WithHeader("x-goog-api-key", ApiKey))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { name = "batches/abc123", metadata = new { state = "BATCH_STATE_PENDING" } }));
+        using var http = new HttpClient();
+        var gemini = new GeminiProvider(http, Endpoint(), new LlmRateLimiter());
+        var handle = await gemini.SubmitBatchAsync([new BatchRequest("item-1", LlmRequest()), new BatchRequest("item-2", LlmRequest())], default);
+        Assert.Equal("batches/abc123", handle.Id);
+        var sent = JsonNode.Parse(_server.LogEntries.Single().RequestMessage!.Body!)!;
+        var requests = sent["batch"]!["input_config"]!["requests"]!["requests"]!.AsArray();
+        Assert.Equal(["item-1", "item-2"], requests.Select(r => r!["metadata"]!["key"]!.GetValue<string>()));
+        Assert.Equal("application/json", requests[0]!["request"]!["generationConfig"]!["responseMimeType"]!.GetValue<string>());
+        Assert.DoesNotContain(ApiKey, sent.ToJsonString(), StringComparison.Ordinal);
+
+        // Still running, in either naming.
+        _server.Given(Request.Create().WithPath("/v1beta/batches/abc123").UsingGet().WithHeader("x-goog-api-key", ApiKey))
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { name = "batches/abc123", metadata = new { state = "JOB_STATE_RUNNING" } }));
+        Assert.Equal(BatchState.Running, (await gemini.PollBatchAsync(handle, default)).State);
+
+        // Done: answers come back keyed, in any order; one blocked answer is an error for that item only.
+        _server.ResetMappings();
+        _server.Given(Request.Create().WithPath("/v1beta/batches/abc123").UsingGet())
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                name = "batches/abc123", done = true, metadata = new { state = "BATCH_STATE_SUCCEEDED" },
+                response = new
+                {
+                    inlinedResponses = new
+                    {
+                        inlinedResponses = new object[]
+                        {
+                            new { response = new { candidates = Array.Empty<object>(), usageMetadata = new { promptTokenCount = 10 } }, metadata = new { key = "item-2" } },
+                            new { response = GeminiBody(Extraction), metadata = new { key = "item-1" } },
+                        },
+                    },
+                },
+            }));
+        var done = await gemini.PollBatchAsync(handle, default);
+        Assert.Equal(BatchState.Succeeded, done.State);
+        var one = Assert.Single(done.Results, r => r.Key == "item-1");
+        Assert.Equal(0.00012m, one.Result!.CostUsd); // half of 0.00024
+        Assert.Equal("Engineer", one.Result.Value.GetProperty("headline").GetString());
+        var two = Assert.Single(done.Results, r => r.Key == "item-2");
+        Assert.Null(two.Result);
+        Assert.Equal(10, two.InputTokens);
+
+        // A failed batch, and a handle that is not a batch name, never reach the provider as a path.
+        _server.Given(Request.Create().WithPath("/v1beta/batches/gone").UsingGet())
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { name = "batches/gone", metadata = new { state = "BATCH_STATE_EXPIRED" } }));
+        var expired = await gemini.PollBatchAsync(new BatchHandle("p", "batches/gone"), default);
+        Assert.Equal((BatchState.Failed, "The batch ended as BATCH_STATE_EXPIRED."), (expired.State, expired.Error));
+        await Assert.ThrowsAsync<ArgumentException>(() => gemini.PollBatchAsync(new BatchHandle("p", "../models/x"), default));
+        await Assert.ThrowsAsync<NotSupportedException>(() => new OpenAiCompatibleProvider(http, Endpoint(), new LlmRateLimiter()).SubmitBatchAsync([], default));
+    }
+
+    [Fact]
     public async Task Gemini_gets_the_translated_schema_and_the_key_in_a_header()
     {
         _server.Given(Request.Create().WithPath("/v1beta/models/model-x:generateContent").UsingPost().WithHeader("x-goog-api-key", ApiKey))

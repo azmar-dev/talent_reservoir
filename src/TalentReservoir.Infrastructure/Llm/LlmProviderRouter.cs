@@ -34,7 +34,7 @@ public sealed class LlmSecrets(IDataProtectionProvider provider)
 /// The provider for a purpose from Admin → AI routing (doc 04 §1), with its fallback. Worker only: it decrypts keys.
 /// Before Phase 6 an org has no routes, and the work waits.
 /// </summary>
-public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttpClientFactory http, LlmRateLimiter limiter) : ILlmProviderRouter
+public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttpClientFactory http, LlmRateLimiter limiter) : ILlmProviderRouter, ILlmProviderFactory
 {
     public const string HttpClientName = "llm";
 
@@ -83,6 +83,12 @@ public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttp
     }
 }
 
+/// <summary>A client for one configured provider, without routing or fallback (batch mode talks to the provider that took the batch).</summary>
+public interface ILlmProviderFactory
+{
+    ILlmProvider Create(LlmProviderConfig config);
+}
+
 /// <summary>
 /// Primary, then fallback when the primary is unavailable or refuses (doc 04 §1). Reports the stricter data policy, so
 /// the input is redacted for whichever of the two may train on it.
@@ -107,6 +113,6 @@ public sealed class FallbackLlmProvider(ILlmProvider primary, ILlmProvider fallb
         }
     }
 
-    public Task<BatchHandle> SubmitBatchAsync(IEnumerable<LlmJsonRequest> requests, CancellationToken ct) => primary.SubmitBatchAsync(requests, ct);
+    public Task<BatchHandle> SubmitBatchAsync(IReadOnlyList<BatchRequest> requests, CancellationToken ct) => primary.SubmitBatchAsync(requests, ct);
     public Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct) => primary.PollBatchAsync(handle, ct);
 }

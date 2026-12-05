@@ -29,6 +29,7 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.LlmProviderTest => 1,
         PipelineKinds.SearchReindex => 1,
         PipelineKinds.SearchRebuildAll => 1,
+        PipelineKinds.ApplicationAttribute => 2, // provider rate limits decide the real pace
         _ => 0,
     };
 }
