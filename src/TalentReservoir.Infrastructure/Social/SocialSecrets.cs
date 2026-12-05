@@ -17,7 +17,8 @@ public sealed record SocialPending
 /// <summary>
 /// Encrypts app secrets, tokens and the connect flow's state with Data Protection (rule 7). The purpose names the
 /// org, the account row and the field, so ciphertext moved to another row, org or field does not decrypt. The API
-/// only encrypts (app secret, verifier, code); the Worker decrypts (ADR 0003).
+/// encrypts the app secret and decrypts only the connect flow's pending value (to add the code); tokens and the app
+/// secret are decrypted by the Worker alone (ADR 0017 §2).
 /// </summary>
 public sealed class SocialSecrets(IDataProtectionProvider provider)
 {

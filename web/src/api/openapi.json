@@ -3898,6 +3898,797 @@
           }
         }
       }
+    },
+    "/api/admin/social": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "GetSocial",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/options": {
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "SaveSocialOptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialOptionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}": {
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "SaveSocialAccount",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialAccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}/connect": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "ConnectSocialAccount",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectStart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}/callback": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "CompleteSocialConnect",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialAccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}/page": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "ChooseSocialPage",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoosePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialAccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}/check": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "CheckSocialAccount",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialAccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/{channel}/disconnect": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "DisconnectSocialAccount",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SocialAccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts": {
+      "get": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "ListJobPosts",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "CreateJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}": {
+      "put": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "EditJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditPostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "DeleteJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/regenerate-text": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "RegenerateJobPostText",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/regenerate-image": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "RegenerateJobPostImage",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/publish": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "PublishJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/schedule": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "ScheduleJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/cancel": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "CancelJobPost",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/mark-posted": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "MarkJobPostPosted",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkPostedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/image": {
+      "get": {
+        "tags": [
+          "Job posts"
+        ],
+        "operationId": "GetJobPostImage",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5449,6 +6240,73 @@
           }
         }
       },
+      "ChannelStatus": {
+        "required": [
+          "channel",
+          "capability",
+          "pageName",
+          "pageUrl",
+          "maxChars",
+          "cardWidth",
+          "cardHeight"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "capability": {
+            "$ref": "#/components/schemas/SocialCapability"
+          },
+          "pageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maxChars": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cardWidth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cardHeight": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ChoosePageRequest": {
+        "required": [
+          "pageId"
+        ],
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string"
+          }
+        }
+      },
       "ClusterMember": {
         "required": [
           "key",
@@ -5619,6 +6477,17 @@
           }
         }
       },
+      "ConnectStart": {
+        "required": [
+          "authorizeUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizeUrl": {
+            "type": "string"
+          }
+        }
+      },
       "ContactRow": {
         "required": [
           "kind",
@@ -5760,6 +6629,21 @@
                 "$ref": "#/components/schemas/GraphCredentialsRequest"
               }
             ]
+          }
+        }
+      },
+      "CreatePostRequest": {
+        "required": [
+          "channel",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
           }
         }
       },
@@ -6014,6 +6898,17 @@
             "type": "string"
           },
           "extractionStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "EditPostRequest": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
             "type": "string"
           }
         }
@@ -6946,6 +7841,170 @@
           "None"
         ]
       },
+      "JobPostKind": {
+        "enum": [
+          "Opening",
+          "Filled"
+        ]
+      },
+      "JobPostStatus": {
+        "enum": [
+          "Draft",
+          "Scheduled",
+          "Publishing",
+          "Published",
+          "Failed",
+          "ManualPending"
+        ]
+      },
+      "JobPostsView": {
+        "required": [
+          "jobCode",
+          "jobOpen",
+          "channels",
+          "posts",
+          "languages"
+        ],
+        "type": "object",
+        "properties": {
+          "jobCode": {
+            "type": "string"
+          },
+          "jobOpen": {
+            "type": "boolean"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelStatus"
+            }
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobPostView"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobPostView": {
+        "required": [
+          "id",
+          "channel",
+          "kind",
+          "language",
+          "status",
+          "content",
+          "textStatus",
+          "imageStatus",
+          "imageUrl",
+          "textModel",
+          "textPromptVersion",
+          "scheduledAt",
+          "publishedAt",
+          "externalUrl",
+          "error",
+          "problem",
+          "length",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/JobPostKind"
+          },
+          "language": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobPostStatus"
+          },
+          "content": {
+            "type": "string"
+          },
+          "textStatus": {
+            "$ref": "#/components/schemas/PostWorkStatus"
+          },
+          "imageStatus": {
+            "$ref": "#/components/schemas/PostWorkStatus"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "textModel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "textPromptVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scheduledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "JobRef": {
         "required": [
           "jobId"
@@ -7541,6 +8600,17 @@
           }
         }
       },
+      "MarkPostedRequest": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "MeResponse": {
         "required": [
           "id",
@@ -7777,6 +8847,9 @@
           },
           "aiStrictRedaction": {
             "type": "boolean"
+          },
+          "socialAnnounceFilled": {
+            "type": "boolean"
           }
         }
       },
@@ -7795,6 +8868,21 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "PageChoice": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -7951,6 +9039,14 @@
             "format": "int32"
           }
         }
+      },
+      "PostWorkStatus": {
+        "enum": [
+          "None",
+          "Pending",
+          "Ready",
+          "Failed"
+        ]
       },
       "ProfileRequest": {
         "required": [
@@ -8520,6 +9616,18 @@
             "format": "date-time"
           },
           "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScheduleRequest": {
+        "required": [
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
             "type": "string",
             "format": "date-time"
           }
@@ -9147,6 +10255,201 @@
           }
         }
       },
+      "SocialAccountView": {
+        "required": [
+          "channel",
+          "capability",
+          "connectState",
+          "appId",
+          "hasAppSecret",
+          "pageId",
+          "pageName",
+          "pageUrl",
+          "pageChoices",
+          "lastCheckAt",
+          "lastError",
+          "tokenExpiresAt",
+          "apiAvailable",
+          "redirectUri"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "capability": {
+            "$ref": "#/components/schemas/SocialCapability"
+          },
+          "connectState": {
+            "$ref": "#/components/schemas/SocialConnectState"
+          },
+          "appId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasAppSecret": {
+            "type": "boolean"
+          },
+          "pageId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pageChoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageChoice"
+            }
+          },
+          "lastCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "apiAvailable": {
+            "type": "boolean"
+          },
+          "redirectUri": {
+            "type": "string"
+          }
+        }
+      },
+      "SocialCallbackRequest": {
+        "required": [
+          "state",
+          "code",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SocialCapability": {
+        "enum": [
+          "NotConfigured",
+          "Api",
+          "ManualOnly"
+        ]
+      },
+      "SocialConnectState": {
+        "enum": [
+          "None",
+          "Authorizing",
+          "Exchanging",
+          "ChoosingPage",
+          "Connected",
+          "Failed"
+        ]
+      },
+      "SocialOptionsRequest": {
+        "required": [
+          "announceFilled"
+        ],
+        "type": "object",
+        "properties": {
+          "announceFilled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SocialOverview": {
+        "required": [
+          "channels",
+          "announceFilled"
+        ],
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SocialAccountView"
+            }
+          },
+          "announceFilled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SocialSettingsRequest": {
+        "required": [
+          "appId",
+          "appSecret",
+          "organizationId",
+          "pageUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "organizationId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SpendRow": {
         "required": [
           "key",
@@ -9610,6 +10913,12 @@
     },
     {
       "name": "Backlog"
+    },
+    {
+      "name": "Social"
+    },
+    {
+      "name": "Job posts"
     }
   ]
 }

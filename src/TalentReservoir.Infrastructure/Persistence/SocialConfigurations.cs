@@ -38,6 +38,8 @@ internal sealed class JobPostConfiguration : IEntityTypeConfiguration<JobPost>
         b.HasOne<Job>().WithMany().HasForeignKey(x => new { x.OrgId, x.JobId }).HasPrincipalKey(j => new { j.OrgId, j.Id })
             .OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.JobId, x.CreatedAt });
+        // Postgres' row version: two people publishing (or publish vs. mark as posted) cannot both win (ADR 0017 §3).
+        b.Property<uint>("xmin").HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         b.Property(x => x.Channel).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(8);
         b.Property(x => x.Language).IsRequired().HasMaxLength(3);

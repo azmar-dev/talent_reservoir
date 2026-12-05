@@ -110,4 +110,6 @@ public static class AuditActions
     public const string JobPostFailed = "job_post.failed";
     public const string JobPostMarkedPosted = "job_post.marked_posted";
     public const string JobPostDeleted = "job_post.deleted";
+    public const string JobPostCancelled = "job_post.cancelled";
+    public const string SocialPageChosen = "social.page_chosen";
 }

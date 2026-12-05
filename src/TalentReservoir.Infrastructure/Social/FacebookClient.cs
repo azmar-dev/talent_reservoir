@@ -28,14 +28,14 @@ public sealed class FacebookClient(HttpClient http, TalentReservoirSettings sett
     /// <summary>The Login dialog address the Admin's browser is sent to (built by the API, no call made).</summary>
     public static Uri AuthorizeUrl(SocialSettings s, string appId, Uri redirectUri, string state, string codeChallenge) =>
         new(s.FacebookDialogUrl, $"{s.FacebookGraphVersion}/dialog/oauth?" + Query(
-            ("client_id", appId), ("redirect_uri", redirectUri.ToString()), ("state", state), ("response_type", "code"),
+            ("client_id", appId), ("redirect_uri", redirectUri.AbsoluteUri), ("state", state), ("response_type", "code"),
             ("scope", string.Join(',', Scopes)), ("code_challenge", codeChallenge), ("code_challenge_method", "S256")));
 
     public async Task<SocialToken> ExchangeCodeAsync(string appId, string appSecret, Uri redirectUri, string code, string verifier, CancellationToken ct)
     {
         var json = await SendAsync(HttpMethod.Post, Api("oauth/access_token"), null, appSecret, new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["client_id"] = appId, ["client_secret"] = appSecret, ["redirect_uri"] = redirectUri.ToString(), ["code"] = code, ["code_verifier"] = verifier,
+            ["client_id"] = appId, ["client_secret"] = appSecret, ["redirect_uri"] = redirectUri.AbsoluteUri, ["code"] = code, ["code_verifier"] = verifier,
         }), ct);
         return Token(json);
     }

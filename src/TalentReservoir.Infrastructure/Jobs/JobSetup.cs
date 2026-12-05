@@ -14,6 +14,7 @@ public static class JobSetup
         services.AddScoped<JobService>();
         services.TryAddScoped<Pipeline.PipelineScheduler>();
         services.TryAddScoped<JobCodeResolver>();
+        services.TryAddScoped<Social.JobPostService>();
         return services;
     }
 }

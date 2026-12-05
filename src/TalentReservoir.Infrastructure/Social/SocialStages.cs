@@ -409,6 +409,8 @@ public sealed class PostPublishStage(
 
         var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == post.JobId, ct);
         if (PostRules.CheckPublishable(post.Content, job.Code, post.Channel) is { } problem) return await FailAsync(post, problem, ct);
+        if (post.Kind == JobPostKind.Opening && job.Status != JobStatus.Open)
+            return await FailAsync(post, "The job is no longer open, so its opening was not announced.", ct);
         if (post.TextStatus == PostWorkStatus.Pending || post.ImageStatus == PostWorkStatus.Pending)
             return StageOutcome.Later(TimeSpan.FromSeconds(20), "Waiting for the post's text or image.");
 

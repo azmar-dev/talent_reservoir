@@ -21,12 +21,12 @@ public sealed class LinkedInClient(HttpClient http, TalentReservoirSettings sett
 
     public static Uri AuthorizeUrl(SocialSettings s, string clientId, Uri redirectUri, string state) =>
         new(s.LinkedInAuthUrl, "oauth/v2/authorization?" + FacebookClient.Query(
-            ("response_type", "code"), ("client_id", clientId), ("redirect_uri", redirectUri.ToString()), ("state", state), ("scope", string.Join(' ', Scopes))));
+            ("response_type", "code"), ("client_id", clientId), ("redirect_uri", redirectUri.AbsoluteUri), ("state", state), ("scope", string.Join(' ', Scopes))));
 
     public Task<SocialToken> ExchangeCodeAsync(string clientId, string secret, Uri redirectUri, string code, CancellationToken ct) =>
         TokenAsync(secret, new Dictionary<string, string>
         {
-            ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirectUri.ToString(), ["client_id"] = clientId, ["client_secret"] = secret,
+            ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirectUri.AbsoluteUri, ["client_id"] = clientId, ["client_secret"] = secret,
         }, ct);
 
     public Task<SocialToken> RefreshAsync(string clientId, string secret, string refreshToken, CancellationToken ct) =>

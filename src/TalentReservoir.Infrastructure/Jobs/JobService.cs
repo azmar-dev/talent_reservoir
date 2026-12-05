@@ -47,7 +47,7 @@ public sealed record ResolvedJobCode(string Found, Guid JobId, string JobCode, s
 /// <summary>Job use cases (doc 10 Phase 2). Every query runs under the tenant filter (ADR 0002).</summary>
 public sealed class JobService(
     AppDbContext db, ITenantContext tenant, IClock clock, IIdGenerator ids, AuditLog audit, ICurrentRequest request,
-    JobCodeAllocator codes, UserDirectory directory, JobCodeResolver resolver, Pipeline.PipelineScheduler scheduler)
+    JobCodeAllocator codes, UserDirectory directory, JobCodeResolver resolver, Pipeline.PipelineScheduler scheduler, Social.JobPostService posts)
 {
     public IQueryable<Job> Visible(JobViewer viewer) =>
         viewer.SeesAllJobs ? db.Jobs : db.Jobs.Where(j => db.UserJobAccess.Any(a => a.JobId == j.Id && a.UserId == viewer.UserId));
@@ -155,6 +155,12 @@ public sealed class JobService(
         if (!JobLifecycle.Move(job, to, clock.UtcNow)) return new JobResult(JobOutcome.InvalidMove, job);
         audit.Record(AuditActions.JobStatusChanged, "job", job.Id.ToString(), new { from = from.ToString(), to = to.ToString() });
         await db.SaveChangesAsync(ct);
+        if (from == JobStatus.Open)
+        {
+            await posts.UnscheduleOpeningsAsync(job.Id, ct); // no announcement for a job that no longer takes applications
+            await db.SaveChangesAsync(ct);
+        }
+        if (to == JobStatus.Closed) await posts.AnnounceFilledAsync(job, ct); // only when the org turned it on (doc 07 §2)
         return new JobResult(JobOutcome.Ok, job);
     }
 
