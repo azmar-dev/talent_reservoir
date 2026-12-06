@@ -19,8 +19,8 @@ namespace TalentReservoir.Infrastructure.Jobs;
 /// </summary>
 public sealed class JobTextDraftStage(AppDbContext db, ITenantContext tenant, ILlmProviderRouter router, LlmGateway gateway, IClock clock) : IPipelineStage
 {
-    public const string PromptVersion = "job_writing.v1";
-    public const string Schema = "job_text.v1";
+    public const string PromptVersion = "job_writing.v2";
+    public const string Schema = "job_text.v2";
     public const string TryAgain = "The AI could not write a draft just now. Try again, or write it yourself.";
     public string Kind => PipelineKinds.JobTextDraft;
 
@@ -39,8 +39,9 @@ public sealed class JobTextDraftStage(AppDbContext db, ITenantContext tenant, IL
             var settingsJson = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct);
             var (request, hash) = Request(draft, OrgSettings.FromJson(settingsJson), provider.DataPolicy);
             var answer = await gateway.CompleteAsync(provider, request, backlog: false, hash, ct);
-            var (description, droppedA) = WithoutProtected(answer.Value["descriptionMd"]?.GetValue<string>());
-            var (requirements, droppedB) = WithoutProtected(answer.Value["requirementsMd"]?.GetValue<string>());
+            var (descriptionMd, requirementsMd) = Compose(answer.Value);
+            var (description, droppedA) = WithoutProtected(descriptionMd);
+            var (requirements, droppedB) = WithoutProtected(requirementsMd);
             // Only while still pending: a second run after a lost lease does not overwrite (review L2).
             await db.JobTextDrafts.Where(d => d.Id == entityId && d.Status == JobTextDraftStatus.Pending).ExecuteUpdateAsync(u => u
                 .SetProperty(d => d.DescriptionMd, description)
@@ -60,6 +61,42 @@ public sealed class JobTextDraftStage(AppDbContext db, ITenantContext tenant, IL
         {
             return await FailAsync(entityId, TryAgain, ct);
         }
+    }
+
+    /// <summary>
+    /// Builds the Markdown from the answer's parts (job_text.v2), so the layout never depends on the model: models
+    /// asked for Markdown inside a JSON string left out line breaks, wrote "&lt;br&gt;" or repeated the requirements.
+    /// </summary>
+    public static (string DescriptionMd, string RequirementsMd) Compose(System.Text.Json.Nodes.JsonNode answer)
+    {
+        string Text(string name) => Clean(answer[name]?.GetValue<string>());
+        List<string> Items(string name) => (answer[name] as System.Text.Json.Nodes.JsonArray ?? [])
+            .Select(n => Clean(n?.GetValue<string>())).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var heading = Text("responsibilitiesHeading");
+        var label = Text("niceToHaveLabel");
+        var duties = Items("responsibilities");
+        var essential = Items("requirements");
+        var extra = Items("niceToHave").Where(x => !essential.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
+
+        var description = new System.Text.StringBuilder(Text("summary"));
+        if (duties.Count > 0)
+        {
+            description.Append("\n\n## ").Append(heading.Length > 0 ? heading : "Responsibilities").Append('\n');
+            description.Append(string.Join("\n", duties.Select(d => "- " + d)));
+        }
+        var nice = label.Length > 0 ? label : "nice to have";
+        var requirements = essential.Select(r => "- " + r).Concat(extra.Select(r => $"- {r} ({nice})"));
+        return (description.ToString().Trim(), string.Join("\n", requirements));
+    }
+
+    /// <summary>One line of plain text: leading bullets or numbers, HTML breaks and Markdown markers are removed.</summary>
+    private static string Clean(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "";
+        var text = System.Text.RegularExpressions.Regex.Replace(value, @"<\s*br\s*/?\s*>|[\r\n\t]+", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"^\s*(?:[-*•·]+|\d{1,2}[.)]|#+)\s*", "");
+        text = text.Replace("**", "", StringComparison.Ordinal);
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\s{2,}", " ").Trim();
     }
 
     /// <summary>
@@ -84,6 +121,7 @@ public sealed class JobTextDraftStage(AppDbContext db, ITenantContext tenant, IL
             ["LOCATION"] = Clean(draft.Location, 100),
             ["EMPLOYMENT_TYPE"] = draft.EmploymentType?.ToString() ?? "",
             ["SENIORITY"] = draft.Seniority?.ToString() ?? "",
+            ["LANGUAGE"] = PostRules.LanguageName(draft.Language), // repeated after the job: some models ignore it in the system part
         });
         system = system.Replace("{{LANGUAGE}}", PostRules.LanguageName(draft.Language), StringComparison.Ordinal);
         return (new LlmJsonRequest(LlmPurpose.JobWriting, Schema, PromptVersion, system, user), PromptTemplate.Hash(template));

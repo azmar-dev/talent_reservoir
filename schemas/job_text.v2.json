@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/job_text.v2.json",
+  "title": "Job description draft v2",
+  "description": "Separate parts, not Markdown: the app builds the Markdown, so the layout does not depend on the model (ADR 0024).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "responsibilitiesHeading", "responsibilities", "requirements", "niceToHave", "niceToHaveLabel"],
+  "properties": {
+    "summary": { "type": "string", "minLength": 1, "maxLength": 1200, "description": "2-4 sentences on the role's purpose; no lists" },
+    "responsibilitiesHeading": { "type": "string", "minLength": 1, "maxLength": 60, "description": "The word 'Responsibilities' in the chosen language" },
+    "responsibilities": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+    "requirements": { "type": "array", "minItems": 1, "maxItems": 12, "description": "Essential requirements, most important first", "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+    "niceToHave": { "type": "array", "maxItems": 6, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+    "niceToHaveLabel": { "type": "string", "minLength": 1, "maxLength": 40, "description": "The words 'nice to have' in the chosen language" }
+  }
+}

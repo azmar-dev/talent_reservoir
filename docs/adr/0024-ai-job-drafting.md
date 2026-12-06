@@ -36,3 +36,7 @@ The owner asked (2026-12-06) for AI help when creating a job: draft the descript
 
 - A new table, `job_text_drafts` (org-scoped, migration `JobTextDrafts`). Its rows are small and hold no candidate data; they are not deleted automatically.
 - The Worker registers the stage with the other pipeline stages. The API only stores the request and reads the answer.
+
+## Amendment (2026-12-06): parts, not Markdown (job_writing.v2, job_text.v2)
+
+With strict JSON output, models asked for Markdown inside one string left out line breaks, wrote `<br>`, skipped the Responsibilities section or repeated the requirements in the description (seen with NVIDIA Nemotron models). The answer is now in parts (`schemas/job_text.v2.json`): `summary`, `responsibilitiesHeading`, `responsibilities[]`, `requirements[]`, `niceToHave[]`, `niceToHaveLabel`. The Worker builds the Markdown: summary, a `##` heading with one bullet per duty, then essential requirements followed by nice-to-have ones marked with the label. It also cleans each item (leading bullets or numbers, `<br>`, `**`, line breaks) and removes repeats. The rule-4 line filter runs on the result as before. The output language is repeated at the end of the user message, because some models ignored it in the system part. v1 stays in the repo for drafts already stored.

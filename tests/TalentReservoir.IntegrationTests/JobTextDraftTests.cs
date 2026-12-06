@@ -86,15 +86,17 @@ public sealed class JobTextDraftTests : IDisposable
         await RunAsync(org, id);
         var draft = await recruiter.Client.GetJsonAsync($"/api/jobs/text-drafts/{id}");
         Assert.Equal("Ready", draft.GetProperty("status").GetString());
-        Assert.Equal("Keeps the books.", draft.GetProperty("descriptionMd").GetString());
-        Assert.Equal("- IFRS", draft.GetProperty("requirementsMd").GetString());
+        // The app lays out the parts: bullets, HTML breaks and repeats from the model are cleaned up.
+        Assert.Equal("Keeps the books.\n\n## Responsibilities\n- Close the month", draft.GetProperty("descriptionMd").GetString());
+        Assert.Equal("- IFRS\n- SAP (nice to have)", draft.GetProperty("requirementsMd").GetString());
         Assert.Equal("fake-model", draft.GetProperty("model").GetString());
-        Assert.Equal("job_writing.v1", draft.GetProperty("promptVersion").GetString());
+        Assert.Equal("job_writing.v2", draft.GetProperty("promptVersion").GetString());
 
         var request = _llm.Requests.Single();
         Assert.Equal(LlmPurpose.JobWriting, request.Purpose);
-        Assert.Equal("job_text.v1", request.SchemaName);
+        Assert.Equal("job_text.v2", request.SchemaName);
         Assert.Contains("Arabic", request.SystemPrompt, StringComparison.Ordinal);
+        Assert.EndsWith("Write every field in Arabic.", request.Input, StringComparison.Ordinal);
         Assert.Contains("age", request.SystemPrompt, StringComparison.Ordinal); // rule 4 is in the instructions
         Assert.Contains("Senior Accountant", request.Input, StringComparison.Ordinal);
         Assert.DoesNotContain("hr.lead@example.com", request.Input + request.SystemPrompt, StringComparison.Ordinal);
@@ -110,11 +112,11 @@ public sealed class JobTextDraftTests : IDisposable
         var org = await NewOrgAsync();
         var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
         _llm.Routed = LlmPurpose.JobWriting;
-        _llm.Requirements = "- IFRS reporting\n- Male candidates only\n- يجب أن يكون العمر أقل من 30 سنة\n- 3 years in audit";
+        _llm.Requirements = ["IFRS reporting", "Male candidates only", "يجب أن يكون العمر أقل من 30 سنة", "3 years in audit"];
         var id = (await AskAsync(recruiter.Client, Ask("en"))).GetProperty("id").GetGuid();
         await RunAsync(org, id);
         var draft = await recruiter.Client.GetJsonAsync($"/api/jobs/text-drafts/{id}");
-        Assert.Equal("- IFRS reporting\n- 3 years in audit", draft.GetProperty("requirementsMd").GetString());
+        Assert.Equal("- IFRS reporting\n- 3 years in audit\n- SAP (nice to have)\n- IFRS (nice to have)", draft.GetProperty("requirementsMd").GetString());
         Assert.Equal(2, draft.GetProperty("removedLines").GetInt32());
     }
 
@@ -184,7 +186,7 @@ public sealed class JobTextDraftTests : IDisposable
     private sealed class FakeLlm : ILlmProvider
     {
         public string? Routed { get; set; }
-        public string Requirements { get; set; } = "- IFRS";
+        public string[] Requirements { get; set; } = ["IFRS"];
         public ConcurrentQueue<LlmJsonRequest> Requests { get; } = new();
         public ConcurrentQueue<string> Asked { get; } = new();
         public string Id => "fake";
@@ -193,7 +195,11 @@ public sealed class JobTextDraftTests : IDisposable
         public Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest request, CancellationToken ct)
         {
             Requests.Enqueue(request);
-            var value = (T)(object)JsonSerializer.SerializeToElement(new { descriptionMd = "Keeps the books.", requirementsMd = Requirements });
+            var value = (T)(object)JsonSerializer.SerializeToElement(new
+            {
+                summary = "Keeps the books.", responsibilitiesHeading = "Responsibilities", responsibilities = new[] { "- Close the month<br>", "Close the month" },
+                requirements = Requirements, niceToHave = new[] { "SAP", "IFRS" }, niceToHaveLabel = "nice to have",
+            });
             return Task.FromResult(new LlmResult<T>(value, "fake-model", 100, 50));
         }
 
