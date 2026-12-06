@@ -1356,6 +1356,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/JobSort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection"
+            }
           }
         ],
         "responses": {
@@ -3815,6 +3829,20 @@
               ],
               "format": "int32",
               "default": 0
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InboxSort"
+            }
+          },
+          {
+            "name": "dir",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection"
             }
           }
         ],
@@ -8300,6 +8328,15 @@
           }
         }
       },
+      "InboxSort": {
+        "enum": [
+          "Received",
+          "Candidate",
+          "Subject",
+          "Confidence",
+          null
+        ]
+      },
       "InviteCreated": {
         "required": [
           "id",
@@ -8851,6 +8888,17 @@
             }
           }
         }
+      },
+      "JobSort": {
+        "enum": [
+          "Code",
+          "Title",
+          "Department",
+          "Status",
+          "Opens",
+          "Closes",
+          null
+        ]
       },
       "JobStatus": {
         "enum": [
@@ -11418,6 +11466,13 @@
             ]
           }
         }
+      },
+      "SortDirection": {
+        "enum": [
+          "Asc",
+          "Desc",
+          null
+        ]
       },
       "SpendRow": {
         "required": [

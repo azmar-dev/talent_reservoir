@@ -4,6 +4,8 @@ CVs whose email named no job, so {{product}} could not tell which job they are f
 
 You may also leave a CV unassigned: it stays in the reservoir for future searches.
 
+To sort the list, click a column heading (Candidate, Subject, Received, or Assign, which sorts by how sure the AI suggestion is); click it again to reverse the order. By default the newest CV is first, and on **AI suggestions** the most confident suggestion.
+
 ## Show {#filters}
 
 | Tab | Shows |

@@ -98,7 +98,7 @@ Postgres `tsvector` on `cv_documents.text_content` (GIN index, `english` config)
     "receivedFrom": "2024-01-01", "receivedTo": null,
     "minFitScore": null, "tags": []
   },
-  "sort": "relevance" | "last_seen_at:desc" | "years_experience:desc" | "best_fit_score:desc",
+  "sort": "relevance" | "<sortable field>:desc" | "<sortable field>:asc",   // e.g. "years_experience:asc"; empty values last
   "facets": ["skills", "education_level", "languages", "location_city", "titles_normalized"],
   "page": 1, "pageSize": 25,
   "semanticRatio": 0

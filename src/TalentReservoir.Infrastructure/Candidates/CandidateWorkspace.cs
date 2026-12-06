@@ -1,3 +1,4 @@
+using TalentReservoir.Application.Sorting;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Candidates;
@@ -44,6 +45,9 @@ public sealed record InboxRow(Guid ApplicationId, Guid CandidateId, string Candi
 
 /// <summary>Which unassigned applications to list: all, historical mail only, live mail only, or those with an AI suggestion.</summary>
 public enum InboxFilter { All, Backlog, Live, Suggested }
+
+/// <summary>What the unassigned inbox can be sorted by. Default: Received, or Confidence on the Suggested tab.</summary>
+public enum InboxSort { Received, Candidate, Subject, Confidence }
 
 public sealed record InboxPage(List<InboxRow> Rows, int Total);
 
@@ -477,7 +481,8 @@ public sealed class CandidateWorkspace(
         await scheduler.EnqueueAsync(PipelineKinds.ApplicationScore, applicationId, PipelinePriority.Live, ct);
     }
 
-    public async Task<InboxPage> InboxAsync(InboxFilter filter, int offset, CancellationToken ct)
+    public async Task<InboxPage> InboxAsync(InboxFilter filter, int offset, CancellationToken ct,
+        InboxSort? sort = null, SortDirection direction = SortDirection.Desc)
     {
         var query = db.Applications.AsNoTracking().Where(a => a.JobId == null)
             .Join(db.Candidates.Where(c => c.MergedIntoId == null), a => a.CandidateId, c => c.Id, (a, c) => new { a, c })
@@ -490,9 +495,17 @@ public sealed class CandidateWorkspace(
             _ => query,
         };
         var total = await query.CountAsync(ct);
-        var ordered = filter == InboxFilter.Suggested
-            ? query.OrderByDescending(x => x.a.AttributionConfidence).ThenByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id)
-            : query.OrderByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id);
+        // ToLower() becomes SQL lower(): the database compares, so the client's culture plays no part (CA1304/CA1311).
+#pragma warning disable CA1304, CA1311
+        var ordered = (sort ?? (filter == InboxFilter.Suggested ? InboxSort.Confidence : InboxSort.Received)) switch
+        {
+            InboxSort.Candidate => query.ByPresent(x => x.c.FullName == null, x => x.c.FullName!.ToLower(), direction),
+            InboxSort.Subject => query.ByPresent(x => x.Subject == null, x => x.Subject!.ToLower(), direction),
+            InboxSort.Confidence => query.ByPresent(x => x.a.SuggestedJobId == null, x => x.a.AttributionConfidence, direction),
+            _ => query.By(x => x.a.ReceivedAt, direction),
+        };
+#pragma warning restore CA1304, CA1311
+        ordered = ordered.ThenByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id);
         var rows = await ordered.Skip(Math.Max(0, offset)).Take(MaxInbox)
             .Join(db.MailSources, x => x.a.SourceId, s => s.Id, (x, s) => new { x.a, x.c, x.Subject, x.IsBacklog, Source = s.Name })
             .GroupJoin(db.Jobs, x => x.a.SuggestedJobId, j => j.Id, (x, j) => new { x, j })

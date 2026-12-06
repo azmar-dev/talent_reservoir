@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { Bookmark, ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bookmark, ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "@/api/auth";
@@ -29,7 +29,8 @@ import {
   hasFilters,
   PAGE_SIZE,
   parseSearchParams,
-  SORTS,
+  SORT_FIELDS,
+  splitSort,
   toggleValue,
   toSearchRequest,
   type FacetKey,
@@ -156,6 +157,7 @@ function ExportButton({ request, total }: { request: Schemas["SearchRequest"]; t
 // ---- results ------------------------------------------------------------------------------------------
 
 function Results({ params, set, showFit }: { params: SearchParams; set: (p: SearchParams) => void; showFit: boolean }) {
+  const sorted = splitSort(params.sort);
   const fid = useId(); // labels point at their control: nested, they would name the help button first
   const { t } = useTranslation();
   const request = useMemo(() => toSearchRequest(params), [params]);
@@ -192,14 +194,34 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
             <span className="flex items-center gap-1 text-muted-foreground">
               {t("search.sort")} <HelpButton topic="candidates.sort" label={t("search.sort")} />
             </span>
-            <Select id={`${fid}-sort`} className="h-8 w-auto" value={params.sort ?? "relevance"} onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : e.target.value, page: undefined })}>
-              {SORTS.filter((s) => showFit || s !== "best_fit_score:desc").map((s) => (
-                <option key={s} value={s}>
-                  {t(`search.sorts.${s}`)}
+            <Select
+              id={`${fid}-sort`}
+              className="h-8 w-auto"
+              value={sorted?.field ?? "relevance"}
+              onChange={(e) => set({ ...params, sort: e.target.value === "relevance" ? undefined : `${e.target.value}:${sorted?.dir ?? "desc"}`, page: undefined })}
+            >
+              <option value="relevance">{t("search.sorts.relevance")}</option>
+              {SORT_FIELDS.filter((f) => showFit || f !== "best_fit_score").map((f) => (
+                <option key={f} value={f}>
+                  {t(`search.sorts.${f}`)}
                 </option>
               ))}
             </Select>
           </label>
+          {/* Relevance has no direction: the best match is always first. */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-2"
+            disabled={!sorted}
+            aria-label={`${t("sort.direction")}: ${sorted?.dir === "asc" ? t("sort.ascending") : t("sort.descending")}`}
+            title={sorted?.dir === "asc" ? t("sort.ascendingHint") : t("sort.descendingHint")}
+            data-testid="sort-direction"
+            onClick={() => sorted && set({ ...params, sort: `${sorted.field}:${sorted.dir === "asc" ? "desc" : "asc"}`, page: undefined })}
+          >
+            {sorted?.dir === "asc" ? <ArrowUp className="size-4" aria-hidden /> : <ArrowDown className="size-4" aria-hidden />}
+            <span className="hidden sm:inline">{sorted?.dir === "asc" ? t("sort.ascending") : t("sort.descending")}</span>
+          </Button>
         </div>
       </div>
       {result && hits.length === 0 && <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>}

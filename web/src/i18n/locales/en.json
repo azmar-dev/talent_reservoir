@@ -1042,11 +1042,11 @@
     "sort": "Sort",
     "sorts": {
       "relevance": "Relevance",
-      "last_seen_at:desc": "Last seen",
-      "first_seen_at:desc": "First seen",
-      "years_experience:desc": "Years of experience",
-      "best_fit_score:desc": "Best fit",
-      "times_received:desc": "Times received"
+      "last_seen_at": "Last seen",
+      "first_seen_at": "First seen",
+      "years_experience": "Years of experience",
+      "best_fit_score": "Best fit",
+      "times_received": "Times received"
     },
     "noResults": "No candidates match. Try fewer words or filters.",
     "pages": "Result pages",
@@ -1341,7 +1341,8 @@
     "next": "Next",
     "pageOf": "Page {{page}} of {{pages}}",
     "bulkHelp": "Assigning several CVs at once",
-    "assignHelp": "Assigning a CV and AI suggestions"
+    "assignHelp": "Assigning a CV and AI suggestions",
+    "suggestionConfidence": "how sure the AI suggestion is"
   },
   "settings": {
     "title": "Settings",
@@ -1480,5 +1481,13 @@
     "freeSoftware": "{{product}} is free software with no warranty, under the",
     "license": "GNU AGPL-3.0",
     "source": "Source code"
+  },
+  "sort": {
+    "by": "Sort by {{column}}",
+    "direction": "Sort direction",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "ascendingHint": "Ascending: A to Z, oldest or fewest first",
+    "descendingHint": "Descending: Z to A, newest or most first"
   }
 }

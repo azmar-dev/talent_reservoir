@@ -49,6 +49,27 @@ public sealed class JobTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
+    public async Task The_job_list_sorts_by_any_column_in_either_direction_with_empty_values_last()
+    {
+        var admin = await AdminAsync();
+        var first = await CreateAsync(admin.Client, NewJob("Charlie role", opensAt: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        var second = await CreateAsync(admin.Client, NewJob("alpha role"));
+        var third = await CreateAsync(admin.Client, NewJob("Bravo role", opensAt: new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        string Id(JsonElement j) => j.GetProperty("id").GetString()!;
+        async Task<List<string>> ListAsync(string query) =>
+            [.. (await admin.Client.GetJsonAsync("/api/jobs" + query)).EnumerateArray().Select(j => j.GetProperty("id").GetString()!)];
+
+        Assert.Equal([Id(third), Id(second), Id(first)], await ListAsync(""));                         // newest Job ID first
+        Assert.Equal([Id(first), Id(second), Id(third)], await ListAsync("?sort=Code&dir=Asc"));
+        Assert.Equal([Id(second), Id(third), Id(first)], await ListAsync("?sort=Title&dir=Asc"));     // case does not matter
+        Assert.Equal([Id(first), Id(third), Id(second)], await ListAsync("?sort=Title&dir=Desc"));
+        Assert.Equal([Id(third), Id(first), Id(second)], await ListAsync("?sort=Opens&dir=Asc"));     // no date: last
+        Assert.Equal([Id(first), Id(third), Id(second)], await ListAsync("?sort=Opens&dir=Desc"));    // and still last
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.GetAsync("/api/jobs?sort=Salary")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.GetAsync("/api/jobs?sort=Title&dir=Sideways")).StatusCode);
+    }
+
+    [Fact]
     public async Task Simultaneous_creations_get_unique_codes_and_each_org_counts_separately()
     {
         var org = await _api.CreateOrgAsync();

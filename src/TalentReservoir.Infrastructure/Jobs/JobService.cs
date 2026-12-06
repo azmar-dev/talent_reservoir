@@ -1,3 +1,4 @@
+using TalentReservoir.Application.Sorting;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Jobs;
@@ -52,7 +53,8 @@ public sealed class JobService(
     public IQueryable<Job> Visible(JobViewer viewer) =>
         viewer.SeesAllJobs ? db.Jobs : db.Jobs.Where(j => db.UserJobAccess.Any(a => a.JobId == j.Id && a.UserId == viewer.UserId));
 
-    public async Task<List<Job>> ListAsync(JobViewer viewer, JobStatus? status, string? query, CancellationToken ct)
+    public async Task<List<Job>> ListAsync(JobViewer viewer, JobStatus? status, string? query, CancellationToken ct,
+        JobSort sort = JobSort.Code, SortDirection direction = SortDirection.Desc)
     {
         var jobs = Visible(viewer).AsNoTracking();
         if (status is { } s) jobs = jobs.Where(j => j.Status == s);
@@ -62,7 +64,22 @@ public sealed class JobService(
             jobs = jobs.Where(j => EF.Functions.ILike(j.Title, pattern, "\\") || EF.Functions.ILike(j.Code, pattern, "\\")
                 || (j.Department != null && EF.Functions.ILike(j.Department, pattern, "\\")));
         }
-        return await jobs.OrderByDescending(j => j.CodeYear).ThenByDescending(j => j.CodeSeq).Take(500).ToListAsync(ct);
+        // Sorted in the database, before the cap, so "oldest first" means the oldest of all of them.
+        // ToLower() becomes SQL lower(): the database compares, so the client's culture plays no part (CA1304/CA1311).
+#pragma warning disable CA1304, CA1311
+        var ordered = sort switch
+        {
+            JobSort.Title => jobs.By(j => j.Title.ToLower(), direction),
+            JobSort.Department => jobs.ByPresent(j => j.Department == null, j => j.Department!.ToLower(), direction),
+            // The lifecycle, not the alphabet.
+            JobSort.Status => jobs.By(j => j.Status == JobStatus.Draft ? 0 : j.Status == JobStatus.Open ? 1 : j.Status == JobStatus.Closed ? 2
+                : j.Status == JobStatus.Archived ? 3 : 4, direction),
+            JobSort.Opens => jobs.ByPresent(j => j.OpensAt == null, j => j.OpensAt, direction),
+            JobSort.Closes => jobs.ByPresent(j => j.ClosesAt == null, j => j.ClosesAt, direction),
+            _ => jobs.By(j => j.CodeYear, direction).ThenBy(j => j.CodeSeq, direction),
+        };
+#pragma warning restore CA1304, CA1311
+        return await ordered.ThenByDescending(j => j.CodeYear).ThenByDescending(j => j.CodeSeq).ThenBy(j => j.Id).Take(500).ToListAsync(ct);
     }
 
     public Task<Job?> GetAsync(JobViewer viewer, Guid id, CancellationToken ct) =>
@@ -229,3 +246,6 @@ public sealed class JobService(
         return OrgSettings.FromJson(json);
     }
 }
+
+/// <summary>What the jobs list can be sorted by (Code: the year and number in the Job ID, i.e. creation order).</summary>
+public enum JobSort { Code, Title, Department, Status, Opens, Closes }

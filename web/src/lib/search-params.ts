@@ -30,7 +30,15 @@ export interface SearchParams {
   saved?: string;
 }
 
-export const SORTS = ["relevance", "last_seen_at:desc", "first_seen_at:desc", "years_experience:desc", "best_fit_score:desc", "times_received:desc"] as const;
+/** Fields the reservoir can be sorted by; a sort is "<field>:asc" or "<field>:desc" (no sort: relevance). */
+export const SORT_FIELDS = ["last_seen_at", "first_seen_at", "years_experience", "best_fit_score", "times_received"] as const;
+export type SortField = (typeof SORT_FIELDS)[number];
+
+/** The field and direction of a sort value, or null for relevance. */
+export function splitSort(sort: string | undefined): { field: SortField; dir: "asc" | "desc" } | null {
+  const [field, dir] = (sort ?? "").split(":");
+  return (SORT_FIELDS as readonly string[]).includes(field ?? "") && (dir === "asc" || dir === "desc") ? { field: field as SortField, dir } : null;
+}
 export const FACETS = ["skills", "titles_normalized", "education_level", "degree_fields", "languages", "location_city", "certifications", "status", "tags"];
 export const PAGE_SIZE = 50;
 const MAX_LIST = 20;
@@ -72,7 +80,7 @@ export function parseSearchParams(raw: Record<string, unknown>): SearchParams {
     from: typeof raw.from === "string" && DATE.test(raw.from) ? raw.from : undefined,
     to: typeof raw.to === "string" && DATE.test(raw.to) ? raw.to : undefined,
     fit: num(raw.fit, 1, 100),
-    sort: typeof raw.sort === "string" && (SORTS as readonly string[]).includes(raw.sort) && raw.sort !== "relevance" ? raw.sort : undefined,
+    sort: typeof raw.sort === "string" && splitSort(raw.sort) ? raw.sort : undefined,
     page: num(raw.page, 2, 100),
     deep: raw.deep === true || raw.deep === "1" || raw.deep === "true" ? true : undefined,
     saved: typeof raw.saved === "string" && GUID.test(raw.saved) ? raw.saved : undefined,

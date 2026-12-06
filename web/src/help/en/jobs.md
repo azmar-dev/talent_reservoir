@@ -4,6 +4,8 @@ All job openings. Each job has a **Job ID** that applicants put in their email s
 
 To create one, click **New job**: it starts as a draft with its Job ID already issued, so you can share the ID before the job opens.
 
+To sort the list, click a column heading; click it again to reverse the order. The arrow shows which way. By default the newest Job ID is first. Jobs without a date come last.
+
 ## Status {#status}
 
 | Status | Meaning |

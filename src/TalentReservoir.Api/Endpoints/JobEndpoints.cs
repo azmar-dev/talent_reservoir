@@ -1,3 +1,4 @@
+using TalentReservoir.Application.Sorting;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Api.Security;
@@ -44,10 +45,13 @@ public static class JobEndpoints
         new(current.UserId ?? throw new InvalidOperationException("No signed-in user."),
             http.User.IsInRole(Roles.Admin) || http.User.IsInRole(Roles.Recruiter));
 
-    private static async Task<IResult> ListAsync(JobStatus? status, string? q, HttpContext http, ICurrentRequest current, JobService jobs, CancellationToken ct)
+    private static async Task<IResult> ListAsync(JobStatus? status, string? q, HttpContext http, ICurrentRequest current, JobService jobs, CancellationToken ct,
+        JobSort? sort = null, SortDirection? dir = null)
     {
         if (q is { Length: > 100 }) return Invalid("q", "At most 100 characters.");
-        var list = await jobs.ListAsync(Viewer(http, current), status, q, ct);
+        if (sort is { } s && !Enum.IsDefined(s)) return Invalid("sort", "Unknown sort.");
+        if (dir is { } d && !Enum.IsDefined(d)) return Invalid("dir", "Unknown direction.");
+        var list = await jobs.ListAsync(Viewer(http, current), status, q, ct, sort ?? JobSort.Code, dir ?? SortDirection.Desc);
         return TypedResults.Ok(list.Select(JobSummary.From).ToList());
     }
 

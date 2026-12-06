@@ -317,6 +317,9 @@ public sealed class SearchTests : IClassFixture<MeiliFixture>, IDisposable
         var sorted = await SearchAsync(admin.Client, new { sort = "years_experience:desc", pageSize = 2 });
         Assert.Equal([codes[2], codes[3]], sorted.GetProperty("hits").EnumerateArray().Select(h => h.GetProperty("code").GetString()!).ToList());
         Assert.Equal(3, sorted.GetProperty("totalPages").GetInt32());
+        // Either direction: fewest years first (0.5, then 2).
+        var ascending = await SearchAsync(admin.Client, new { sort = "years_experience:asc", pageSize = 2 });
+        Assert.Equal([codes[4], codes[0]], ascending.GetProperty("hits").EnumerateArray().Select(h => h.GetProperty("code").GetString()!).ToList());
     }
 
     private static Dictionary<string, int> Counts(JsonElement facets, string name) =>

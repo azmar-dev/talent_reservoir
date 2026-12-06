@@ -1,4 +1,5 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import type { SortState } from "@/lib/sort";
 import { api, call, type Schemas } from "./client";
 
 export type JobSummary = Schemas["JobSummary"];
@@ -10,10 +11,18 @@ export const JOB_STATUSES: JobStatus[] = ["Open", "Draft", "Closed", "Legacy", "
 export const EMPLOYMENT_TYPES = ["FullTime", "PartTime", "Contract", "Temporary", "Internship"] as const;
 export const SENIORITIES = ["Intern", "Junior", "Mid", "Senior", "Lead", "Manager", "Director", "Executive"] as const;
 
-export const jobsQuery = (status: JobStatus | undefined, q: string) =>
+export type JobSort = Exclude<Schemas["JobSort"], null>;
+/** Sorted in the database (before its 500-job cap): default newest Job ID first. */
+export const jobsQuery = (status: JobStatus | undefined, q: string, sort?: SortState<JobSort>) =>
   queryOptions({
-    queryKey: ["jobs", "list", status ?? "all", q],
-    queryFn: () => call(() => api.GET("/api/jobs", { params: { query: { status, q: q || undefined } } })),
+    queryKey: ["jobs", "list", status ?? "all", q, sort?.by ?? "Code", sort?.dir ?? "desc"],
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/jobs", {
+          params: { query: { status, q: q || undefined, sort: sort?.by, dir: sort ? (sort.dir === "asc" ? "Asc" : "Desc") : undefined } },
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 
 export const jobQuery = (id: string) =>

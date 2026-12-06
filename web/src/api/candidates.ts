@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import type { SortState } from "@/lib/sort";
 import { api, call, resetAntiforgery, toApiError, type Schemas } from "./client";
 
 export type CandidateDetail = Schemas["CandidateDetail"];
@@ -59,10 +60,16 @@ export const INBOX_FILTERS = ["All", "Backlog", "Live", "Suggested"] as const;
 export type InboxFilter = (typeof INBOX_FILTERS)[number];
 export const INBOX_PAGE = 200;
 
-export const inboxQuery = (filter: InboxFilter = "All", offset = 0) =>
+export type InboxSort = Exclude<Schemas["InboxSort"], null>;
+export const INBOX_SORTS: InboxSort[] = ["Received", "Candidate", "Subject", "Confidence"];
+/** Each tab's own order when none is chosen: newest first, or the most confident suggestion first on Suggested. */
+export const inboxDefaultSort = (filter: InboxFilter): SortState<InboxSort> => ({ by: filter === "Suggested" ? "Confidence" : "Received", dir: "desc" });
+
+export const inboxQuery = (filter: InboxFilter = "All", offset = 0, sort: SortState<InboxSort> = inboxDefaultSort(filter)) =>
   queryOptions({
-    queryKey: ["inbox", "unassigned", filter, offset],
-    queryFn: () => call(() => api.GET("/api/applications/unassigned", { params: { query: { filter, offset } } })),
+    queryKey: ["inbox", "unassigned", filter, offset, sort.by, sort.dir],
+    queryFn: () =>
+      call(() => api.GET("/api/applications/unassigned", { params: { query: { filter, offset, sort: sort.by, dir: sort.dir === "asc" ? "Asc" : "Desc" } } })),
     placeholderData: keepPreviousData,
   });
 

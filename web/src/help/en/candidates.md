@@ -28,14 +28,16 @@ Searches the **full text** of every CV for a phrase, for example "IFRS 16" or "S
 
 ## Sort {#sort}
 
-| Sort | Order |
+Choose what to sort by, then the direction with the arrow button beside it: **Descending** (newest, most or highest first) or **Ascending** (oldest, fewest or lowest first). Candidates without the value (for example no years of experience recorded) always come last.
+
+| Sort | Descending puts first |
 |---|---|
-| **Relevance** | Best match for your words first (the default). |
-| **Last seen** | Most recently received CV first. |
-| **First seen** | Newest candidates first. |
-| **Years of experience** | Most experienced first. |
-| **Best fit** | Highest fit score on any job first (Recruiters and Admins). |
-| **Times received** | Candidates who applied most often first. |
+| **Relevance** | The best match for your words (the default). It has no direction. |
+| **Last seen** | The most recently received CV. |
+| **First seen** | The newest candidates. |
+| **Years of experience** | The most experienced. |
+| **Best fit** | The highest fit score on any job (Recruiters and Admins). |
+| **Times received** | Those who applied most often. |
 
 ## Export CSV {#export}
 

@@ -80,12 +80,10 @@ public sealed partial class CandidateSearch(MeiliClient meili, AppDbContext db, 
         ["status"] = "status", ["tags"] = "tags",
     };
 
-    public static readonly IReadOnlyDictionary<string, string?> Sorts = new Dictionary<string, string?>(StringComparer.Ordinal)
-    {
-        ["relevance"] = null, ["last_seen_at:desc"] = "last_seen_at:desc", ["first_seen_at:desc"] = "first_seen_at:desc",
-        ["years_experience:desc"] = "years_experience:desc", ["best_fit_score:desc"] = "best_fit_score:desc",
-        ["general_quality_score:desc"] = "general_quality_score:desc", ["times_received:desc"] = "times_received:desc",
-    };
+    /// <summary>"relevance", or any sortable field in either direction ("last_seen_at:asc", "…:desc").</summary>
+    public static readonly IReadOnlyDictionary<string, string?> Sorts = new[] { new KeyValuePair<string, string?>("relevance", null) }
+        .Concat(SearchSchema.Sortable.SelectMany(f => new[] { f + ":desc", f + ":asc" }).Select(v => new KeyValuePair<string, string?>(v, v)))
+        .ToDictionary(StringComparer.Ordinal);
 
     public static readonly string[] StatusValues = ["Active", "DoNotContact", "Hired", "Blacklisted"];
 

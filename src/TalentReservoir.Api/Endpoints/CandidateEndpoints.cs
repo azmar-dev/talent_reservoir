@@ -1,3 +1,4 @@
+using TalentReservoir.Application.Sorting;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Api.Security;
@@ -205,10 +206,15 @@ public static class CandidateEndpoints
     }
 
     /// <param name="filter">All (default), Backlog, Live or Suggested.</param>
-    private static async Task<IResult> InboxAsync(CandidateWorkspace w, CancellationToken ct, string? filter = null, int offset = 0) =>
-        Enum.TryParse<InboxFilter>(filter ?? nameof(InboxFilter.All), ignoreCase: false, out var f) && Enum.IsDefined(f) && offset is >= 0 and <= 1_000_000
-            ? TypedResults.Ok(await w.InboxAsync(f, offset, ct))
+    private static async Task<IResult> InboxAsync(CandidateWorkspace w, CancellationToken ct, string? filter = null, int offset = 0,
+        InboxSort? sort = null, SortDirection? dir = null)
+    {
+        if (sort is { } s && !Enum.IsDefined(s) || dir is { } d && !Enum.IsDefined(d))
+            return Problem(StatusCodes.Status400BadRequest, "invalid_sort", "Unknown sort.");
+        return Enum.TryParse<InboxFilter>(filter ?? nameof(InboxFilter.All), ignoreCase: false, out var f) && Enum.IsDefined(f) && offset is >= 0 and <= 1_000_000
+            ? TypedResults.Ok(await w.InboxAsync(f, offset, ct, sort, dir ?? SortDirection.Desc))
             : Problem(StatusCodes.Status400BadRequest, "invalid_filter", "Unknown filter.");
+    }
 
     private static async Task<IResult> BulkAssignAsync(BulkAssignRequest req, CandidateWorkspace w, CancellationToken ct) =>
         TypedResults.Ok(await w.AssignManyAsync(req.ApplicationIds, req.JobId, ct));

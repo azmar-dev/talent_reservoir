@@ -2,6 +2,8 @@
 
 The people who can sign in to {{product}}. There is no self-registration: an Admin invites each person by email. Every user must set up two-factor sign-in (an authenticator app) before they can use anything.
 
+To sort the list, click a column heading; click it again to reverse the order. Roles sort from Admin down; people who never signed in come last by last sign-in.
+
 ## Roles and what each can do {#roles}
 
 | Can … | Admin | Recruiter | Hiring manager |

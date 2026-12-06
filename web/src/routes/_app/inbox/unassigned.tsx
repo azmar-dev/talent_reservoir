@@ -3,7 +3,21 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { acceptSuggestions, assignApplication, bulkAssign, INBOX_FILTERS, INBOX_PAGE, inboxQuery, type InboxFilter, type InboxRow } from "@/api/candidates";
+import {
+  acceptSuggestions,
+  assignApplication,
+  bulkAssign,
+  INBOX_FILTERS,
+  INBOX_PAGE,
+  INBOX_SORTS,
+  inboxDefaultSort,
+  inboxQuery,
+  type InboxFilter,
+  type InboxRow,
+  type InboxSort,
+} from "@/api/candidates";
+import { SortableTh } from "@/components/ui/sortable-th";
+import { nextSort, type SortDir } from "@/lib/sort";
 import { jobsQuery } from "@/api/jobs";
 import { ShortDate } from "@/components/candidate-bits";
 import { Alert } from "@/components/ui/alert";
@@ -20,9 +34,11 @@ type JobOption = { id: string; title: string; code: string };
  * and accepts the backlog AI's suggestions (doc 03 §7). Historical mail is marked and can be filtered.
  */
 export const Route = createFileRoute("/_app/inbox/unassigned")({
-  validateSearch: (s: Record<string, unknown>): { filter?: InboxFilter; page?: number } => ({
+  validateSearch: (s: Record<string, unknown>): { filter?: InboxFilter; page?: number; sort?: InboxSort; dir?: SortDir } => ({
     filter: INBOX_FILTERS.includes(s.filter as InboxFilter) && s.filter !== "All" ? (s.filter as InboxFilter) : undefined,
     page: typeof s.page === "number" && Number.isInteger(s.page) && s.page > 1 && s.page < 10_000 ? s.page : undefined,
+    sort: INBOX_SORTS.includes(s.sort as InboxSort) ? (s.sort as InboxSort) : undefined,
+    dir: s.dir === "asc" || s.dir === "desc" ? s.dir : undefined,
   }),
   beforeLoad: ({ context }) => {
     if (context.me.role !== "Admin" && context.me.role !== "Recruiter") throw redirect({ to: "/" });
@@ -32,10 +48,17 @@ export const Route = createFileRoute("/_app/inbox/unassigned")({
 
 function InboxPage() {
   const { t } = useTranslation();
-  const { filter = "All", page = 1 } = Route.useSearch();
+  const { filter = "All", page = 1, sort: sortBy, dir } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
-  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE));
+  // In the address, so paging and reloading keep it; a new tab starts from that tab's own order.
+  const sort = sortBy ? { by: sortBy, dir: dir ?? "desc" } : inboxDefaultSort(filter);
+  const onSort = (column: InboxSort) => {
+    const next = nextSort(sort, column, (c) => (c === "Candidate" || c === "Subject" ? "asc" : "desc"));
+    void navigate({ search: (s) => ({ ...s, sort: next.by, dir: next.dir, page: undefined }) });
+  };
+  const header = (column: InboxSort, label: string, hint?: string) => <SortableTh column={column} label={label} hint={hint} sort={sort} onSort={onSort} />;
+  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE, sort));
   const jobsList = useQuery(jobsQuery(undefined, ""));
   // Open, closed and legacy jobs can take a CV; drafts and archived jobs cannot.
   const jobs = useMemo<JobOption[]>(() => (jobsList.data ?? []).filter((j) => j.status !== "Archived" && j.status !== "Draft"), [jobsList.data]);
@@ -129,10 +152,10 @@ function InboxPage() {
                     aria-label={t("inbox.selectPage")}
                   />
                 </Th>
-                <Th>{t("inbox.candidate")}</Th>
-                <Th>{t("inbox.subject")}</Th>
-                <Th>{t("inbox.received")}</Th>
-                <Th>{t("inbox.assign")}</Th>
+                {header("Candidate", t("inbox.candidate"))}
+                {header("Subject", t("inbox.subject"))}
+                {header("Received", t("inbox.received"))}
+                {header("Confidence", t("inbox.assign"), t("inbox.suggestionConfidence"))}
               </tr>
             </thead>
             <tbody>

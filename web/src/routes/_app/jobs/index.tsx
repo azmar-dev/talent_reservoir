@@ -4,14 +4,16 @@ import { Plus } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe } from "@/api/auth";
-import { dateOnly, JOB_STATUSES, jobsQuery, statusVariant, type JobStatus } from "@/api/jobs";
+import { dateOnly, JOB_STATUSES, jobsQuery, statusVariant, type JobSort, type JobStatus } from "@/api/jobs";
+import { SortableTh } from "@/components/ui/sortable-th";
+import { nextSort, type SortState } from "@/lib/sort";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { HelpButton } from "@/help/help-button";
-import { Table, Td, Th } from "@/components/ui/table";
+import { Table, Td } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/jobs/")({ component: JobsPage });
@@ -22,7 +24,11 @@ function JobsPage() {
   const [status, setStatus] = useState<JobStatus | undefined>(undefined);
   const [search, setSearch] = useState("");
   const q = useDeferredValue(search.trim());
-  const jobs = useQuery(jobsQuery(status, q));
+  const [sort, setSort] = useState<SortState<JobSort>>({ by: "Code", dir: "desc" });
+  const jobs = useQuery(jobsQuery(status, q, sort));
+  // Text columns start A→Z; the Job ID and dates start newest first; a second click reverses.
+  const onSort = (column: JobSort) => setSort((s) => nextSort(s, column, (c) => (c === "Title" || c === "Department" || c === "Status" ? "asc" : "desc")));
+  const header = (column: JobSort, label: string) => <SortableTh column={column} label={label} sort={sort} onSort={onSort} />;
   const staff = me?.role === "Admin" || me?.role === "Recruiter";
 
   return (
@@ -66,12 +72,12 @@ function JobsPage() {
             <Table data-testid="jobs-table">
               <thead>
                 <tr>
-                  <Th>{t("jobs.columns.code")}</Th>
-                  <Th>{t("jobs.columns.title")}</Th>
-                  <Th>{t("jobs.columns.department")}</Th>
-                  <Th>{t("jobs.columns.status")}</Th>
-                  <Th>{t("jobs.columns.opens")}</Th>
-                  <Th>{t("jobs.columns.closes")}</Th>
+                  {header("Code", t("jobs.columns.code"))}
+                  {header("Title", t("jobs.columns.title"))}
+                  {header("Department", t("jobs.columns.department"))}
+                  {header("Status", t("jobs.columns.status"))}
+                  {header("Opens", t("jobs.columns.opens"))}
+                  {header("Closes", t("jobs.columns.closes"))}
                 </tr>
               </thead>
               <tbody>

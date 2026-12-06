@@ -2884,6 +2884,8 @@ export interface components {
             confidence: null | number | string;
             reason: null | string;
         };
+        /** @enum {unknown} */
+        InboxSort: "Received" | "Candidate" | "Subject" | "Confidence" | null;
         InviteCreated: {
             /** Format: uuid */
             id: string;
@@ -3003,6 +3005,8 @@ export interface components {
             closesAt: null | string;
             legacyAliases: null | string[];
         };
+        /** @enum {unknown} */
+        JobSort: "Code" | "Title" | "Department" | "Status" | "Opens" | "Closes" | null;
         /** @enum {unknown} */
         JobStatus: "Draft" | "Open" | "Closed" | "Archived" | "Legacy";
         JobSummary: {
@@ -3624,6 +3628,8 @@ export interface components {
             organizationId: null | string;
             pageUrl: null | string;
         };
+        /** @enum {unknown} */
+        SortDirection: "Asc" | "Desc" | null;
         SpendRow: {
             key: string;
             /** Format: double */
@@ -4859,6 +4865,8 @@ export interface operations {
             query?: {
                 status?: components["schemas"]["JobStatus"];
                 q?: string;
+                sort?: components["schemas"]["JobSort"];
+                dir?: components["schemas"]["SortDirection"];
             };
             header?: never;
             path?: never;
@@ -6612,6 +6620,8 @@ export interface operations {
             query?: {
                 filter?: string;
                 offset?: number | string;
+                sort?: components["schemas"]["InboxSort"];
+                dir?: components["schemas"]["SortDirection"];
             };
             header?: never;
             path?: never;

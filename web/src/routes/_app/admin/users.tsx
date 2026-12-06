@@ -15,8 +15,30 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { SortableTh } from "@/components/ui/sortable-th";
 import { Table, Td, Th } from "@/components/ui/table";
+import { nextSort, sortRows, type SortState } from "@/lib/sort";
 import { applyServerErrors, formatDateTime } from "@/lib/forms";
+
+type UserColumn = "name" | "email" | "role" | "status" | "twoFactor" | "lastLogin";
+
+/** The value a user is sorted by: roles by rank (Admin first), status active → locked → inactive, 2FA set up first. */
+function userValue(u: Schemas["UserSummary"], column: UserColumn): string | number | null {
+  switch (column) {
+    case "name":
+      return u.displayName;
+    case "email":
+      return u.email;
+    case "role":
+      return ROLES.indexOf(u.role as (typeof ROLES)[number]);
+    case "status":
+      return !u.isActive ? 2 : u.isLockedOut ? 1 : 0;
+    case "twoFactor":
+      return u.mfaEnrolled ? 0 : 1;
+    case "lastLogin":
+      return u.lastLoginAt; // never signed in: last
+  }
+}
 
 export const Route = createFileRoute("/_app/admin/users")({ component: UsersPage });
 
@@ -29,6 +51,11 @@ function UsersPage() {
   const stepUp = useStepUp();
   const [error, setError] = useState<string | null>(null);
   const users = useQuery({ queryKey: ["admin", "users"], queryFn: () => call(() => api.GET("/api/admin/users")) });
+  // The whole list is loaded (no paging), so it is sorted here.
+  const [sort, setSort] = useState<SortState<UserColumn>>({ by: "name", dir: "asc" });
+  const onSort = (column: UserColumn) => setSort((s) => nextSort(s, column, (c) => (c === "lastLogin" ? "desc" : "asc")));
+  const header = (column: UserColumn, label: string) => <SortableTh column={column} label={label} sort={sort} onSort={onSort} />;
+  const rows = sortRows(users.data ?? [], (u) => userValue(u, sort.by), sort.dir);
   const invites = useQuery({ queryKey: ["admin", "invites"], queryFn: () => call(() => api.GET("/api/admin/invites")) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin"] });
 
@@ -61,17 +88,17 @@ function UsersPage() {
           <Table data-testid="users-table">
             <thead>
               <tr>
-                <Th>{t("common.displayName")}</Th>
-                <Th>{t("common.email")}</Th>
-                <Th>{t("admin.users.role")}</Th>
-                <Th>{t("admin.users.status")}</Th>
-                <Th>{t("admin.users.twoFactor")}</Th>
-                <Th>{t("admin.users.lastLogin")}</Th>
+                {header("name", t("common.displayName"))}
+                {header("email", t("common.email"))}
+                {header("role", t("admin.users.role"))}
+                {header("status", t("admin.users.status"))}
+                {header("twoFactor", t("admin.users.twoFactor"))}
+                {header("lastLogin", t("admin.users.lastLogin"))}
                 <Th />
               </tr>
             </thead>
             <tbody>
-              {(users.data ?? []).map((u: Schemas["UserSummary"]) => {
+              {rows.map((u: Schemas["UserSummary"]) => {
                 const self = u.id === me?.id;
                 return (
                   <tr key={u.id}>

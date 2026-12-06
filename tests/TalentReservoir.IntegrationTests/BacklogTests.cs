@@ -335,6 +335,22 @@ public sealed class BacklogTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, (await recruiter.Client.GetAsync("/api/applications/unassigned?filter=Everything")).StatusCode);
         Assert.Equal(10, (await recruiter.Client.GetJsonAsync("/api/applications/unassigned?filter=Backlog&offset=20")).GetProperty("rows").GetArrayLength());
 
+        // Sorting: any column, either direction; names without a value come last.
+        async Task<List<JsonElement>> RowsAsync(string query) =>
+            [.. (await recruiter.Client.GetJsonAsync("/api/applications/unassigned" + query)).GetProperty("rows").EnumerateArray()];
+        var oldest = (await RowsAsync("?sort=Received&dir=Asc")).Select(r => r.GetProperty("receivedAt").GetDateTimeOffset()).ToList();
+        Assert.Equal(oldest.Order(), oldest);
+        var newest = (await RowsAsync("?dir=Desc")).Select(r => r.GetProperty("receivedAt").GetDateTimeOffset()).ToList();
+        Assert.Equal(newest.OrderDescending(), newest);
+        foreach (var dir in new[] { "Asc", "Desc" })
+        {
+            var names = (await RowsAsync($"?sort=Candidate&dir={dir}&offset=0")).Select(r => r.GetProperty("candidateName").GetString()).ToList();
+            var named = names.TakeWhile(n => n is not null).Select(n => char.ToLowerInvariant(n![0])).ToList();
+            Assert.All(names.SkipWhile(n => n is not null), Assert.Null); // empty names last
+            Assert.Equal(dir == "Asc" ? named.Order() : named.OrderDescending(), named);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await recruiter.Client.GetAsync("/api/applications/unassigned?sort=Salary")).StatusCode);
+
         var job = await LegacyJobAsync(admin.Client, "Data Analyst (legacy)");
         var ids = (await recruiter.Client.GetJsonAsync("/api/applications/unassigned?filter=Backlog")).GetProperty("rows").EnumerateArray()
             .Take(5).Select(r => r.GetProperty("applicationId").GetGuid()).ToList();
