@@ -22,6 +22,8 @@ Implementations:
 
 Configured in Admin → AI Providers: base URL, model, API key (encrypted), **data policy** (set by the admin after reading the provider's terms), RPM/TPM limits, cost per 1M tokens (in/out), and enabled. **Routing** assigns a provider per purpose: `extraction`, `scoring`, `attribution`, `post_writing`, `job_writing` (ADR 0024; falls back to the `post_writing` route). Each purpose has a fallback provider.
 
+As built: **extra request settings**, an optional JSON object per provider, merged into each live request (OpenAI-compatible: the body; Gemini: `generationConfig`). Use it for token limits or to switch a reasoning model's thinking off (e.g. `{"chat_template_kwargs":{"enable_thinking":false}}`). Only an allowlist of sampling, token-limit and reasoning keys is accepted (security review: gateway keys could reroute CV text or override retention); changing them needs step-up and is audited with old and new values. Not applied to Gemini batch requests. 5xx answers are reported as the provider's side (503 = overloaded). A provider can be deleted when no route or batch refers to it.
+
 ### Recommended configuration
 
 - **Primary: Gemini paid tier** (pay-as-you-go, with a current Flash-class model). On paid services Google states it does not use prompts or responses to improve its products. It's cheap. The whole backlog of a few thousand CVs should cost roughly tens of USD at most, and less with Batch mode. Verify current pricing when configuring.

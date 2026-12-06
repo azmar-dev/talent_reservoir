@@ -51,6 +51,9 @@ public sealed class LlmProviderConfig : IOrgScoped
     /// </summary>
     public bool UseBatchForBacklog { get; set; }
 
+    /// <summary>Extra request settings (JSON object), added to every live request; see <see cref="ExtraRequestSettings"/>.</summary>
+    public string? ExtraRequestJson { get; set; }
+
     public LlmProviderTestStatus TestStatus { get; set; } = LlmProviderTestStatus.Never;
     public string? TestMessage { get; set; }
     public DateTimeOffset? TestedAt { get; set; }

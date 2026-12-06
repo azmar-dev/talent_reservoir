@@ -370,6 +370,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
 
+                    b.Property<string>("ExtraRequestJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("extra_request_json");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(40)

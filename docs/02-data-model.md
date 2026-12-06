@@ -277,6 +277,7 @@ llm_providers
   cost_in_per_1m numeric, cost_out_per_1m numeric, enabled, supports jsonb  -- schema keyword support (ADR 0001)
   -- as built: supports_pattern, supports_length_limits booleans; test_status, test_message, tested_at (ADR 0012)
   -- as built: use_batch_for_backlog bool (Gemini only, ADR 0015)
+  -- as built: extra_request_json varchar(2000) null: an Admin JSON object merged into each live request (OpenAI-compatible: the body; Gemini: generationConfig); only allowlisted sampling, token-limit and reasoning keys are accepted. Providers can be deleted when no route or batch refers to them (audited).
   unique (org_id, key)
 llm_batches(id, org_id, provider_id, handle, status: Submitted | Done | Failed, item_count, submitted_at, polled_at, finished_at, error)
 llm_batch_items                         -- ADR 0015: one backlog LLM request waiting for or in a provider batch

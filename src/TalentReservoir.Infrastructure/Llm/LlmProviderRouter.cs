@@ -75,7 +75,8 @@ public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttp
         var endpoint = new LlmEndpoint(config.Id, config.Key, new Uri(config.BaseUrl.TrimEnd('/') + "/"), config.Model,
             secrets.Unprotect(config.OrgId, config.Id, config.ApiKeyEncrypted),
             config.DataPolicy == LlmProviderDataPolicy.NoTraining ? LlmDataPolicy.NoTraining : LlmDataPolicy.TrainingAllowed,
-            config.Rpm, config.Tpm, config.CostInPer1M, config.CostOutPer1M, new SchemaSupport(config.SupportsPattern, config.SupportsLengthLimits));
+            config.Rpm, config.Tpm, config.CostInPer1M, config.CostOutPer1M, new SchemaSupport(config.SupportsPattern, config.SupportsLengthLimits),
+            config.ExtraRequestJson);
         var client = http.CreateClient(HttpClientName);
         return config.Kind == LlmProviderKind.Gemini
             ? new GeminiProvider(client, endpoint, limiter)

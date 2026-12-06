@@ -1283,7 +1283,7 @@ export interface paths {
         get?: never;
         put: operations["UpdateAiProvider"];
         post?: never;
-        delete?: never;
+        delete: operations["DeleteAiProvider"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3621,6 +3621,7 @@ export interface components {
             supportsLengthLimits: boolean;
             /** @default false */
             useBatchForBacklog: boolean;
+            extraRequestJson?: null | string;
         };
         ProviderView: {
             /** Format: uuid */
@@ -3647,6 +3648,7 @@ export interface components {
             testMessage: null | string;
             /** Format: date-time */
             testedAt: null | string;
+            extraRequestJson: null | string;
         };
         RecoveryCodesResponse: {
             recoveryCodes: string[];
@@ -6352,6 +6354,33 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    DeleteAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

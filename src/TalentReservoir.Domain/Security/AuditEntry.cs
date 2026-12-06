@@ -93,6 +93,7 @@ public static class AuditActions
     public const string AiProviderCreated = "ai.provider_created";
     public const string AiProviderUpdated = "ai.provider_updated";
     public const string AiProviderKeyChanged = "ai.provider_key_changed";
+    public const string AiProviderDeleted = "ai.provider_deleted";
     public const string AiProviderTestRequested = "ai.provider_test_requested";
     public const string AiRoutesChanged = "ai.routes_changed";
     public const string AiSettingsChanged = "ai.settings_changed";

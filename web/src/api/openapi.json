@@ -2947,6 +2947,31 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "DeleteAiProvider",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
       }
     },
     "/api/admin/ai/providers/{id}/test": {
@@ -11086,6 +11111,12 @@
           "useBatchForBacklog": {
             "type": "boolean",
             "default": false
+          },
+          "extraRequestJson": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -11108,7 +11139,8 @@
           "useBatchForBacklog",
           "testStatus",
           "testMessage",
-          "testedAt"
+          "testedAt",
+          "extraRequestJson"
         ],
         "type": "object",
         "properties": {
@@ -11193,6 +11225,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "extraRequestJson": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

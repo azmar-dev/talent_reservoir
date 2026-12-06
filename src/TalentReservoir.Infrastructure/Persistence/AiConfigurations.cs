@@ -24,6 +24,7 @@ internal sealed class LlmProviderConfigConfiguration : IEntityTypeConfiguration<
         b.Property(x => x.CostOutPer1M).HasPrecision(12, 6);
         b.Property(x => x.TestStatus).HasConversion<string>().HasMaxLength(12);
         b.Property(x => x.TestMessage).HasMaxLength(LlmProviderConfig.MaxMessageLength);
+        b.Property(x => x.ExtraRequestJson).HasMaxLength(ExtraRequestSettings.MaxLength);
     }
 }
 

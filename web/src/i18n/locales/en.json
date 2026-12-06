@@ -666,7 +666,12 @@
       "tokensIn": "Input tokens",
       "tokensOut": "Output tokens",
       "cost": "Cost",
-      "statusLabel": "Provider status"
+      "statusLabel": "Provider status",
+      "delete": "Delete",
+      "confirmDelete": "Delete the provider {{key}} and its stored API key? Spending history keeps its name.",
+      "extra": "Extra request settings (JSON)",
+      "extraHint": "Optional. Added to every request, e.g. a token limit or switching a model's thinking off. Leave empty if unsure.",
+      "extraInvalid": "Write one JSON object, like { \"max_tokens\": 8192 }."
     },
     "social": {
       "title": "Social publishing",

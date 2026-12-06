@@ -40,6 +40,7 @@ The address of the provider's API. It must start with `https://`.
 | OpenAI | `https://api.openai.com/v1` |
 | OpenRouter | `https://openrouter.ai/api/v1` |
 | Groq | `https://api.groq.com/openai/v1` |
+| NVIDIA (build.nvidia.com) | `https://integrate.api.nvidia.com/v1` (type **OpenAI-compatible**) |
 
 > Only the Worker talks to the provider. If your server limits outbound traffic, the server administrator must allow this address in the egress allow-list.
 
@@ -86,6 +87,29 @@ The provider's list price for one million **input** tokens (what is sent), from 
 
 The list price for one million **output** tokens (what the model writes back). Output is usually several times more expensive than input.
 
+## Extra request settings (JSON) {#extra}
+
+Optional settings added to every request to this provider, written as one JSON object. Leave it empty unless the provider's documentation asks for something. {{product}} already sets the model, the messages, the JSON answer format and `temperature` 0 (the same answer each time); this is only for what is left.
+
+| Type | Where it goes | Example |
+|---|---|---|
+| OpenAI-compatible | the request body | `{ "max_tokens": 8192 }` |
+| Google Gemini | `generationConfig` | `{ "thinkingConfig": { "thinkingBudget": 0 } }` |
+
+**Reasoning ("thinking") models**, such as NVIDIA's `…-reasoning` models, think before they answer. That costs time and tokens, and a long CV can then take longer than the 2-minute limit. Switch thinking off, or cap it:
+
+- NVIDIA Nemotron: `{ "chat_template_kwargs": { "enable_thinking": false } }`, or keep it with a cap: `{ "reasoning_budget": 4096, "max_tokens": 16384 }`.
+- Gemini 2.5 and later: `{ "thinkingConfig": { "thinkingBudget": 0 } }` (0 = off; some Pro models need at least 128).
+
+Only sampling, token-limit and reasoning settings are accepted; anything else is refused with its name shown. This keeps sample-code settings such as `stream`, `model` or `messages`, and gateway settings that would send CV text to other models or change what the provider may keep (for example OpenRouter's `provider` or `models`), out.
+
+| Type | Accepted |
+|---|---|
+| OpenAI-compatible | `max_tokens`, `max_completion_tokens`, `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `stop`, `frequency_penalty`, `presence_penalty`, `repetition_penalty`, `reasoning_effort`, `reasoning_budget`, `reasoning` (`effort`, `max_tokens`, `enabled`), `chat_template_kwargs` (`enable_thinking`, `thinking`, `reasoning_effort`) |
+| Google Gemini | `maxOutputTokens`, `temperature`, `topP`, `topK`, `seed`, `stopSequences`, `presencePenalty`, `frequencyPenalty`, `thinkingConfig` (`thinkingBudget`, `thinkingLevel`) |
+
+Changing these settings asks you to confirm your password and authenticator code, and the audit log records the old and new values. They apply to live requests; backlog batches (Gemini batch mode) use the provider's defaults. Answers are not streamed: {{product}} waits for the whole answer. Sampling settings such as `temperature` and `top_p` may be given, but 0 suits reading CVs best.
+
 ## Enabled {#enabled}
 
 A disabled provider is never called, even when it is routed. Use it to pause a provider without losing its settings.
@@ -125,6 +149,13 @@ Sends one tiny request (no CV data) through the Worker to check the URL, key and
 | the model or URL was not found (404) | Misspelt model name or wrong base URL. |
 | rejected the request (400) | Untick *Supports patterns* / *Supports length limits*, or the model does not support JSON output. |
 | is rate limiting requests (429) | Limits too high for your account, or the free quota is used up. |
+| is overloaded or down for the moment (503) | The provider's servers are busy. Nothing is wrong with your settings; try again later. Free and preview models (for example `gemini-…-latest` or `…-preview`) are busy most often: choose a stable model, and set a **Fallback** under Routing so work goes on meanwhile. |
+| had an internal error (500), had a gateway problem (502/504) | A problem on the provider's side. Try again later. |
+| did not answer in time | No answer within 2 minutes. For reasoning models, see **Extra request settings**. |
+
+## Delete {#delete}
+
+Removes the provider and its stored API key. Spending history keeps its name. A provider chosen under **Routing** (as main or fallback) can't be deleted: choose another provider there first. One that has run backlog batches can only be switched off (untick **Enabled**). Deleting asks you to confirm your password and authenticator code.
 
 ## Routing {#routing}
 

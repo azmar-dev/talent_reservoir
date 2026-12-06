@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -139,6 +140,35 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
         Assert.Equal(("gpt-test", 1000, 200), (result.Model, result.InputTokens, result.OutputTokens));
         var format = JsonNode.Parse(_server.LogEntries.Single().RequestMessage!.Body!)!["response_format"]!;
         Assert.Equal(("json_schema", true), (format["type"]!.GetValue<string>(), format["json_schema"]!["strict"]!.GetValue<bool>()));
+    }
+
+    [Fact]
+    public async Task Extra_request_settings_are_added_to_the_body_or_to_geminis_generation_config()
+    {
+        _server.Given(Request.Create().WithPath("/chat/completions").UsingPost()).RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(OpenAiBody(Extraction)));
+        _server.Given(Request.Create().WithPath("/v1beta/models/model-x:generateContent").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(GeminiBody(Extraction)));
+        using var http = new HttpClient();
+        var openAi = Endpoint() with { ExtraRequestJson = """{"max_tokens":8192,"chat_template_kwargs":{"enable_thinking":false},"temperature":0.2}""" };
+        await new OpenAiCompatibleProvider(http, openAi, new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
+        var sent = JsonNode.Parse(_server.LogEntries.Last().RequestMessage!.Body!)!;
+        Assert.Equal((8192, false, 0.2), (sent["max_tokens"]!.GetValue<int>(), sent["chat_template_kwargs"]!["enable_thinking"]!.GetValue<bool>(), sent["temperature"]!.GetValue<double>()));
+        Assert.Equal("json_schema", sent["response_format"]!["type"]!.GetValue<string>()); // ours stays
+
+        var gemini = Endpoint() with { ExtraRequestJson = """{"thinkingConfig":{"thinkingBudget":0}}""" };
+        await new GeminiProvider(http, gemini, new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
+        var config = JsonNode.Parse(_server.LogEntries.Last().RequestMessage!.Body!)!["generationConfig"]!;
+        Assert.Equal(0, config["thinkingConfig"]!["thinkingBudget"]!.GetValue<int>());
+        Assert.Equal("application/json", config["responseMimeType"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_503_says_the_provider_is_overloaded_not_that_the_app_failed()
+    {
+        _server.Given(Request.Create().UsingPost()).RespondWith(Response.Create().WithStatusCode(503));
+        using var http = new HttpClient();
+        var e = await Assert.ThrowsAsync<LlmUnavailableException>(() => new OpenAiCompatibleProvider(http, Endpoint("busy"), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default));
+        Assert.Equal("busy is overloaded or down for the moment (HTTP 503). This is on the provider's side; try again later.", e.Message);
     }
 
     [Theory]
@@ -304,6 +334,43 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
 
         var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
         Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.GetAsync("/api/admin/ai")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_provider_is_deleted_only_when_no_route_uses_it_and_extra_settings_are_checked()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync("/api/auth/step-up", new { password = TestApi.Password, code = TestApi.CurrentCode(admin.Secret) }), HttpStatusCode.OK);
+        object Body(string key, string? extra) => new
+        {
+            key, kind = "OpenAiCompatible", baseUrl = "https://integrate.example.test/v1", model = "vendor/model-x", apiKey = "k-123", dataPolicy = "NoTraining",
+            rpm = 60, tpm = 100_000, costInPer1M = 0, costOutPer1M = 0, enabled = true, supportsPattern = false, supportsLengthLimits = true, extraRequestJson = extra,
+        };
+        // Sample code often carries settings that are ours: refused by name.
+        var refused = await admin.Client.PostAsync("/api/admin/ai/providers", Body("nv", """{"stream":true,"prompt":"","max_tokens":65536}"""));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("Not allowed here: stream, prompt", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/ai/providers", Body("nv", "[1,2]"))).StatusCode);
+
+        var created = await admin.Client.PostAsync("/api/admin/ai/providers", Body("nv", """{ "max_tokens": 16384, "reasoning_budget": 4096 }"""));
+        await TestClient.EnsureAsync(created, HttpStatusCode.Created);
+        var provider = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("""{"max_tokens":16384,"reasoning_budget":4096}""", provider.GetProperty("extraRequestJson").GetString());
+        var id = provider.GetProperty("id").GetGuid();
+
+        // Routed: refused with the reason. Unrouted: gone, key and all, and audited.
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/routes", new { routes = new[] { new { purpose = "extraction", providerId = id } } }), HttpStatusCode.OK);
+        var inUse = await admin.Client.DeleteAsync($"/api/admin/ai/providers/{id}");
+        Assert.Equal(HttpStatusCode.Conflict, inUse.StatusCode);
+        Assert.Contains("extraction", await inUse.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/routes", new { routes = Array.Empty<object>() }), HttpStatusCode.OK);
+        await TestClient.EnsureAsync(await admin.Client.DeleteAsync($"/api/admin/ai/providers/{id}"), HttpStatusCode.NoContent);
+        Assert.False(await InOrgAsync(org, (db, _) => db.LlmProviders.AnyAsync()));
+        Assert.True(await InOrgAsync(org, (db, _) => db.AuditLog.AnyAsync(a => a.Action == AuditActions.AiProviderDeleted)));
+
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.DeleteAsync($"/api/admin/ai/providers/{Guid.NewGuid()}")).StatusCode);
     }
 
     [Fact]

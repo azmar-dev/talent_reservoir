@@ -9,8 +9,11 @@ namespace TalentReservoir.Infrastructure.Llm;
 /// <summary>Everything a provider client needs, the API key decrypted (Worker only, never logged).</summary>
 public sealed record LlmEndpoint(
     Guid? Id, string Key, Uri BaseUrl, string Model, string ApiKey, LlmDataPolicy DataPolicy, int Rpm, int Tpm,
-    decimal CostInPer1M, decimal CostOutPer1M, SchemaSupport Support)
+    decimal CostInPer1M, decimal CostOutPer1M, SchemaSupport Support, string? ExtraRequestJson = null)
 {
+    /// <summary>The Admin's extra request settings (validated when saved), or null.</summary>
+    public System.Text.Json.Nodes.JsonObject? Extras => Domain.Ai.ExtraRequestSettings.Parse(ExtraRequestJson);
+
     public override string ToString() => $"LlmEndpoint {{ Key = {Key}, Model = {Model} }}"; // no key
 }
 
@@ -163,7 +166,18 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new LlmUnavailableException($"{Endpoint.Key} is rate limiting requests.", RetryAfter(response) ?? TimeSpan.FromMinutes(1));
         if (status >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
-            throw new LlmUnavailableException($"{Endpoint.Key} answered HTTP {status.ToString(CultureInfo.InvariantCulture)}.", RetryAfter(response));
+        {
+            // These are the provider's side, not ours: say so plainly (HTTP 503 is "overloaded", not an error in this app).
+            var why = status switch
+            {
+                503 => "is overloaded or down for the moment",
+                502 or 504 => "had a gateway problem",
+                408 => "timed out",
+                _ => "had an internal error",
+            };
+            throw new LlmUnavailableException($"{Endpoint.Key} {why} (HTTP {status.ToString(CultureInfo.InvariantCulture)}). This is on the provider's side; try again later.",
+                RetryAfter(response));
+        }
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new LlmProviderConfigException($"{Endpoint.Key} refused the API key (HTTP {status.ToString(CultureInfo.InvariantCulture)}).");
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -204,7 +218,9 @@ public sealed partial class GeminiProvider(HttpClient http, LlmEndpoint endpoint
     protected override HttpRequestMessage BuildRequest(LlmJsonRequest request, JsonObject schema)
     {
         var url = new Uri(Endpoint.BaseUrl, $"v1beta/models/{Uri.EscapeDataString(Endpoint.Model)}:generateContent");
-        var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = Json(Body(request, schema)) };
+        var body = Body(request, schema);
+        Domain.Ai.ExtraRequestSettings.MergeInto(body["generationConfig"]!.AsObject(), Endpoint.Extras); // e.g. thinkingConfig, maxOutputTokens
+        var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = Json(body) };
         message.Headers.Add("x-goog-api-key", Endpoint.ApiKey);
         return message;
     }
@@ -377,6 +393,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient http, LlmEndpoint endpoi
                 ["json_schema"] = new JsonObject { ["name"] = request.SchemaName.Replace('.', '_'), ["strict"] = true, ["schema"] = schema.DeepClone() },
             },
         };
+        Domain.Ai.ExtraRequestSettings.MergeInto(body, Endpoint.Extras); // e.g. max_tokens, reasoning switches
         var message = new HttpRequestMessage(HttpMethod.Post, url) { Content = Json(body) };
         message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Endpoint.ApiKey);
         return message;

@@ -27,7 +27,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 import { applyServerErrors, formatDateTime } from "@/lib/forms";
 
@@ -70,10 +70,19 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
   const refresh = useRefresh();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stepUp = useStepUp();
   const test = useMutation({
     mutationFn: () => call(() => api.POST("/api/admin/ai/providers/{id}/test", { params: { path: { id: p.id } } })),
     onSuccess: () => void refresh(),
     onError: (e) => setError(e.message),
+  });
+  // Refused (with the reason) while a route still uses it.
+  const remove = useMutation({
+    mutationFn: () => stepUp(() => call(() => api.DELETE("/api/admin/ai/providers/{id}", { params: { path: { id: p.id } } }))),
+    onSuccess: () => void refresh(),
+    onError: (e) => {
+      if (!isCancelled(e)) setError(e.message);
+    },
   });
 
   if (editing) return <ProviderForm provider={p} onDone={() => setEditing(false)} />;
@@ -110,11 +119,31 @@ function ProviderCard({ provider: p }: { provider: AiProvider }) {
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
             {t("admin.ai.edit")}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-danger"
+            disabled={remove.isPending}
+            data-testid="ai-provider-delete"
+            onClick={() => {
+              setError(null);
+              if (window.confirm(t("admin.ai.confirmDelete", { key: p.key }))) remove.mutate();
+            }}
+          >
+            {t("admin.ai.delete")}
+          </Button>
+          <HelpButton topic="ai.delete" label={t("admin.ai.delete")} />
         </div>
       </CardContent>
     </Card>
   );
 }
+
+/** Shown as the placeholder: a typical setting for each kind. */
+const EXTRA_EXAMPLE: Record<AiProviderKind, string> = {
+  OpenAiCompatible: '{ "max_tokens": 8192, "chat_template_kwargs": { "enable_thinking": false } }',
+  Gemini: '{ "thinkingConfig": { "thinkingBudget": 0 } }',
+};
 
 function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () => void }) {
   const { t } = useTranslation();
@@ -138,6 +167,15 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
     supportsPattern: z.boolean(),
     supportsLengthLimits: z.boolean(),
     useBatchForBacklog: z.boolean(),
+    extraRequestJson: z.string().max(2000).refine((v) => {
+      if (!v.trim()) return true;
+      try {
+        const parsed: unknown = JSON.parse(v);
+        return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
+      } catch {
+        return false;
+      }
+    }, t("admin.ai.extraInvalid")),
   });
   type Values = z.input<typeof schema>;
   type Output = z.output<typeof schema>;
@@ -158,13 +196,14 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
       supportsPattern: provider?.supportsPattern ?? false,
       supportsLengthLimits: provider?.supportsLengthLimits ?? true,
       useBatchForBacklog: provider?.useBatchForBacklog ?? false,
+      extraRequestJson: provider?.extraRequestJson ? JSON.stringify(JSON.parse(provider.extraRequestJson), null, 2) : "",
     },
   });
   const errors = form.formState.errors;
   const save = useMutation({
     mutationFn: (v: Output) => {
       if (!editing && !v.apiKey) throw new Error(t("admin.ai.apiKeyRequired"));
-      const body = { ...v, apiKey: v.apiKey || null };
+      const body = { ...v, apiKey: v.apiKey || null, extraRequestJson: v.extraRequestJson.trim() || null };
       return stepUp(() =>
         editing
           ? call(() => api.PUT("/api/admin/ai/providers/{id}", { params: { path: { id: provider.id } }, body }))
@@ -177,7 +216,7 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
     },
     onError: (e) => {
       if (isCancelled(e)) return;
-      setFormError(applyServerErrors(e, form.setError, ["key", "kind", "baseUrl", "model", "apiKey", "dataPolicy", "rpm", "tpm", "costInPer1M", "costOutPer1M"]));
+      setFormError(applyServerErrors(e, form.setError, ["key", "kind", "baseUrl", "model", "apiKey", "dataPolicy", "rpm", "tpm", "costInPer1M", "costOutPer1M", "extraRequestJson"]));
     },
   });
 
@@ -246,6 +285,9 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
               <Input inputMode="decimal" {...form.register("costOutPer1M")} />
             </Field>
           </div>
+          <Field help="ai.extra" label={t("admin.ai.extra")} error={errors.extraRequestJson?.message} hint={t("admin.ai.extraHint")}>
+            <Textarea rows={4} spellCheck={false} className="font-mono text-xs" placeholder={EXTRA_EXAMPLE[form.watch("kind")]} {...form.register("extraRequestJson")} />
+          </Field>
           <div className="flex flex-col gap-2 text-sm">
             <label className="flex items-center gap-2">
               <input type="checkbox" {...form.register("enabled")} /> {t("admin.ai.enabled")}

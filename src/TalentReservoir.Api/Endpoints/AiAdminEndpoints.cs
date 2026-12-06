@@ -30,6 +30,7 @@ public static class AiAdminEndpoints
         g.MapGet("/", OverviewAsync).Produces<AiOverview>().WithName("GetAiOverview");
         g.MapPost("/providers", CreateAsync).Validate<ProviderRequest>().Produces<ProviderView>(StatusCodes.Status201Created).WithName("CreateAiProvider");
         g.MapPut("/providers/{id:guid}", UpdateAsync).Validate<ProviderRequest>().Produces<ProviderView>().WithName("UpdateAiProvider");
+        g.MapDelete("/providers/{id:guid}", DeleteAsync).Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status409Conflict).WithName("DeleteAiProvider");
         g.MapPost("/providers/{id:guid}/test", TestAsync).Produces<ProviderView>(StatusCodes.Status202Accepted).WithName("TestAiProvider");
         g.MapPut("/routes", SetRoutesAsync).Validate<RoutesRequest>().Produces<List<RouteView>>().WithName("SetAiRoutes");
         g.MapPut("/settings", SetSettingsAsync).Validate<AiSettingsRequest>().Produces<AiSettingsView>().WithName("SetAiSettings");
@@ -45,7 +46,7 @@ public static class AiAdminEndpoints
     public sealed record ProviderView(
         Guid Id, string Key, LlmProviderKind Kind, string BaseUrl, string Model, bool HasApiKey, LlmProviderDataPolicy DataPolicy,
         int Rpm, int Tpm, decimal CostInPer1M, decimal CostOutPer1M, bool Enabled, bool SupportsPattern, bool SupportsLengthLimits,
-        bool UseBatchForBacklog, LlmProviderTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestedAt);
+        bool UseBatchForBacklog, LlmProviderTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestedAt, string? ExtraRequestJson);
 
     public sealed record RouteView(string Purpose, Guid ProviderId, Guid? FallbackProviderId);
 
@@ -60,7 +61,7 @@ public static class AiAdminEndpoints
     public sealed record ProviderRequest(
         string Key, LlmProviderKind Kind, string BaseUrl, string Model, string? ApiKey, LlmProviderDataPolicy DataPolicy,
         int Rpm, int Tpm, decimal CostInPer1M, decimal CostOutPer1M, bool Enabled, bool SupportsPattern, bool SupportsLengthLimits,
-        bool UseBatchForBacklog = false);
+        bool UseBatchForBacklog = false, string? ExtraRequestJson = null);
 
     public sealed record RoutesRequest(List<RouteView> Routes);
 
@@ -117,7 +118,7 @@ public static class AiAdminEndpoints
         provider.ApiKeyEncrypted = secrets.Protect(provider.OrgId, provider.Id, req.ApiKey.Trim());
         db.LlmProviders.Add(provider);
         audit.Record(AuditActions.AiProviderCreated, "llm_provider", provider.Id.ToString(),
-            new { provider.Key, kind = provider.Kind.ToString(), provider.Model, dataPolicy = provider.DataPolicy.ToString() });
+            new { provider.Key, kind = provider.Kind.ToString(), provider.Model, dataPolicy = provider.DataPolicy.ToString(), extra = provider.ExtraRequestJson });
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/api/admin/ai/providers/{provider.Id}", View(provider));
     }
@@ -130,7 +131,9 @@ public static class AiAdminEndpoints
         var key = req.Key.Trim().ToLowerInvariant();
         if (key != provider.Key && await db.LlmProviders.AnyAsync(p => p.Key == key && p.Id != id, ct)) return Invalid("key", "Another provider has this key.");
         // A new key, URL or a looser data policy changes where CV text goes: re-authentication needed.
-        var sensitive = !string.IsNullOrWhiteSpace(req.ApiKey) || req.BaseUrl.Trim() != provider.BaseUrl
+        var extraBefore = provider.ExtraRequestJson;
+        var extraAfter = string.IsNullOrWhiteSpace(req.ExtraRequestJson) ? null : ExtraRequestSettings.Parse(req.ExtraRequestJson)!.ToJsonString();
+        var sensitive = !string.IsNullOrWhiteSpace(req.ApiKey) || req.BaseUrl.Trim() != provider.BaseUrl || extraAfter != extraBefore
                         || (req.DataPolicy == LlmProviderDataPolicy.NoTraining && provider.DataPolicy == LlmProviderDataPolicy.TrainingAllowed);
         if (sensitive && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         if (req.BaseUrl.Trim() != provider.BaseUrl && string.IsNullOrWhiteSpace(req.ApiKey))
@@ -150,7 +153,8 @@ public static class AiAdminEndpoints
             provider.UpdatedAt = clock.UtcNow;
             provider.TestStatus = LlmProviderTestStatus.Never;
             provider.TestMessage = null;
-            audit.Record(AuditActions.AiProviderUpdated, "llm_provider", provider.Id.ToString(), new { fields = changed });
+            audit.Record(AuditActions.AiProviderUpdated, "llm_provider", provider.Id.ToString(),
+                extraAfter != extraBefore ? new { fields = changed, extraBefore, extraAfter } : new { fields = changed, extraBefore = (string?)null, extraAfter = (string?)null });
         }
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(View(provider));
@@ -168,6 +172,36 @@ public static class AiAdminEndpoints
         p.SupportsPattern = req.SupportsPattern;
         p.SupportsLengthLimits = req.SupportsLengthLimits;
         p.UseBatchForBacklog = req.UseBatchForBacklog && req.Kind == LlmProviderKind.Gemini; // ADR 0015: batch is Gemini-only
+        // Stored compact; validated by the request validator (reserved keys refused).
+        p.ExtraRequestJson = string.IsNullOrWhiteSpace(req.ExtraRequestJson) ? null : ExtraRequestSettings.Parse(req.ExtraRequestJson)!.ToJsonString();
+    }
+
+    /// <summary>
+    /// Removes a provider and its stored key. Refused while a route uses it (choose another provider there first) or
+    /// backlog batches refer to it (switch it off instead). Spending history keeps its name.
+    /// </summary>
+    private static async Task<IResult> DeleteAsync(Guid id, AppDbContext db, IClock clock, AuditLog audit, HttpContext http, CancellationToken ct)
+    {
+        var provider = await db.LlmProviders.SingleOrDefaultAsync(p => p.Id == id, ct);
+        if (provider is null) return TypedResults.NotFound();
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        var routed = await db.LlmRoutes.AsNoTracking().Where(r => r.ProviderId == id || r.FallbackProviderId == id).Select(r => r.Purpose).ToListAsync(ct);
+        if (routed.Count > 0)
+            return Problem(StatusCodes.Status409Conflict, "provider_in_use",
+                $"{provider.Key} is chosen for: {string.Join(", ", routed)}. Choose another provider there first (Routing), then delete it.");
+        if (await db.LlmBatches.AnyAsync(b => b.ProviderId == id, ct) || await db.LlmBatchItems.AnyAsync(i => i.ProviderId == id, ct))
+            return Problem(StatusCodes.Status409Conflict, "provider_in_use", $"{provider.Key} has backlog batches on record. Switch it off instead.");
+        db.LlmProviders.Remove(provider);
+        audit.Record(AuditActions.AiProviderDeleted, "llm_provider", provider.Id.ToString(), new { provider.Key, kind = provider.Kind.ToString(), provider.Model });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.ForeignKeyViolation })
+        {
+            return Problem(StatusCodes.Status409Conflict, "provider_in_use", $"{provider.Key} was put to use meanwhile. Reload and try again.");
+        }
+        return TypedResults.NoContent();
     }
 
     private static async Task<IResult> TestAsync(Guid id, AppDbContext db, PipelineScheduler scheduler, AuditLog audit, CancellationToken ct)
@@ -250,7 +284,7 @@ public static class AiAdminEndpoints
 
     private static ProviderView View(LlmProviderConfig p) => new(
         p.Id, p.Key, p.Kind, p.BaseUrl, p.Model, p.ApiKeyEncrypted is not null, p.DataPolicy, p.Rpm, p.Tpm, p.CostInPer1M, p.CostOutPer1M,
-        p.Enabled, p.SupportsPattern, p.SupportsLengthLimits, p.UseBatchForBacklog, p.TestStatus, p.TestMessage, p.TestedAt);
+        p.Enabled, p.SupportsPattern, p.SupportsLengthLimits, p.UseBatchForBacklog, p.TestStatus, p.TestMessage, p.TestedAt, p.ExtraRequestJson);
 
     // ---- validation ------------------------------------------------------------------------------
 
@@ -272,6 +306,10 @@ public static class AiAdminEndpoints
             RuleFor(x => x.Tpm).InclusiveBetween(1_000, 100_000_000);
             RuleFor(x => x.CostInPer1M).InclusiveBetween(0, 1000).PrecisionScale(12, 6, true);
             RuleFor(x => x.CostOutPer1M).InclusiveBetween(0, 1000).PrecisionScale(12, 6, true);
+            RuleFor(x => x).Custom((r, context) =>
+            {
+                if (ExtraRequestSettings.Validate(r.ExtraRequestJson, r.Kind) is { } problem) context.AddFailure("extraRequestJson", problem);
+            });
         }
 
         /// <summary>
