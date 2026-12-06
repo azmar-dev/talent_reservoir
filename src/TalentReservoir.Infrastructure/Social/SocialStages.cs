@@ -250,7 +250,8 @@ public sealed class SocialCheckStage(
 /// </summary>
 public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmProviderRouter router, LlmGateway gateway) : IPipelineStage
 {
-    public const string PromptVersion = "post_writing.v2";
+    public const string PromptVersion = "post_writing.v3";
+    public const string TemplateVersion = "template.v2";
     public const string Schema = "post_text.v1";
     public const string TemplateModel = "template";
     public string Kind => PipelineKinds.PostWrite;
@@ -264,9 +265,9 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
         var settings = OrgSettings.FromJson(org.SettingsJson);
         var orgName = settings.Branding.DisplayName is { Length: > 0 } dn ? dn : org.Name;
         var apply = PostRules.ApplyLine(post.Language, settings.CareersEmail, job.Code, job.Title);
-        var template = PostRules.TemplateText(post.Language, orgName, job.Title, job.Location, apply);
+        var template = PostRules.TemplateText(post.Language, orgName, Facts(job, settings), apply, PostRules.MaxChars(post.Channel));
 
-        string text = template, model = TemplateModel, version = "template.v1";
+        string text = template, model = TemplateModel, version = TemplateVersion;
         if (post.Kind == JobPostKind.Filled)
             text = PostRules.FilledText(post.Language, job.Title, job.Code);
         else if (await router.ProviderForAsync(LlmPurpose.PostWriting, ct) is { } provider)
@@ -296,6 +297,11 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
         return StageOutcome.Done;
     }
 
+    /// <summary>The job's facts for a post; the closing date is the day in the organization's time zone.</summary>
+    public static PostJobFacts Facts(Job job, OrgSettings settings) => new(job.Title, job.Location, job.Department, job.EmploymentType, job.Seniority,
+        job.ClosesAt is { } c ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(c, TimeZoneInfo.FindSystemTimeZoneById(settings.DefaultTimeZone)).DateTime) : null,
+        job.DescriptionMd, job.RequirementsMd);
+
     public static (LlmJsonRequest Request, string Hash) Request(JobPost post, Job job, string orgName, OrgSettings settings, LlmDataPolicy policy)
     {
         var template = PromptLibrary.Get(PromptVersion);
@@ -305,8 +311,10 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
             ["ORG_DISPLAY_NAME"] = Clean(orgName, 120),
             ["JOB_TITLE"] = Clean(job.Title, 200),
             ["LOCATION"] = Clean(job.Location, 200),
+            ["DEPARTMENT"] = Clean(job.Department, 200),
             ["EMPLOYMENT_TYPE"] = job.EmploymentType?.ToString() ?? "",
             ["SENIORITY"] = job.Seniority?.ToString() ?? "",
+            ["CLOSES_ON"] = Facts(job, settings).ClosesOn?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "",
             ["DESCRIPTION_MD"] = Clean(job.DescriptionMd, 4000),
             ["REQUIREMENTS_MD"] = Clean(job.RequirementsMd, 3000),
         });

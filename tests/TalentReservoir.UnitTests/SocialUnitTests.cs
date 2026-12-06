@@ -1,3 +1,4 @@
+using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Social;
 using Xunit;
 
@@ -22,8 +23,9 @@ public sealed class SocialUnitTests
     {
         Assert.Contains("Job ID HR-2026-0014-B", PostRules.CheckPublishable("We are hiring an accountant.", Code, SocialChannel.Facebook));
         Assert.NotNull(PostRules.CheckPublishable($"{Code} {PostRules.ApplyPlaceholder}", Code, SocialChannel.Facebook));
-        Assert.NotNull(PostRules.CheckPublishable(Code + new string('x', 2001), Code, SocialChannel.Facebook));
-        Assert.Null(PostRules.CheckPublishable(Code + new string('x', 2001), Code, SocialChannel.LinkedIn));
+        Assert.NotNull(PostRules.CheckPublishable(Code + new string('x', 5001), Code, SocialChannel.Facebook));
+        Assert.NotNull(PostRules.CheckPublishable(Code + new string('x', 3001), Code, SocialChannel.LinkedIn));
+        Assert.Null(PostRules.CheckPublishable(Code + new string('x', 3001), Code, SocialChannel.Facebook));
         Assert.NotNull(PostRules.CheckPublishable("  ", Code, SocialChannel.LinkedIn));
         Assert.Null(PostRules.CheckPublishable("Apply: " + Code, Code, SocialChannel.Facebook));
     }
@@ -39,8 +41,51 @@ public sealed class SocialUnitTests
         Assert.Contains("careers@example.com", line);
         Assert.Contains(Code, PostRules.ApplyLine(lang, null, Code, "Accountant"));
         Assert.DoesNotContain("@", PostRules.ApplyLine(lang, " ", Code, "Accountant"));
-        Assert.Null(PostRules.CheckPublishable(PostRules.TemplateText(lang, "Example Group", "Accountant", "Erbil", line), Code, SocialChannel.Facebook));
+        var job = new PostJobFacts("Accountant", "Erbil", "Finance", EmploymentType.FullTime, Seniority.Senior, new DateOnly(2027, 1, 31), "Keeps the books.", "- IFRS");
+        foreach (var channel in new[] { SocialChannel.Facebook, SocialChannel.LinkedIn })
+            Assert.Null(PostRules.CheckPublishable(PostRules.TemplateText(lang, "Example Group", job, line, PostRules.MaxChars(channel)), Code, channel));
         Assert.Contains(Code, PostRules.FilledText(lang, "Accountant", Code));
+    }
+
+    [Fact]
+    public void The_template_post_carries_the_whole_job_as_plain_text()
+    {
+        var line = PostRules.ApplyLine("en", "careers@example.com", Code, "Accountant");
+        var job = new PostJobFacts("Accountant", "Erbil", "Finance", EmploymentType.FullTime, Seniority.Mid, new DateOnly(2027, 1, 31),
+            "## The role\nKeeps the **books** and closes the month.", "- IFRS reporting\n* 3 years in audit\n- See [the guide](https://example.com/g)");
+        var text = PostRules.TemplateText("en", "Example Group", job, line, 5000);
+        Assert.Equal("""
+            Example Group is hiring: Accountant in Erbil.
+            Department: Finance
+            Employment type: Full time
+            Level: Mid-level
+            Apply by: 2027-01-31
+
+            About the role:
+            The role
+            Keeps the books and closes the month.
+
+            Requirements:
+            • IFRS reporting
+            • 3 years in audit
+            • See the guide (https://example.com/g)
+
+
+            """ + line, text);
+    }
+
+    [Fact]
+    public void A_job_too_long_for_linkedin_is_shortened_description_first_and_keeps_the_job_id()
+    {
+        var line = PostRules.ApplyLine("en", "careers@example.com", Code, "Accountant");
+        var description = string.Join("\n", Enumerable.Range(1, 120).Select(i => $"Duty number {i} of the role, described at some length."));
+        var requirements = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"- Requirement {i}"));
+        var job = new PostJobFacts("Accountant", null, null, null, null, null, description, requirements);
+        var text = PostRules.TemplateText("en", "Example Group", job, line, PostRules.MaxChars(SocialChannel.LinkedIn));
+        Assert.Null(PostRules.CheckPublishable(text, Code, SocialChannel.LinkedIn));
+        Assert.Contains("• Requirement 30", text);        // every requirement kept
+        Assert.Contains("…", text);                       // the description was cut
+        Assert.EndsWith(line, text);
     }
 
     [Fact]

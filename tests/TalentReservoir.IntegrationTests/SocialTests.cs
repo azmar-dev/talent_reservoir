@@ -297,6 +297,9 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Contains(code, post.GetProperty("content").GetString()!, StringComparison.Ordinal);
         Assert.Contains("careers@example.com", post.GetProperty("content").GetString()!, StringComparison.Ordinal);
         Assert.Equal(JsonValueKind.Null, post.GetProperty("problem").ValueKind);
+        // The whole job: description and requirements, not only the title.
+        Assert.Contains("Keeps the books.", post.GetProperty("content").GetString()!, StringComparison.Ordinal);
+        Assert.Contains("Requirements:\nIFRS", post.GetProperty("content").GetString()!, StringComparison.Ordinal);
 
         // The card is a real PNG of Facebook's size, served sandboxed.
         var image = await admin.Client.GetAsync(post.GetProperty("imageUrl").GetString()!);
@@ -616,7 +619,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         var post = await ReadyPostAsync(org, admin.Client, jobId, "facebook", "ckb");
 
         var request = _llm.Requests.Single();
-        Assert.Equal("post_writing.v2", request.PromptVersion);
+        Assert.Equal("post_writing.v3", request.PromptVersion);
         Assert.Equal("post_text.v1", request.SchemaName);
         Assert.Contains(code, request.SystemPrompt, StringComparison.Ordinal);
         Assert.Contains("Kurdish", request.SystemPrompt, StringComparison.Ordinal);
@@ -628,7 +631,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Contains(PostRules.ApplyLine("ckb", "careers@example.com", code, "Senior Accountant"), content, StringComparison.Ordinal);
         Assert.DoesNotContain(PostRules.ApplyPlaceholder, content, StringComparison.Ordinal);
         Assert.Equal("fake-model", post.GetProperty("textModel").GetString());
-        Assert.Equal("post_writing.v2", post.GetProperty("textPromptVersion").GetString());
+        Assert.Equal("post_writing.v3", post.GetProperty("textPromptVersion").GetString());
     }
 
     [Fact]

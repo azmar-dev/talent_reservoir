@@ -20,11 +20,17 @@ public static partial class PostRules
 
     public static bool IsRightToLeft(string lang) => lang is "ar" or "ckb";
 
-    /// <summary>Most characters a post may have. LinkedIn's commentary limit is 3,000; Facebook allows more, but job posts stay short.</summary>
-    public static int MaxChars(SocialChannel channel) => channel == SocialChannel.LinkedIn ? 3000 : 2000;
+    /// <summary>
+    /// Most characters a post may have. LinkedIn's commentary limit is 3,000. Facebook allows far more; 5,000 holds a
+    /// whole job (description and requirements) and stays within the AI answer schema and the stored column.
+    /// </summary>
+    public static int MaxChars(SocialChannel channel) => channel == SocialChannel.LinkedIn ? 3000 : 5000;
 
-    /// <summary>The length the AI aims for, leaving room for edits.</summary>
-    public static int TargetChars(SocialChannel channel) => channel == SocialChannel.LinkedIn ? 1300 : 1000;
+    /// <summary>The longest post any channel takes (what an edit may hold before the channel's own check).</summary>
+    public static int LongestPost => MaxChars(SocialChannel.Facebook);
+
+    /// <summary>The most the AI may write: room is left for the apply line, which the server adds.</summary>
+    public static int TargetChars(SocialChannel channel) => Math.Min(MaxChars(channel) - 600, 4000);
 
     /// <summary>Card sizes (doc 07 §2).</summary>
     public static (int Width, int Height) CardSize(SocialChannel channel) => channel == SocialChannel.LinkedIn ? (1200, 627) : (1200, 630);
@@ -67,18 +73,113 @@ public static partial class PostRules
             : text + "\n\n" + applyLine;
     }
 
-    /// <summary>The opening text when no AI provider is routed for post writing.</summary>
-    public static string TemplateText(string lang, string orgName, string title, string? location, string applyLine)
+    /// <summary>
+    /// The whole job as a post, when no AI provider is routed for post writing: who is hiring, the job's facts,
+    /// the full description and requirements (as plain text) and the apply line. When the channel's limit is
+    /// too small, the description is shortened first and the requirements last; the Job ID and apply line stay.
+    /// </summary>
+    public static string TemplateText(string lang, string orgName, PostJobFacts job, string applyLine, int maxChars)
     {
-        var where = string.IsNullOrWhiteSpace(location) ? "" : lang switch { "ar" => $" في {location}", "ckb" => $" لە {location}", _ => $" in {location}" };
+        var where = string.IsNullOrWhiteSpace(job.Location) ? "" : lang switch { "ar" => $" في {job.Location}", "ckb" => $" لە {job.Location}", _ => $" in {job.Location}" };
         var lead = lang switch
         {
-            "ar" => $"{orgName} تبحث عن {title}{where}.",
-            "ckb" => $"{orgName} بەدوای {title}{where} دەگەڕێت.",
-            _ => $"{orgName} is hiring: {title}{where}.",
+            "ar" => $"{orgName} تبحث عن {job.Title}{where}.",
+            "ckb" => $"{orgName} بەدوای {job.Title}{where} دەگەڕێت.",
+            _ => $"{orgName} is hiring: {job.Title}{where}.",
         };
-        return lead + "\n\n" + applyLine;
+        var l = Labels(lang);
+        var facts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(job.Department)) facts.Add($"{l.Department}: {job.Department.Trim()}");
+        if (job.EmploymentType is { } type) facts.Add($"{l.Type}: {EmploymentTypeLabel(lang, type)}");
+        if (job.Seniority is { } level) facts.Add($"{l.Level}: {SeniorityLabel(lang, level)}");
+        if (job.ClosesOn is { } closes) facts.Add($"{l.ApplyBy}: {closes:yyyy-MM-dd}");
+        var head = lead + (facts.Count > 0 ? "\n" + string.Join("\n", facts) : "");
+
+        var description = PlainText(job.DescriptionMd);
+        var requirements = PlainText(job.RequirementsMd);
+        string Build(string d, string r) => string.Join("\n\n", new[]
+        {
+            head,
+            d.Length > 0 ? $"{l.About}\n{d}" : "",
+            r.Length > 0 ? $"{l.Requirements}\n{r}" : "",
+            applyLine,
+        }.Where(p => p.Length > 0));
+
+        var text = Build(description, requirements);
+        if (text.Length <= maxChars) return text;
+        // Too long for the channel: what is left after the fixed parts goes to the requirements first.
+        var room = maxChars - Build("", "").Length - l.About.Length - l.Requirements.Length - 8;
+        var forRequirements = Math.Min(requirements.Length, Math.Max(room / 2, room - description.Length));
+        var forDescription = Math.Max(0, room - forRequirements);
+        return Build(Shorten(description, forDescription), Shorten(requirements, forRequirements));
     }
+
+    /// <summary>Markdown as plain text for a post (social sites do not render it): bullets become "•", marks go.</summary>
+    public static string PlainText(string? markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown)) return "";
+        var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(line =>
+        {
+            var t = line.TrimEnd();
+            t = HeadingMark().Replace(t, "");
+            t = BulletMark().Replace(t, "$1• ");
+            t = LinkMark().Replace(t, "$1 ($2)");
+            return EmphasisMark().Replace(t, "");
+        });
+        return BlankLines().Replace(string.Join("\n", lines), "\n\n").Trim();
+    }
+
+    /// <summary>Cuts text to at most <paramref name="max"/> characters at a line or word end, marking the cut with "…".</summary>
+    public static string Shorten(string text, int max)
+    {
+        if (text.Length <= max) return text;
+        if (max < 20) return "";
+        var cut = text[..(max - 1)];
+        var end = cut.LastIndexOf('\n');
+        if (end < max / 2) end = cut.LastIndexOf(' ');
+        return (end > max / 2 ? cut[..end] : cut).TrimEnd() + "…";
+    }
+
+    private static (string About, string Requirements, string Department, string Type, string Level, string ApplyBy) Labels(string lang) => lang switch
+    {
+        "ar" => ("عن الوظيفة:", "المتطلبات:", "القسم", "نوع العمل", "المستوى", "آخر موعد للتقديم"),
+        "ckb" => ("دەربارەی کارەکە:", "پێداویستییەکان:", "بەش", "جۆری کار", "ئاست", "دوا وادەی پێشکەشکردن"),
+        _ => ("About the role:", "Requirements:", "Department", "Employment type", "Level", "Apply by"),
+    };
+
+    /// <summary>The seniority level, in the post's language.</summary>
+    public static string SeniorityLabel(string lang, Jobs.Seniority level) => (lang, level) switch
+    {
+        ("ar", Jobs.Seniority.Intern) => "متدرب",
+        ("ar", Jobs.Seniority.Junior) => "مبتدئ",
+        ("ar", Jobs.Seniority.Mid) => "متوسط الخبرة",
+        ("ar", Jobs.Seniority.Senior) => "خبير",
+        ("ar", Jobs.Seniority.Lead) => "قائد فريق",
+        ("ar", Jobs.Seniority.Manager) => "مدير",
+        ("ar", Jobs.Seniority.Director) => "مدير إدارة",
+        ("ar", Jobs.Seniority.Executive) => "إدارة عليا",
+        ("ckb", Jobs.Seniority.Intern) => "ڕاهێنراو",
+        ("ckb", Jobs.Seniority.Junior) => "سەرەتایی",
+        ("ckb", Jobs.Seniority.Mid) => "مامناوەند",
+        ("ckb", Jobs.Seniority.Senior) => "باڵا",
+        ("ckb", Jobs.Seniority.Lead) => "سەرپەرشتیار",
+        ("ckb", Jobs.Seniority.Manager) => "بەڕێوەبەر",
+        ("ckb", Jobs.Seniority.Director) => "بەڕێوەبەری گشتی",
+        ("ckb", Jobs.Seniority.Executive) => "بەڕێوەبەرایەتی باڵا",
+        (_, Jobs.Seniority.Mid) => "Mid-level",
+        _ => level.ToString(),
+    };
+
+    [GeneratedRegex(@"^\s{0,3}#{1,6}\s+")]
+    private static partial Regex HeadingMark();
+    [GeneratedRegex(@"^(\s*)[-*+]\s+")]
+    private static partial Regex BulletMark();
+    [GeneratedRegex(@"\[([^\]]+)\]\((https?://[^)\s]+)\)")]
+    private static partial Regex LinkMark();
+    [GeneratedRegex(@"\*\*|__|`")]
+    private static partial Regex EmphasisMark();
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex BlankLines();
 
     /// <summary>The optional "position filled" update (doc 07 §2). It names the Job ID too, so it passes the same check.</summary>
     public static string FilledText(string lang, string title, string jobCode) => lang switch
@@ -162,3 +263,7 @@ public static partial class PostRules
     [GeneratedRegex(@"(?<!\S)#([\p{L}\p{N}_]{1,100})", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Hashtag();
 }
+
+/// <summary>The job's facts a post is written from.</summary>
+public sealed record PostJobFacts(string Title, string? Location, string? Department, Jobs.EmploymentType? EmploymentType, Jobs.Seniority? Seniority,
+    DateOnly? ClosesOn, string? DescriptionMd, string? RequirementsMd);

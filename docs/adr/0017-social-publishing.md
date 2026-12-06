@@ -54,6 +54,7 @@ Several things needed deciding:
    - Job fields go through the provider's data policy (`LlmInputBuilder.ForPolicy`).
    - With no provider routed for `post_writing`, a fixed template is used. If the answer is unusable or too long, the template is used too.
    - The text's author is stored with the post: the model and prompt version, `template`, or none after a person edits it (rule 5).
+   - **Amended 2026-12-06 (user request): a post carries the whole job.** Prompt `post_writing.v3` asks for every description point and every requirement (as "• " lines, plain text), plus department, employment type, level and apply-by date. The template (`template.v2`) holds the same, with the job's Markdown turned into plain text. Facebook's limit in the app rose from 2,000 to 5,000 characters (within the `post_text.v1` schema and the stored column); LinkedIn's 3,000 is LinkedIn's own. A template too long for LinkedIn shortens the description first and the requirements last; the Job ID and apply line always stay.
 
 5. **The Job ID rule is enforced twice.** The API refuses publish, schedule and "mark as posted" unless the text contains the job's exact canonical code. The Worker checks again before sending.
 

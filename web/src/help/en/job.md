@@ -184,7 +184,7 @@ How each channel publishes right now:
 
 ## Channel {#postChannel}
 
-**Facebook** or **LinkedIn**. The card is sized for the channel (1200 × 630 for Facebook, 1200 × 627 for LinkedIn). The text limit is 2,000 characters for Facebook and 3,000 for LinkedIn.
+**Facebook** or **LinkedIn**. The card is sized for the channel (1200 × 630 for Facebook, 1200 × 627 for LinkedIn). The text limit is 5,000 characters for Facebook and 3,000 for LinkedIn. The post carries the whole job: its facts, the full description and every requirement. When a job is too long for LinkedIn, the description is shortened first; the Job ID and the apply line are always kept.
 
 ## Language {#postLanguage}
 

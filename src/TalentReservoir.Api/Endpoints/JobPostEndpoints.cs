@@ -142,7 +142,7 @@ public static class JobPostEndpoints
 
     public sealed class EditPostValidator : AbstractValidator<EditPostRequest>
     {
-        public EditPostValidator() => RuleFor(x => x.Content).NotNull().MaximumLength(PostRules.MaxChars(SocialChannel.LinkedIn));
+        public EditPostValidator() => RuleFor(x => x.Content).NotNull().MaximumLength(PostRules.LongestPost); // each channel's own limit is checked on publish
     }
 
     public sealed class ScheduleValidator : AbstractValidator<ScheduleRequest>;
