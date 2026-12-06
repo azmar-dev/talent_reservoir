@@ -14,7 +14,22 @@ public sealed record JobCardRequest(
     [property: JsonPropertyName("background")] string? Background,
     [property: JsonPropertyName("accent")] string? Accent,
     [property: JsonPropertyName("logo_png")] string? LogoPng,
-    [property: JsonPropertyName("text")] JobCardText Text);
+    [property: JsonPropertyName("text")] JobCardText Text,
+    [property: JsonPropertyName("layout")] string Layout = "classic",
+    [property: JsonPropertyName("show")] JobCardShow? Show = null,
+    [property: JsonPropertyName("highlights")] IReadOnlyList<JobCardHighlight>? Highlights = null);
+
+public sealed record JobCardShow(
+    [property: JsonPropertyName("logo")] bool Logo,
+    [property: JsonPropertyName("org_name")] bool OrgName,
+    [property: JsonPropertyName("details")] bool Details,
+    [property: JsonPropertyName("tagline")] bool Tagline,
+    [property: JsonPropertyName("highlights")] bool Highlights,
+    [property: JsonPropertyName("apply")] bool Apply);
+
+public sealed record JobCardHighlight(
+    [property: JsonPropertyName("icon")] string Icon,
+    [property: JsonPropertyName("label")] string Label);
 
 public sealed record JobCardText(
     [property: JsonPropertyName("hiring")] string Hiring,
@@ -24,7 +39,9 @@ public sealed record JobCardText(
     [property: JsonPropertyName("code_label")] string CodeLabel,
     [property: JsonPropertyName("code")] string Code,
     [property: JsonPropertyName("apply_label")] string ApplyLabel,
-    [property: JsonPropertyName("apply")] string Apply);
+    [property: JsonPropertyName("apply")] string Apply,
+    [property: JsonPropertyName("tagline")] string Tagline = "",
+    [property: JsonPropertyName("button")] string Button = "");
 
 /// <summary>
 /// Client for the extractor's POST /images/job-card (ADR 0017). The card shows the organization's logo, so it is

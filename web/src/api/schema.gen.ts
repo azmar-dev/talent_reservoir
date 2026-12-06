@@ -1928,6 +1928,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/social/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSocialCard"];
+        put: operations["SaveSocialCard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/card/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestCardPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/card/previews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCardPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/social/card/previews/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCardPreviewImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/social/options": {
         parameters: {
             query?: never;
@@ -2553,6 +2617,62 @@ export interface components {
             firstSeenAt: string;
             /** Format: date-time */
             lastSeenAt: string;
+        };
+        CardDesign: {
+            layout?: string;
+            size?: string;
+            useBrandColors?: boolean;
+            primary?: null | string;
+            accent?: null | string;
+            showLogo?: boolean;
+            showOrgName?: boolean;
+            showDetails?: boolean;
+            showTagline?: boolean;
+            showHighlights?: boolean;
+            showApply?: boolean;
+            words?: {
+                [key: string]: components["schemas"]["CardWords"];
+            };
+            highlights?: null | components["schemas"]["CardHighlight"][];
+        };
+        CardHighlight: {
+            icon?: string;
+            labels?: {
+                [key: string]: string;
+            };
+        };
+        CardPreviewRequest: {
+            design: components["schemas"]["CardDesign"];
+            language: string;
+        };
+        /** @enum {unknown} */
+        CardPreviewStatus: "Pending" | "Ready" | "Failed";
+        CardPreviewView: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["CardPreviewStatus"];
+            /** Format: int32 */
+            width: null | number | string;
+            /** Format: int32 */
+            height: null | number | string;
+            error: null | string;
+        };
+        CardSettings: {
+            design: components["schemas"]["CardDesign"];
+            defaults: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["CardWords"];
+                };
+            };
+            defaultHighlights: components["schemas"]["CardHighlight"][];
+            icons: string[];
+            layouts: string[];
+            sizes: string[];
+        };
+        CardWords: {
+            headline?: null | string;
+            tagline?: null | string;
+            button?: null | string;
         };
         CertificationRow: {
             name: string;
@@ -3275,6 +3395,7 @@ export interface components {
             aiMonthlyBudgetUsd?: null | number | string;
             aiStrictRedaction?: boolean;
             socialAnnounceFilled?: boolean;
+            socialCard?: components["schemas"]["CardDesign"];
             fileLifecycle?: components["schemas"]["FileLifecycleSettings"];
         };
         OverrideRequest: {
@@ -7235,6 +7356,141 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SocialOverview"];
                 };
+            };
+        };
+    };
+    GetSocialCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardSettings"];
+                };
+            };
+        };
+    };
+    SaveSocialCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDesign"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestCardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPreviewView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetCardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPreviewView"];
+                };
+            };
+        };
+    };
+    GetCardPreviewImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

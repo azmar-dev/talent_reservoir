@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -662,6 +663,125 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         _fake.Given(Request.Create().WithPath("/v23.0/555/feed").UsingPost()).RespondWith(Response.Create().WithBodyAsJson(new { id = "555_999" }));
         await RunAsync(org, PipelineKinds.PostPublish, filled.Id);
         Assert.Equal("https://www.facebook.com/555_999", (await DbAsync(org, db => db.JobPosts.AsNoTracking().SingleAsync(p => p.Id == filled.Id))).ExternalUrl);
+    }
+
+    // ---- the job post image design (ADR 0025) -------------------------------------------------------
+
+    private static (int Width, int Height) PngSize(byte[] png) =>
+        (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
+
+    private static object Design(string layout = "banner", string size = "square") => new
+    {
+        layout, size, useBrandColors = false, primary = "#1d4ed8", accent = "#DC2626",
+        showLogo = true, showOrgName = true, showDetails = true, showTagline = true, showHighlights = true, showApply = true,
+        words = new Dictionary<string, object> { ["en"] = new { headline = "  Join us!  ", tagline = "", button = (string?)null } },
+        highlights = new[] { new { icon = "rocket", labels = new Dictionary<string, string> { ["en"] = "Fast growth", ["ar"] = "  " } } },
+    };
+
+    [Fact]
+    public async Task Admins_save_a_card_design_that_is_checked_and_stored_trimmed()
+    {
+        var org = await NewOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+
+        var initial = await admin.Client.GetJsonAsync("/api/admin/social/card");
+        Assert.Equal("classic", initial.GetProperty("design").GetProperty("layout").GetString());
+        Assert.Equal("We're hiring now!", initial.GetProperty("defaults").GetProperty("banner").GetProperty("en").GetProperty("headline").GetString());
+        Assert.Contains("rocket", initial.GetProperty("icons").EnumerateArray().Select(i => i.GetString()));
+
+        var saved = (await admin.Client.SendAsync(HttpMethod.Put, "/api/admin/social/card", Design()));
+        await TestClient.EnsureAsync(saved, HttpStatusCode.OK);
+        var design = (await admin.Client.GetJsonAsync("/api/admin/social/card")).GetProperty("design");
+        Assert.Equal("banner", design.GetProperty("layout").GetString());
+        Assert.Equal("#1D4ED8", design.GetProperty("primary").GetString());
+        var en = design.GetProperty("words").GetProperty("en");
+        Assert.Equal("Join us!", en.GetProperty("headline").GetString());
+        Assert.Equal(JsonValueKind.Null, en.GetProperty("tagline").ValueKind); // empty: the built-in wording
+        var labels = design.GetProperty("highlights")[0].GetProperty("labels");
+        Assert.False(labels.TryGetProperty("ar", out _));
+        Assert.True(await DbAsync(org, db => db.AuditLog.AnyAsync(a => a.Action == AuditActions.SocialSettingsChanged)));
+
+        // Admin → Organization sends the settings it loaded earlier: that copy never undoes the design (review M1).
+        var organization = await admin.Client.GetJsonAsync("/api/admin/organization");
+        var stale = JsonNode.Parse(organization.GetRawText())!.AsObject();
+        stale["settings"]!["socialCard"] = JsonNode.Parse("""{"layout":"minimal","size":"portrait"}""");
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/organization", new { name = stale["name"]!.GetValue<string>(), settings = stale["settings"] }), HttpStatusCode.NoContent);
+        Assert.Equal("banner", (await admin.Client.GetJsonAsync("/api/admin/social/card")).GetProperty("design").GetProperty("layout").GetString());
+        // A null in the design is a 400, not a server error (review L3).
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PutAsync("/api/admin/social/card", new { layout = "classic", size = "square", words = (object?)null })).StatusCode);
+
+        foreach (var bad in new object[]
+        {
+            new { layout = "fancy", size = "square", useBrandColors = true },
+            new { layout = "classic", size = "huge", useBrandColors = true },
+            new { layout = "classic", size = "square", useBrandColors = false, primary = "blue" },
+            new { layout = "classic", size = "square", useBrandColors = true, words = new Dictionary<string, object> { ["fr"] = new { headline = "x" } } },
+            new { layout = "classic", size = "square", useBrandColors = true, words = new Dictionary<string, object> { ["en"] = new { headline = new string('x', 61) } } },
+            new { layout = "classic", size = "square", useBrandColors = true, highlights = Enumerable.Repeat(new { icon = "star" }, 4) },
+            new { layout = "classic", size = "square", useBrandColors = true, highlights = new[] { new { icon = "skull" } } },
+        })
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PutAsync("/api/admin/social/card", bad)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.PutAsync("/api/admin/social/card", Design())).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.PostAsync("/api/admin/social/card/previews", new { design = Design(), language = "en" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_preview_is_drawn_by_the_extractor_for_its_requester_only_and_a_newer_one_replaces_it()
+    {
+        var org = await NewOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var other = await _api.CreateUserAsync(org, Roles.Admin);
+
+        async Task<Guid> AskAsync(object design, string language)
+        {
+            var resp = await admin.Client.PostAsync("/api/admin/social/card/previews", new { design, language });
+            await TestClient.EnsureAsync(resp, HttpStatusCode.Accepted);
+            var id = (await resp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            Assert.True(await QueuedAsync(org, PipelineKinds.CardPreview, id));
+            return id;
+        }
+
+        var first = await AskAsync(Design("banner", "portrait"), "ar");
+        await RunAsync(org, PipelineKinds.CardPreview, first);
+        var view = await admin.Client.GetJsonAsync($"/api/admin/social/card/previews/{first}");
+        Assert.Equal("Ready", view.GetProperty("status").GetString());
+        var image = await admin.Client.GetAsync($"/api/admin/social/card/previews/{first}/image");
+        await TestClient.EnsureAsync(image, HttpStatusCode.OK);
+        Assert.Equal("image/png", image.Content.Headers.ContentType!.MediaType);
+        Assert.Equal((1080, 1350), PngSize(await image.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Client.GetAsync($"/api/admin/social/card/previews/{first}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Client.GetAsync($"/api/admin/social/card/previews/{first}/image")).StatusCode);
+
+        // A newer request replaces it; the older one's queued drawing finds nothing to do.
+        var second = await AskAsync(Design("minimal", "landscape"), "en");
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.Client.GetAsync($"/api/admin/social/card/previews/{first}/image")).StatusCode);
+        var third = await AskAsync(Design("split", "square"), "ckb");
+        await RunAsync(org, PipelineKinds.CardPreview, second);
+        Assert.Equal("Failed", (await admin.Client.GetJsonAsync($"/api/admin/social/card/previews/{second}")).GetProperty("status").GetString());
+        await RunAsync(org, PipelineKinds.CardPreview, third);
+        var png = await (await admin.Client.GetAsync($"/api/admin/social/card/previews/{third}/image")).Content.ReadAsByteArrayAsync();
+        Assert.Equal((1080, 1080), PngSize(png));
+        Assert.Equal(1, await DbAsync(org, db => db.CardPreviews.CountAsync(p => p.Image != null)));
+
+        // An invalid design is refused before anything is queued.
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/social/card/previews", new { design = new { layout = "x" }, language = "en" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/social/card/previews", new { design = Design(), language = "fr" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_images_follow_the_saved_design_size_and_layout()
+    {
+        var org = await NewOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        await SetCareersEmailAsync(org);
+        await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/social/card", Design("split", "square")), HttpStatusCode.OK);
+        var (jobId, _) = await OpenJobAsync(admin.Client);
+        var post = await ReadyPostAsync(org, admin.Client, jobId, "facebook");
+        var png = await (await admin.Client.GetAsync(post.GetProperty("imageUrl").GetString()!)).Content.ReadAsByteArrayAsync();
+        Assert.Equal((1080, 1080), PngSize(png));
+        var facebook = (await admin.Client.GetJsonAsync($"/api/jobs/{jobId}/posts")).GetProperty("channels").EnumerateArray().Single(c => c.GetProperty("channel").GetString() == "facebook");
+        Assert.Equal(1080, facebook.GetProperty("cardWidth").GetInt32());
     }
 
     // ---- fakes --------------------------------------------------------------------------------------

@@ -40,6 +40,7 @@ public static class SocialSetup
         services.AddScoped<IPipelineStage>(sp => sp.GetRequiredService<SocialCheckStage>());
         services.AddScoped<IPipelineStage, PostWriteStage>();
         services.AddScoped<IPipelineStage, PostRenderStage>();
+        services.AddScoped<IPipelineStage, CardPreviewStage>();
         services.AddScoped<IPipelineStage, PostPublishStage>();
         return services;
     }

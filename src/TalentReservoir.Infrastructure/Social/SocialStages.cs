@@ -357,22 +357,22 @@ public sealed class PostRenderStage(AppDbContext db, ITenantContext tenant, JobC
         var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == post.JobId, ct);
         var org = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => new { o.Name, o.SettingsJson }).SingleAsync(ct);
         var settings = OrgSettings.FromJson(org.SettingsJson);
-        var branding = settings.Branding;
-        var background = branding.PrimaryColor;
+        var design = settings.SocialCard;
+        var (primary, _) = JobCardRequests.Colours(design, settings.Branding);
 
-        // A logo made for the card's background: the dark-background logo on a dark card, the other on a light one.
-        var purpose = IsDark(background ?? "#1F2937") ? MediaPurpose.LogoDark : MediaPurpose.LogoLight;
-        var logoKey = await db.MediaAssets.AsNoTracking().Where(m => m.Purpose == purpose && m.Active && m.Status == MediaStatus.Ready)
-            .Select(m => m.ResultKey).FirstOrDefaultAsync(ct);
-        string? logo = logoKey is null ? null : Convert.ToBase64String(await store.ReadAllAsync(Buckets.Media, logoKey, MaxLogoBytes, ct));
-
-        var (w, h) = PostRules.CardSize(post.Channel);
-        var labels = PostRules.CardLabels(post.Language);
-        var subtitle = string.Join(" · ", new[] { job.Location, job.EmploymentType is { } t ? PostRules.EmploymentTypeLabel(post.Language, t) : null }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
-        var request = new JobCardRequest(post.Language, w, h, background, branding.AccentColor, logo, new JobCardText(
-            labels.Hiring, Short(job.Title, 200), Short(subtitle, 200), Short(branding.DisplayName is { Length: > 0 } dn ? dn : org.Name, 120),
-            labels.JobId, job.Code, labels.Apply, Short(settings.CareersEmail ?? "", 120)));
+        // The logo made for the surface it sits on, or the other one if only one was uploaded.
+        string? logo = null;
+        if (design.ShowLogo)
+        {
+            var logos = await db.MediaAssets.AsNoTracking()
+                .Where(m => (m.Purpose == MediaPurpose.LogoLight || m.Purpose == MediaPurpose.LogoDark) && m.Active && m.Status == MediaStatus.Ready)
+                .Select(m => new { m.Purpose, m.ResultKey }).ToListAsync(ct);
+            var logoKey = JobCardRequests.LogoPreference(design, primary)
+                .Select(p => logos.FirstOrDefault(l => l.Purpose == p)?.ResultKey).FirstOrDefault(k => k is not null);
+            if (logoKey is not null) logo = Convert.ToBase64String(await store.ReadAllAsync(Buckets.Media, logoKey, MaxLogoBytes, ct));
+        }
+        var request = JobCardRequests.Build(design, settings, org.Name, new CardJob(job.Title, job.Code, job.Location, job.EmploymentType),
+            post.Language, post.Channel, logo);
         try
         {
             var png = await renderer.RenderAsync(request, ct);
@@ -391,12 +391,6 @@ public sealed class PostRenderStage(AppDbContext db, ITenantContext tenant, JobC
     private Task<int> Finish(Guid id, PostWorkStatus status, string? key, CancellationToken ct) =>
         db.JobPosts.Where(p => p.Id == id && p.ImageStatus == PostWorkStatus.Pending)
             .ExecuteUpdateAsync(u => u.SetProperty(p => p.ImageStatus, status).SetProperty(p => p.ImageKey, key), ct);
-
-    private static string Short(string s, int max)
-    {
-        s = string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return s.Length <= max ? s : s[..(max - 1)] + "…";
-    }
 
     internal static bool IsDark(string hex)
     {

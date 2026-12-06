@@ -153,13 +153,14 @@ public static class AdminEndpoints
 
     private static async Task<IResult> UpdateOrganizationAsync(OrganizationRequest req, AppDbContext db, ITenantContext tenant, AuditLog audit, CancellationToken ct)
     {
-        var errors = req.Settings.Validate();
-        if (errors.Count > 0)
-            return TypedResults.ValidationProblem(errors.ToDictionary(e => "settings." + e.Key, e => new[] { e.Value }));
         var org = await db.Organizations.SingleAsync(o => o.Id == tenant.OrgId, ct);
         var before = OrgSettings.FromJson(org.SettingsJson);
-        // The file lifecycle is changed only on Admin → Storage (it can remove file bytes, so it needs step-up there).
-        var settings = req.Settings with { FileLifecycle = before.FileLifecycle };
+        // The file lifecycle is changed only on Admin → Storage (it can remove file bytes, so it needs step-up there), and
+        // the post image design only on Admin → Social (ADR 0025): a stale copy sent back from this page must not undo it.
+        var settings = req.Settings with { FileLifecycle = before.FileLifecycle, SocialCard = before.SocialCard };
+        var errors = settings.Validate();
+        if (errors.Count > 0)
+            return TypedResults.ValidationProblem(errors.ToDictionary(e => "settings." + e.Key, e => new[] { e.Value }));
         org.Name = req.Name.Trim();
         org.SettingsJson = settings.ToJson();
         audit.Record(AuditActions.OrganizationSettingsChanged, "organization", org.Id.ToString(), new { before = before.ToJson(), after = org.SettingsJson });

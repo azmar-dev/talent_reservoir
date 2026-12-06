@@ -757,6 +757,83 @@
       "keepSanitizedHint": "Keep the safe PDF people open; remove only the original attachment",
       "purgeWarning": "Removed files cannot be brought back from the app (only from backups, until those age out). The candidate's data stays, but the CV can no longer be opened if its safe PDF is removed.",
       "saved": "Saved."
+    },
+    "card": {
+      "title": "Post image",
+      "intro": "How the image on job posts looks. Choose a layout, then change its words, colours and parts; the preview shows the result. The job's title and Job ID are always on the image.",
+      "layout": "Layout",
+      "layouts": {
+        "classic": "Classic",
+        "banner": "Bold banner",
+        "minimal": "Minimal",
+        "split": "Split"
+      },
+      "layoutHints": {
+        "classic": "Your main colour, text on the left, Job ID and how to apply in a footer.",
+        "banner": "Light and lively: a ribbon headline, highlights with icons, an apply button.",
+        "minimal": "White, a coloured edge, a large title.",
+        "split": "A coloured panel with your logo and headline beside the job."
+      },
+      "size": "Size",
+      "sizes": {
+        "landscape": "Landscape (link image size)",
+        "square": "Square (1080 × 1080)",
+        "portrait": "Portrait (1080 × 1350)"
+      },
+      "colours": "Colours",
+      "useBrand": "Use the organization's brand colours",
+      "primary": "Main colour",
+      "accent": "Accent colour",
+      "parts": "Parts shown",
+      "show": {
+        "showLogo": "Logo",
+        "showOrgName": "Organization name (without a logo)",
+        "showDetails": "Location and employment type",
+        "showTagline": "Tagline",
+        "showHighlights": "Highlights",
+        "showApply": "How to apply"
+      },
+      "words": "Wording",
+      "language": "Language",
+      "headline": "Headline",
+      "tagline": "Tagline",
+      "button": "Button",
+      "highlights": "Highlights",
+      "icon": "Icon of highlight {{n}}",
+      "highlightLabel": "Words of highlight {{n}}",
+      "removeHighlight": "Remove highlight {{n}}",
+      "addHighlight": "Add a highlight",
+      "builtInHighlights": "Use the built-in highlights",
+      "highlightsHint": "Up to three. Words are per language: a highlight without words in a language shows its English words, or is left out.",
+      "icons": {
+        "target": "Target",
+        "trending-up": "Growth",
+        "users": "Team",
+        "heart": "Heart",
+        "star": "Star",
+        "clock": "Clock",
+        "globe": "Globe",
+        "briefcase": "Briefcase",
+        "graduation-cap": "Learning",
+        "shield-check": "Security",
+        "house": "Home",
+        "rocket": "Rocket",
+        "award": "Award",
+        "lightbulb": "Ideas",
+        "handshake": "Handshake",
+        "wallet": "Pay",
+        "sparkles": "Sparkles",
+        "calendar": "Calendar",
+        "map-pin": "Location"
+      },
+      "undo": "Undo changes",
+      "saved": "Saved. New post images use this design; images already made stay as they are.",
+      "fixErrors": "Some values need fixing.",
+      "preview": "Preview",
+      "previewAlt": "Preview of a job post image with a sample job",
+      "drawing": "Drawing…",
+      "previewFailed": "The preview could not be drawn.",
+      "previewHint": "A sample job, in the language chosen under Wording. Changes show here before they are saved."
     }
   },
   "home": {

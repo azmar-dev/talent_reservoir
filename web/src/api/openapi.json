@@ -4479,6 +4479,162 @@
         }
       }
     },
+    "/api/admin/social/card": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "GetSocialCard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "SaveSocialCard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDesign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/card/previews": {
+      "post": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "RequestCardPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPreviewView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/admin/social/card/previews/{id}": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "GetCardPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardPreviewView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/social/card/previews/{id}/image": {
+      "get": {
+        "tags": [
+          "Social"
+        ],
+        "operationId": "GetCardPreviewImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/social/options": {
       "put": {
         "tags": [
@@ -6821,6 +6977,216 @@
           "lastSeenAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CardDesign": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "useBrandColors": {
+            "type": "boolean"
+          },
+          "primary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showLogo": {
+            "type": "boolean"
+          },
+          "showOrgName": {
+            "type": "boolean"
+          },
+          "showDetails": {
+            "type": "boolean"
+          },
+          "showTagline": {
+            "type": "boolean"
+          },
+          "showHighlights": {
+            "type": "boolean"
+          },
+          "showApply": {
+            "type": "boolean"
+          },
+          "words": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CardWords"
+            }
+          },
+          "highlights": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CardHighlight"
+            }
+          }
+        }
+      },
+      "CardHighlight": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CardPreviewRequest": {
+        "required": [
+          "design",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "design": {
+            "$ref": "#/components/schemas/CardDesign"
+          },
+          "language": {
+            "type": "string"
+          }
+        }
+      },
+      "CardPreviewStatus": {
+        "enum": [
+          "Pending",
+          "Ready",
+          "Failed"
+        ]
+      },
+      "CardPreviewView": {
+        "required": [
+          "id",
+          "status",
+          "width",
+          "height",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CardPreviewStatus"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CardSettings": {
+        "required": [
+          "design",
+          "defaults",
+          "defaultHighlights",
+          "icons",
+          "layouts",
+          "sizes"
+        ],
+        "type": "object",
+        "properties": {
+          "design": {
+            "$ref": "#/components/schemas/CardDesign"
+          },
+          "defaults": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/components/schemas/CardWords"
+              }
+            }
+          },
+          "defaultHighlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardHighlight"
+            }
+          },
+          "icons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "layouts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CardWords": {
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tagline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "button": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9880,6 +10246,9 @@
           },
           "socialAnnounceFilled": {
             "type": "boolean"
+          },
+          "socialCard": {
+            "$ref": "#/components/schemas/CardDesign"
           },
           "fileLifecycle": {
             "$ref": "#/components/schemas/FileLifecycleSettings"

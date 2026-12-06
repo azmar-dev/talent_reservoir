@@ -44,3 +44,10 @@ image's Debian release.
 | `fonts-dejavu-core` | DejaVu fonts | Bitstream Vera / public domain |
 | `fonts-liberation` | Liberation fonts | OFL-1.1 |
 | `libfribidi0` | GNU FriBidi | LGPL-2.1+ |
+
+Files bundled in the repository (their license text sits beside them):
+
+| File | Software | License |
+|---|---|---|
+| `extractor/src/talent_reservoir_extractor/fonts/Vazirmatn-*.ttf` | Vazirmatn font | OFL-1.1 (`OFL.txt`) |
+| `extractor/src/talent_reservoir_extractor/fonts/Lucide-Subset.ttf` | Lucide icon font 1.88.0, a subset of 22 icons made by `tools/lucide_subset.py` | ISC (`LUCIDE-LICENSE.txt`) |

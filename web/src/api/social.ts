@@ -6,6 +6,10 @@ export type SocialAccountView = Schemas["SocialAccountView"];
 export type JobPostsView = Schemas["JobPostsView"];
 export type JobPostView = Schemas["JobPostView"];
 export type ChannelStatus = Schemas["ChannelStatus"];
+export type CardSettings = Schemas["CardSettings"];
+export type CardDesign = Schemas["CardDesign"];
+export type CardHighlight = Schemas["CardHighlight"];
+export type CardPreviewView = Schemas["CardPreviewView"];
 export type Channel = "facebook" | "linkedin";
 export const CHANNELS: Channel[] = ["facebook", "linkedin"];
 
@@ -45,4 +49,21 @@ export function isRtl(language: string): boolean {
 /** The page address a manual post is made on, if the channel's page address is known. */
 export function channelHome(channel: Channel, pageUrl: string | null | undefined): string {
   return pageUrl ?? (channel === "facebook" ? "https://www.facebook.com/" : "https://www.linkedin.com/");
+}
+
+export const cardQuery = () =>
+  queryOptions({
+    queryKey: ["admin", "social", "card"],
+    queryFn: () => call(() => api.GET("/api/admin/social/card")),
+  });
+
+/** Asks the Worker to draw a preview (ADR 0025) and waits for it: about half a second when the extractor is idle. */
+export async function drawCardPreview(design: CardDesign, language: string, signal: AbortSignal): Promise<CardPreviewView> {
+  let preview = await call(() => api.POST("/api/admin/social/card/previews", { body: { design, language } }));
+  for (let i = 0; i < 80 && preview.status === "Pending"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, i < 10 ? 250 : 750));
+    if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+    preview = await call(() => api.GET("/api/admin/social/card/previews/{id}", { params: { path: { id: preview.id } } }));
+  }
+  return preview;
 }

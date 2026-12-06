@@ -53,6 +53,11 @@ job_text_drafts                         -- "Write with AI" on the job form (ADR 
   employment_type, seniority, status: Pending | Ready | Failed, description_md, requirements_md,
   model, prompt_version (rule 5), error, created_at, updated_at; index (requested_by, created_at) for the hourly limit
 
+card_previews                           -- Admin → Social → Post image preview (ADR 0025)
+  id, org_id, requested_by (same-org FK to users), language, design_json jsonb (the socialCard shape),
+  status: Pending | Ready | Failed, image bytea (PNG, at most 4 MB), width, height, error, created_at, updated_at;
+  index (requested_by, created_at). A new request clears the older previews' images: one image per Admin.
+
 job_posts                               -- social publishing (doc 07, ADR 0017)
   id, org_id, job_id (same-org FK), channel: Facebook | LinkedIn, kind: Opening | Filled, language: en | ar | ckb,
   status: Draft | Scheduled | Publishing | Published | Failed | ManualPending,

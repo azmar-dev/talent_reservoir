@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Api.Security;
 using TalentReservoir.Application.Abstractions;
+using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Social;
 using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Persistence;
@@ -41,17 +42,19 @@ public static class JobPostEndpoints
         return app;
     }
 
-    private static async Task<IResult> ListAsync(Guid jobId, AppDbContext db, JobPostService service, TalentReservoirSettings settings, CancellationToken ct)
+    private static async Task<IResult> ListAsync(Guid jobId, AppDbContext db, ITenantContext tenant, JobPostService service, TalentReservoirSettings settings, CancellationToken ct)
     {
         var job = await db.Jobs.AsNoTracking().Where(j => j.Id == jobId).Select(j => new { j.Code, j.Status }).SingleOrDefaultAsync(ct);
         if (job is null) return TypedResults.NotFound();
         var accounts = await db.SocialAccounts.AsNoTracking().ToListAsync(ct);
         var posts = await db.JobPosts.AsNoTracking().Where(p => p.JobId == jobId).OrderByDescending(p => p.CreatedAt).ToListAsync(ct);
+        var design = OrgSettings.FromJson(await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct)).SocialCard;
         var channels = Enum.GetValues<SocialChannel>().Select(c =>
         {
             var a = accounts.FirstOrDefault(x => x.Channel == c);
+            var (w, h) = design.PixelSize(c); // the size new images are drawn at (ADR 0025)
             return new ChannelStatus(c.ToString().ToLowerInvariant(), service.CapabilityOf(c, a), a?.IsConnected == true ? a.DisplayName : null, a?.PageUrl,
-                PostRules.MaxChars(c), PostRules.CardSize(c).Width, PostRules.CardSize(c).Height);
+                PostRules.MaxChars(c), w, h);
         }).ToList();
         return TypedResults.Ok(new JobPostsView(job.Code, job.Status == Domain.Jobs.JobStatus.Open, channels, [.. posts.Select(p => View(p, job.Code))], [.. PostRules.Languages]));
     }

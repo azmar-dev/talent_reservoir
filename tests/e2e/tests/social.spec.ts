@@ -57,3 +57,46 @@ test("a LinkedIn post is made by hand and a post without the Job ID cannot be pu
   await expect(post.getByTestId("post-status")).toHaveText("Published");
   await expect(post.getByTestId("post-link")).toHaveAttribute("href", /linkedin\.com\/feed\/update/);
 });
+
+// ADR 0025: the post image design, with its live preview drawn by the extractor through the Worker.
+test("an admin designs the post image with a live preview and saves it", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.waitForTimeout(61_000); // per-IP sign-in rate limit shared with the other specs
+  ensureOrg();
+  await onboardAdmin(page, `e2e-card-${Date.now().toString(36)}@example.test`, "Copper-Meadow-Lantern-62");
+  await page.getByRole("link", { name: "Social", exact: true }).click();
+
+  const designer = page.getByTestId("card-designer");
+  const preview = designer.getByTestId("card-preview");
+  await expect(preview).toBeVisible({ timeout: 30_000 });
+  const naturalSize = () => preview.evaluate((img: HTMLImageElement) => (img.complete ? `${img.naturalWidth}x${img.naturalHeight}` : ""));
+  await expect.poll(naturalSize, { timeout: 30_000 }).toBe("1200x630");
+
+  await designer.getByLabel("Bold banner").check();
+  await designer.getByTestId("card-size").selectOption("portrait");
+  await expect.poll(naturalSize, { timeout: 30_000 }).toBe("1080x1350");
+
+  // Wording per language; Arabic is typed right to left.
+  await designer.getByTestId("card-language").selectOption("ar");
+  await expect(designer.getByRole("textbox", { name: "Headline", exact: true })).toHaveAttribute("placeholder", "نحن نوظّف الآن!");
+  await designer.getByRole("textbox", { name: "Headline", exact: true }).fill("انضم إلينا");
+  await designer.getByRole("button", { name: "Remove highlight 3" }).click();
+  await expect(designer.getByLabel("Words of highlight 3")).toHaveCount(0);
+
+  await designer.getByTestId("card-save").click();
+  await expect(designer).toContainText("Saved.");
+  await page.reload();
+  await expect(page.getByTestId("card-designer").getByLabel("Bold banner")).toBeChecked();
+  await expect(page.getByTestId("card-size")).toHaveValue("portrait");
+  await page.getByTestId("card-language").selectOption("ar");
+  await expect(page.getByTestId("card-designer").getByRole("textbox", { name: "Headline", exact: true })).toHaveValue("انضم إلينا");
+  await expect(page.getByTestId("card-highlights").getByRole("combobox")).toHaveCount(2);
+
+  // Back to the default, so other specs' post images keep their usual size.
+  await page.getByTestId("card-designer").getByLabel("Classic").check();
+  await page.getByTestId("card-size").selectOption("landscape");
+  await page.getByTestId("card-designer").getByRole("button", { name: "Use the built-in highlights" }).click();
+  await page.getByTestId("card-designer").getByRole("textbox", { name: "Headline", exact: true }).fill("");
+  await page.getByTestId("card-save").click();
+  await expect(page.getByTestId("card-designer")).toContainText("Saved.");
+});

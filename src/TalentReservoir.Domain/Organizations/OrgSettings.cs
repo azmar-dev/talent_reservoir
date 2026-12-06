@@ -28,6 +28,9 @@ public sealed partial record OrgSettings
     /// <summary>When a job with published posts closes, post a short "position filled" update (doc 07 §2). Off by default.</summary>
     public bool SocialAnnounceFilled { get; init; }
 
+    /// <summary>How job post images look (ADR 0025).</summary>
+    public Social.CardDesign SocialCard { get; init; } = new();
+
     /// <summary>What happens to stored files as they age (doc 03 §8). Data in the database is never removed by it.</summary>
     public Files.FileLifecycleSettings FileLifecycle { get; init; } = new();
 
@@ -64,6 +67,8 @@ public sealed partial record OrgSettings
         if (AiMonthlyBudgetUsd is < 0 or > 1_000_000)
             errors["aiMonthlyBudgetUsd"] = "0 to 1,000,000 USD, or empty for no cap.";
         FileLifecycle.Validate(errors);
+        if (SocialCard is null) errors["socialCard"] = "The post image design must be an object.";
+        else SocialCard.Validate(errors);
         return errors;
     }
 

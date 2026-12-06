@@ -30,6 +30,13 @@ public static class SocialEndpoints
         var g = app.MapGroup("/api/admin/social").WithTags("Social").RequireAuthorization(Policies.Admin)
             .WithMetadata(new BodySizeLimit(16 * 1024));
         g.MapGet("/", ListAsync).Produces<SocialOverview>().WithName("GetSocial");
+        g.MapGet("/card", GetCardAsync).Produces<CardSettings>().WithName("GetSocialCard");
+        g.MapPut("/card", SaveCardAsync).Validate<CardDesign>().Produces<CardSettings>().WithName("SaveSocialCard");
+        g.MapPost("/card/previews", RequestPreviewAsync).Validate<CardPreviewRequest>().Produces<CardPreviewView>(StatusCodes.Status202Accepted)
+            .Produces(StatusCodes.Status429TooManyRequests).WithName("RequestCardPreview");
+        g.MapGet("/card/previews/{id:guid}", GetPreviewAsync).Produces<CardPreviewView>().WithName("GetCardPreview");
+        g.MapGet("/card/previews/{id:guid}/image", GetPreviewImageAsync).Produces(StatusCodes.Status200OK, contentType: "image/png")
+            .WithMetadata(new SandboxedFile()).WithName("GetCardPreviewImage");
         g.MapPut("/options", SaveOptionsAsync).Validate<SocialOptionsRequest>().Produces<SocialOverview>().WithName("SaveSocialOptions");
         g.MapPut("/{channel}", SaveAsync).Validate<SocialSettingsRequest>().Produces<SocialAccountView>().WithName("SaveSocialAccount");
         g.MapPost("/{channel}/connect", ConnectAsync).Produces<ConnectStart>().WithName("ConnectSocialAccount");
@@ -49,6 +56,90 @@ public static class SocialEndpoints
         return TypedResults.Ok(new SocialOverview(
             [.. Enum.GetValues<SocialChannel>().Select(c => View(c, accounts.FirstOrDefault(a => a.Channel == c), posts, settings))],
             org.SocialAnnounceFilled));
+    }
+
+    // ---- the job post image (ADR 0025) ----
+
+    private static async Task<IResult> GetCardAsync(AppDbContext db, ITenantContext tenant, CancellationToken ct)
+    {
+        var org = OrgSettings.FromJson(await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct));
+        return TypedResults.Ok(CardSettings.From(org.SocialCard));
+    }
+
+    private static async Task<IResult> SaveCardAsync(CardDesign req, AppDbContext db, ITenantContext tenant, AuditLog audit, CancellationToken ct)
+    {
+        var org = await db.Organizations.SingleAsync(o => o.Id == tenant.OrgId, ct);
+        var current = OrgSettings.FromJson(org.SettingsJson);
+        var design = Normalized(req);
+        if (design.ToJson() != current.SocialCard.ToJson())
+        {
+            org.SettingsJson = (current with { SocialCard = design }).ToJson();
+            // Before and after: the wording and highlights appear on public posts (review L4). The design holds no personal data.
+            audit.Record(AuditActions.SocialSettingsChanged, "organization", org.Id.ToString(), new { cardBefore = current.SocialCard.ToJson(), cardAfter = design.ToJson() });
+            await db.SaveChangesAsync(ct);
+        }
+        return TypedResults.Ok(CardSettings.From(design));
+    }
+
+    /// <summary>Trims the texts and leaves out empty ones, so "use the built-in wording" is stored as nothing.</summary>
+    private static CardDesign Normalized(CardDesign d) => d with
+    {
+        Primary = d.UseBrandColors ? null : d.Primary?.ToUpperInvariant(),
+        Accent = d.UseBrandColors ? null : d.Accent?.ToUpperInvariant(),
+        Words = (d.Words ?? new Dictionary<string, CardWords>())
+            .Where(kv => kv.Value is not null)
+            .Select(kv => (kv.Key, Words: new CardWords { Headline = Blank(kv.Value.Headline), Tagline = Blank(kv.Value.Tagline), Button = Blank(kv.Value.Button) }))
+            .Where(x => x.Words.Headline is not null || x.Words.Tagline is not null || x.Words.Button is not null)
+            .ToDictionary(x => x.Key, x => x.Words),
+        Highlights = d.Highlights?.Select(h => h with
+        {
+            Labels = (h.Labels ?? new Dictionary<string, string>()).Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value.Trim()),
+        }).ToList(),
+    };
+
+    private static async Task<IResult> RequestPreviewAsync(CardPreviewRequest req, AppDbContext db, ITenantContext tenant, ICurrentRequest current,
+        IIdGenerator ids, IClock clock, PipelineScheduler scheduler, CancellationToken ct)
+    {
+        var user = current.UserId ?? throw new InvalidOperationException("No signed-in user.");
+        var since = clock.UtcNow.AddHours(-1);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await CardPreviewLock.LockUserAsync(db, user, ct);
+        // Counted before older ones are removed: replaced previews still count toward the hour.
+        if (await db.CardPreviews.CountAsync(p => p.RequestedBy == user && p.CreatedAt >= since, ct) >= CardPreview.HourlyLimit)
+            return Problem(StatusCodes.Status429TooManyRequests, "preview_quota", "Too many previews in the last hour. Try again later.");
+        // Only the newest preview is kept: the page shows one. A drawing still queued for an older one finds no row.
+        await db.CardPreviews.Where(p => p.RequestedBy == user && p.CreatedAt < since).ExecuteDeleteAsync(ct);
+        await db.CardPreviews.Where(p => p.RequestedBy == user && p.CreatedAt >= since && p.Image != null)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Image, (byte[]?)null).SetProperty(p => p.Status, CardPreviewStatus.Failed)
+                .SetProperty(p => p.Error, "Replaced by a newer preview."), ct);
+        await db.CardPreviews.Where(p => p.RequestedBy == user && p.Status == CardPreviewStatus.Pending)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, CardPreviewStatus.Failed).SetProperty(p => p.Error, "Replaced by a newer preview."), ct);
+        var preview = new CardPreview
+        {
+            Id = ids.NewId(), OrgId = tenant.OrgId, RequestedBy = user, Language = req.Language, DesignJson = Normalized(req.Design).ToJson(),
+        };
+        db.CardPreviews.Add(preview);
+        await db.SaveChangesAsync(ct);
+        await scheduler.EnqueueAsync(PipelineKinds.CardPreview, preview.Id, PipelinePriority.Live, ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Json(CardPreviewView.From(preview), statusCode: StatusCodes.Status202Accepted);
+    }
+
+    /// <summary>Only the person who asked reads a preview; anyone else gets 404.</summary>
+    private static async Task<IResult> GetPreviewAsync(Guid id, AppDbContext db, ICurrentRequest current, CancellationToken ct)
+    {
+        var preview = await db.CardPreviews.AsNoTracking().Where(p => p.Id == id && p.RequestedBy == current.UserId)
+            .Select(p => new CardPreview { Id = p.Id, Status = p.Status, Width = p.Width, Height = p.Height, Error = p.Error }).SingleOrDefaultAsync(ct);
+        return preview is null ? TypedResults.NotFound() : TypedResults.Ok(CardPreviewView.From(preview));
+    }
+
+    private static async Task<IResult> GetPreviewImageAsync(Guid id, AppDbContext db, ICurrentRequest current, HttpContext http, CancellationToken ct)
+    {
+        var image = await db.CardPreviews.AsNoTracking().Where(p => p.Id == id && p.RequestedBy == current.UserId && p.Status == CardPreviewStatus.Ready)
+            .Select(p => p.Image).SingleOrDefaultAsync(ct);
+        if (image is null) return TypedResults.NotFound();
+        http.Response.Headers.ContentDisposition = "inline; filename=\"preview.png\"";
+        return TypedResults.File(image, "image/png");
     }
 
     private static async Task<IResult> SaveOptionsAsync(SocialOptionsRequest req, AppDbContext db, ITenantContext tenant, AuditLog audit,
@@ -248,6 +339,41 @@ public static class SocialEndpoints
         DateTimeOffset? TokenExpiresAt, bool ApiAvailable, string RedirectUri);
 
     public sealed record SocialOptionsRequest(bool AnnounceFilled);
+
+    /// <param name="Defaults">The built-in wording per layout and language, shown as placeholders.</param>
+    public sealed record CardSettings(CardDesign Design, Dictionary<string, Dictionary<string, CardWords>> Defaults,
+        List<CardHighlight> DefaultHighlights, List<string> Icons, List<string> Layouts, List<string> Sizes)
+    {
+        public static CardSettings From(CardDesign design) => new(design,
+            CardDesign.Layouts.ToDictionary(l => l, l => PostRules.Languages.ToDictionary(lang => lang, lang => CardWords.Default(lang, l))),
+            [.. CardHighlight.Defaults], [.. CardDesign.Icons], [.. CardDesign.Layouts], [.. CardDesign.Sizes]);
+    }
+
+    public sealed record CardPreviewRequest(CardDesign Design, string Language);
+
+    public sealed record CardPreviewView(Guid Id, CardPreviewStatus Status, int? Width, int? Height, string? Error)
+    {
+        public static CardPreviewView From(CardPreview p) => new(p.Id, p.Status, p.Width, p.Height, p.Error);
+    }
+
+    public sealed class CardDesignValidator : AbstractValidator<CardDesign>
+    {
+        public CardDesignValidator() => RuleFor(x => x).Custom((design, context) =>
+        {
+            var errors = new Dictionary<string, string>();
+            design.Validate(errors, "");
+            foreach (var (key, message) in errors) context.AddFailure(key.TrimStart('.'), message);
+        });
+    }
+
+    public sealed class CardPreviewRequestValidator : AbstractValidator<CardPreviewRequest>
+    {
+        public CardPreviewRequestValidator()
+        {
+            RuleFor(x => x.Language).Must(PostRules.IsLanguage).WithMessage("Unknown language.");
+            RuleFor(x => x.Design).NotNull().SetValidator(new CardDesignValidator());
+        }
+    }
     public sealed record SocialSettingsRequest(string? AppId, string? AppSecret, string? OrganizationId, string? PageUrl);
     public sealed record SocialCallbackRequest(string State, string? Code, string? Error);
     public sealed record ChoosePageRequest(string PageId);

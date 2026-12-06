@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { api, call } from "@/api/client";
 import { capabilityVariant, CHANNELS, socialQuery, type Channel, type SocialAccountView } from "@/api/social";
+import { CardDesigner } from "@/components/card-designer";
 import { Field } from "@/components/field";
 import { isCancelled, useStepUp } from "@/components/step-up";
 import { Alert } from "@/components/ui/alert";
@@ -43,6 +44,7 @@ function SocialPage() {
           return account ? <ChannelCard key={c} channel={c} account={account} /> : null;
         })}
       {social.data && <Options announceFilled={social.data.announceFilled} />}
+      <CardDesigner />
     </div>
   );
 }

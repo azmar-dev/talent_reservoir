@@ -34,6 +34,7 @@ public static class SystemJobs
         "src/TalentReservoir.Infrastructure/Health/LlmHealth.cs", // counts across orgs for the system health page: no rows, no content
         "src/TalentReservoir.Infrastructure/Candidates/SkillCatalog.cs", // trigram lookup and insert-if-absent on skills: org_id from the tenant context
         "src/TalentReservoir.Infrastructure/Llm/LlmBatches.cs", // llm_batch_items insert: org_id from the tenant-checked provider row; per-org advisory lock (ADR 0015)
+        "src/TalentReservoir.Infrastructure/Social/CardPreviewLock.cs", // per-person advisory lock for card previews: no rows read or written
         "src/TalentReservoir.Infrastructure/Jobs/JobTextDraftLock.cs", // per-person advisory lock for "Write with AI" requests: no rows read or written
         "src/TalentReservoir.Infrastructure/Search/SearchIndexer.cs", // search_outbox claim (routing columns + ids) and skill names for index synonyms; each org indexed under its tenant
     };
