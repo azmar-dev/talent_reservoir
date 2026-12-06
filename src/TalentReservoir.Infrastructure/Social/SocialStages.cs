@@ -256,6 +256,10 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
     public const string TemplateModel = "template";
     public string Kind => PipelineKinds.PostWrite;
 
+    /// <summary>
+    /// "Write with AI" (the template is written by the API at once, <see cref="Template"/>). Any failure is shown on the
+    /// post at once and the text already there is kept: a person is waiting, so there is no silent retrying.
+    /// </summary>
     public async Task<StageOutcome> RunAsync(Guid entityId, short priority, CancellationToken ct)
     {
         var post = await db.JobPosts.AsNoTracking().SingleOrDefaultAsync(p => p.Id == entityId, ct);
@@ -264,38 +268,62 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
         var org = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => new { o.Name, o.SettingsJson }).SingleAsync(ct);
         var settings = OrgSettings.FromJson(org.SettingsJson);
         var orgName = settings.Branding.DisplayName is { Length: > 0 } dn ? dn : org.Name;
-        var apply = PostRules.ApplyLine(post.Language, settings.CareersEmail, job.Code, job.Title);
-        var template = PostRules.TemplateText(post.Language, orgName, Facts(job, settings), apply, PostRules.MaxChars(post.Channel));
 
-        string text = template, model = TemplateModel, version = TemplateVersion;
         if (post.Kind == JobPostKind.Filled)
-            text = PostRules.FilledText(post.Language, job.Title, job.Code);
-        else if (await router.ProviderForAsync(LlmPurpose.PostWriting, ct) is { } provider)
-        {
-            var (request, hash) = Request(post, job, orgName, settings, provider.DataPolicy);
-            try
-            {
-                var answer = await gateway.CompleteAsync(provider, request, backlog: false, hash, ct);
-                var raw = answer.Value["text"]?.GetValue<string>() ?? "";
-                var written = PostRules.InsertApplyLine(raw, apply);
-                // The apply line carries the Job ID, so only length can fail here; then the template is used. So is it
-                // when the AI wrote an address, link or phone number it was told not to (review L7): only the apply line may.
-                if (PostRules.CheckPublishable(written, job.Code, post.Channel) is null && !HasContact(raw, job.Code, settings.DefaultPhoneRegion))
-                    (text, model, version) = (written, answer.Model, PromptVersion);
-            }
-            catch (LlmAnswerRejectedException)
-            {
-                // keep the template
-            }
-        }
+            return await WriteAsync(entityId, PostRules.FilledText(post.Language, job.Title, job.Code), TemplateModel, TemplateVersion, ct);
+        if (await router.ProviderForAsync(LlmPurpose.PostWriting, ct) is not { } provider)
+            return await FailAsync(entityId, "No AI provider is set up for writing posts (Administration → AI). Write the text from the job details instead.", ct);
 
-        // Only if nobody edited the text or asked again meanwhile.
-        await db.JobPosts.Where(p => p.Id == entityId && p.TextStatus == PostWorkStatus.Pending && (p.Status == JobPostStatus.Draft || p.Status == JobPostStatus.Failed))
+        var apply = PostRules.ApplyLine(post.Language, settings.CareersEmail, job.Code, job.Title);
+        var (request, hash) = Request(post, job, orgName, settings, provider.DataPolicy);
+        try
+        {
+            var answer = await gateway.CompleteAsync(provider, request, backlog: false, hash, ct);
+            var raw = answer.Value["text"]?.GetValue<string>() ?? "";
+            var written = PostRules.InsertApplyLine(raw, apply); // the apply line (careers email, subject with the Job ID) is always ours
+            // Only the apply line may hold an address, link or phone number (review L7); the length must fit the channel.
+            if (HasContact(raw, job.Code, settings.DefaultPhoneRegion))
+                return await FailAsync(entityId, "The AI's text held an address, link or phone number, so it was not used. Try again, or write the text from the job details.", ct);
+            if (PostRules.CheckPublishable(written, job.Code, post.Channel) is { } problem)
+                return await FailAsync(entityId, $"The AI's text could not be used: {problem} Try again, or write the text from the job details.", ct);
+            return await WriteAsync(entityId, written, answer.Model, PromptVersion, ct);
+        }
+        catch (LlmBudgetExceededException)
+        {
+            return await FailAsync(entityId, "The monthly AI budget is spent. An administrator can raise it (Administration → AI).", ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Busy or unreachable provider, a rejected answer…: tell the person now rather than retry for minutes.
+            return await FailAsync(entityId, "The AI could not write the post just now. Try again in a minute, or write the text from the job details.", ct);
+        }
+    }
+
+    /// <summary>The whole job as a post, from the job's own fields only, ending with the apply line.</summary>
+    public static string Template(JobPost post, Job job, OrgSettings settings, string orgName)
+    {
+        var name = settings.Branding.DisplayName is { Length: > 0 } dn ? dn : orgName;
+        var apply = PostRules.ApplyLine(post.Language, settings.CareersEmail, job.Code, job.Title);
+        return PostRules.TemplateText(post.Language, name, Facts(job, settings), apply, PostRules.MaxChars(post.Channel));
+    }
+
+    // Only if nobody edited the text or asked again meanwhile.
+    private async Task<StageOutcome> WriteAsync(Guid id, string text, string model, string version, CancellationToken ct)
+    {
+        await db.JobPosts.Where(p => p.Id == id && p.TextStatus == PostWorkStatus.Pending && (p.Status == JobPostStatus.Draft || p.Status == JobPostStatus.Failed))
             .ExecuteUpdateAsync(u => u
                 .SetProperty(p => p.Content, text)
                 .SetProperty(p => p.TextStatus, PostWorkStatus.Ready)
+                .SetProperty(p => p.TextError, (string?)null)
                 .SetProperty(p => p.TextModel, model)
                 .SetProperty(p => p.TextPromptVersion, version), ct);
+        return StageOutcome.Done;
+    }
+
+    private async Task<StageOutcome> FailAsync(Guid id, string error, CancellationToken ct)
+    {
+        await db.JobPosts.Where(p => p.Id == id && p.TextStatus == PostWorkStatus.Pending)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.TextStatus, PostWorkStatus.Failed).SetProperty(p => p.TextError, error), ct);
         return StageOutcome.Done;
     }
 

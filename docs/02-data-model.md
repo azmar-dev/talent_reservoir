@@ -71,7 +71,7 @@ card_previews                           -- Admin → Social → Post image previ
 job_posts                               -- social publishing (doc 07, ADR 0017)
   id, org_id, job_id (same-org FK), channel: Facebook | LinkedIn, kind: Opening | Filled, language: en | ar | ckb,
   status: Draft | Scheduled | Publishing | Published | Failed | ManualPending,
-  content text, text_status / image_status: None | Pending | Ready | Failed,
+  content text, text_status / image_status: None | Pending | Ready | Failed, text_error (why "Write with AI" gave no text),
   text_model, text_prompt_version (AI author, "template", or null after a person's edit; rule 5),
   image_key (media bucket, content-addressed), scheduled_at, send_started_at (set just before sending; a post
   is never re-sent once set), published_at, external_id, external_url, error, created_by, published_by

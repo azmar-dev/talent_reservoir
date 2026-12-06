@@ -52,6 +52,9 @@ public sealed class JobPost : IOrgScoped, IAuditedEntity
     public string? ExternalUrl { get; set; }
     public string? Error { get; set; }
 
+    /// <summary>Why the last "Write with AI" gave no text (the text already there is kept).</summary>
+    public string? TextError { get; set; }
+
     public Guid? CreatedBy { get; set; }
     public Guid? PublishedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

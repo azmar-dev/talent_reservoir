@@ -24,12 +24,23 @@ test("a LinkedIn post is made by hand and a post without the Job ID cannot be pu
 
   await page.getByRole("tab", { name: "Publish" }).click();
   await page.getByTestId("post-channel").selectOption("linkedin");
+  // "Write from job details": the text at once, ending with the apply line; the image is a separate step.
   await page.getByTestId("post-create").click();
-
   const post = page.getByTestId("job-post").first();
   const text = post.getByTestId("post-text");
-  await expect(text).toHaveValue(new RegExp(jobCode), { timeout: 60_000 });
+  await expect(text).toHaveValue(new RegExp(`with the subject: ${jobCode}`), { timeout: 10_000 });
+  await expect(text).toBeEnabled();
+  await expect(post.getByTestId("post-image")).toHaveCount(0);
+  await post.getByTestId("post-draw").click();
   await expect(post.getByTestId("post-image")).toBeVisible({ timeout: 60_000 });
+  // The image can be downloaded and copied for posting by hand.
+  await expect(post.getByTestId("post-download")).toHaveAttribute("href", /download=true/);
+  const download = page.waitForEvent("download");
+  await post.getByTestId("post-download").click();
+  expect((await download).suggestedFilename()).toBe(`${jobCode}-linkedin.png`);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await post.getByTestId("post-copy-image").click();
+  await expect(post.getByTestId("post-copy-image")).toHaveText(/Copied/);
 
   // Without the Job ID the post is blocked.
   const original = await text.inputValue();

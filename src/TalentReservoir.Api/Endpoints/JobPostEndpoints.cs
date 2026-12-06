@@ -25,9 +25,13 @@ public static class JobPostEndpoints
         g.MapPost("/", CreateAsync).Validate<CreatePostRequest>().Produces<JobPostView>(StatusCodes.Status201Created).WithName("CreateJobPost");
         g.MapPut("/{postId:guid}", EditAsync).Validate<EditPostRequest>().Produces<JobPostView>().WithName("EditJobPost");
         g.MapPost("/{postId:guid}/regenerate-text", (Guid jobId, Guid postId, JobPostService s, AppDbContext db, CancellationToken ct) =>
-            ResultAsync(s.RegenerateAsync(jobId, postId, text: true, ct), db, ct)).Produces<JobPostView>().WithName("RegenerateJobPostText");
+            ResultAsync(s.RegenerateAsync(jobId, postId, PostTextMode.Ai, ct), db, ct)).Produces<JobPostView>().WithName("RegenerateJobPostText")
+            .WithSummary("Asks the AI to write the text again; the text already there stays until its answer is in.");
+        g.MapPost("/{postId:guid}/template-text", (Guid jobId, Guid postId, JobPostService s, AppDbContext db, CancellationToken ct) =>
+            ResultAsync(s.RegenerateAsync(jobId, postId, PostTextMode.Template, ct), db, ct)).Produces<JobPostView>().WithName("TemplateJobPostText")
+            .WithSummary("Writes the text from the job's details at once, with the apply line.");
         g.MapPost("/{postId:guid}/regenerate-image", (Guid jobId, Guid postId, JobPostService s, AppDbContext db, CancellationToken ct) =>
-            ResultAsync(s.RegenerateAsync(jobId, postId, text: false, ct), db, ct)).Produces<JobPostView>().WithName("RegenerateJobPostImage");
+            ResultAsync(s.RegenerateAsync(jobId, postId, PostTextMode.None, ct), db, ct)).Produces<JobPostView>().WithName("RegenerateJobPostImage");
         g.MapPost("/{postId:guid}/publish", (Guid jobId, Guid postId, JobPostService s, ICurrentRequest current, AppDbContext db, CancellationToken ct) =>
             ResultAsync(s.PublishAsync(jobId, postId, current.UserId!.Value, ct), db, ct)).Produces<JobPostView>().WithName("PublishJobPost");
         g.MapPost("/{postId:guid}/schedule", (Guid jobId, Guid postId, ScheduleRequest req, JobPostService s, ICurrentRequest current, AppDbContext db, CancellationToken ct) =>
@@ -61,7 +65,8 @@ public static class JobPostEndpoints
 
     private static async Task<IResult> CreateAsync(Guid jobId, CreatePostRequest req, JobPostService service, ICurrentRequest current, AppDbContext db, CancellationToken ct)
     {
-        var result = await service.CreateAsync(jobId, SocialEndpoints.Channel(req.Channel)!.Value, req.Language, current.UserId!.Value, ct);
+        var mode = req.Text switch { "ai" => PostTextMode.Ai, "none" => PostTextMode.None, _ => PostTextMode.Template };
+        var result = await service.CreateAsync(jobId, SocialEndpoints.Channel(req.Channel)!.Value, req.Language, current.UserId!.Value, ct, mode, req.Image);
         if (result.Outcome != PostOutcome.Ok) return await ResultAsync(Task.FromResult(result), db, ct);
         var code = await db.Jobs.AsNoTracking().Where(j => j.Id == jobId).Select(j => j.Code).SingleAsync(ct);
         return TypedResults.Created($"/api/jobs/{jobId}/posts/{result.Post!.Id}", View(result.Post, code));
@@ -115,7 +120,7 @@ public static class JobPostEndpoints
     internal static JobPostView View(JobPost p, string jobCode) => new(
         p.Id, p.Channel.ToString().ToLowerInvariant(), p.Kind, p.Language, p.Status, p.Content, p.TextStatus, p.ImageStatus,
         p.ImageStatus == PostWorkStatus.Ready && p.ImageKey is not null ? $"/api/jobs/{p.JobId}/posts/{p.Id}/image" : null,
-        p.TextModel, p.TextPromptVersion, p.ScheduledAt, p.PublishedAt, p.ExternalUrl, p.Error,
+        p.TextModel, p.TextPromptVersion, p.TextError, p.ScheduledAt, p.PublishedAt, p.ExternalUrl, p.Error,
         PostRules.CheckPublishable(p.Content, jobCode, p.Channel), p.Content.Length, p.CreatedAt);
 
     // ---- contracts -------------------------------------------------------------------------------
@@ -126,10 +131,12 @@ public static class JobPostEndpoints
     /// <param name="Problem">Why the text cannot be published as it is (e.g. the Job ID is missing), or null.</param>
     /// <param name="TextModel">Who wrote the text: the AI model, "template", or null after a person edited it (rule 5).</param>
     public sealed record JobPostView(Guid Id, string Channel, JobPostKind Kind, string Language, JobPostStatus Status, string Content,
-        PostWorkStatus TextStatus, PostWorkStatus ImageStatus, string? ImageUrl, string? TextModel, string? TextPromptVersion,
+        PostWorkStatus TextStatus, PostWorkStatus ImageStatus, string? ImageUrl, string? TextModel, string? TextPromptVersion, string? TextError,
         DateTimeOffset? ScheduledAt, DateTimeOffset? PublishedAt, string? ExternalUrl, string? Error, string? Problem, int Length, DateTimeOffset CreatedAt);
 
-    public sealed record CreatePostRequest(string Channel, string Language);
+    /// <param name="Text">"template" (default: from the job's details, at once), "ai" (written by the AI) or "none".</param>
+    /// <param name="Image">Whether to draw the post image now.</param>
+    public sealed record CreatePostRequest(string Channel, string Language, string? Text = null, bool Image = true);
     public sealed record EditPostRequest(string Content);
     public sealed record ScheduleRequest(DateTimeOffset At);
     public sealed record MarkPostedRequest(string Url);
@@ -140,6 +147,8 @@ public static class JobPostEndpoints
         {
             RuleFor(x => x.Channel).Must(c => SocialEndpoints.Channel(c) is not null).WithMessage("Choose Facebook or LinkedIn.");
             RuleFor(x => x.Language).Must(PostRules.IsLanguage).WithMessage("Choose English, Arabic or Kurdish.");
+            RuleFor(x => x.Text).Must(t => t is null or "template" or "ai" or "none").WithMessage("Choose template, ai or none.");
+            RuleFor(x => x).Must(x => x.Image || x.Text != "none").OverridePropertyName("text").WithMessage("Ask for the text, the image or both.");
         }
     }
 

@@ -19,6 +19,14 @@ If a channel's capability is `ManualOnly` (API access not granted, or token expi
 - Editable text, a character counter per channel, and a preview.
 - Job card image (1200×630 for Facebook, 1200×627 for LinkedIn) rendered from a template using the organization's branding from org settings (name, logo, colours): title, location, type, Job ID, apply email. No external services. **As built (ADR 0017):** drawn in the extractor sandbox with Pillow (the logo is an uploaded image, rule 1), not SkiaSharp; bundled Vazirmatn font; right to left for Arabic and Kurdish. **Designs (ADR 0025):** Admin → Social → Post image chooses one of four built-in layouts (classic, bold banner, minimal, split), a size (landscape at the channel's size, square 1080×1080, portrait 1080×1350), brand or own colours, which parts show, the wording per language and up to three highlights with Lucide icons, with a live preview; stored in `organizations.settings.socialCard`. No uploaded backgrounds.
 - **As built (ADR 0017):** each post has a language: English, Arabic or Kurdish (Sorani). The AI writes in it and never sees the careers email: it writes an `{{APPLY}}` placeholder that the server replaces with a localized apply line carrying the Job ID. Without a provider routed for post writing, a fixed template is used.
+- **Separate parts (2026-12-06, owner's request):** a post is started with one of three buttons, and the same three act on the post afterwards:
+  - **Write from job details**: the template text, written by the API at once (pure text from the job's own fields; no AI, no egress);
+  - **Write with AI**: the Worker's `post.write` stage, AI only;
+  - **Draw image**: the card.
+
+  Both texts end with the apply line (careers email, subject with the Job ID). An AI failure is not retried in the background: the post gets `text_status = Failed` with `text_error` at once, and the text already there is kept. Reasons include no provider routed, the provider busy or unreachable, the budget spent, or an answer holding contact details or not fitting.
+
+  The text stays editable on a draft while the AI writes; a saved edit wins over its later answer. The image has **Download** and **Copy image** (clipboard PNG) for posting by hand.
 - Publish now or schedule (Worker runs scheduled posts). Results are stored in `job_posts` with the external URL.
 - Closing a job optionally posts a "position filled" update (off by default).
 

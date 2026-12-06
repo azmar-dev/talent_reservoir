@@ -2226,7 +2226,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Asks the AI to write the text again; the text already there stays until its answer is in. */
         post: operations["RegenerateJobPostText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{jobId}/posts/{postId}/template-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Writes the text from the job's details at once, with the apply line. */
+        post: operations["TemplateJobPostText"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2897,6 +2915,9 @@ export interface components {
         CreatePostRequest: {
             channel: string;
             language: string;
+            text?: null | string;
+            /** @default true */
+            image: boolean;
         };
         CriterionResult: {
             id: string;
@@ -3245,6 +3266,7 @@ export interface components {
             imageUrl: null | string;
             textModel: null | string;
             textPromptVersion: null | string;
+            textError: null | string;
             /** Format: date-time */
             scheduledAt: null | string;
             /** Format: date-time */
@@ -8136,6 +8158,29 @@ export interface operations {
         };
     };
     RegenerateJobPostText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostView"];
+                };
+            };
+        };
+    };
+    TemplateJobPostText: {
         parameters: {
             query?: never;
             header?: never;

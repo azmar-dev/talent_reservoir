@@ -54,6 +54,7 @@ internal sealed class JobPostConfiguration : IEntityTypeConfiguration<JobPost>
         b.Property(x => x.ExternalId).HasMaxLength(200);
         b.Property(x => x.ExternalUrl).HasMaxLength(SocialAccount.MaxUrlLength);
         b.Property(x => x.Error).HasMaxLength(JobPost.MaxErrorLength);
+        b.Property(x => x.TextError).HasMaxLength(JobPost.MaxErrorLength);
         b.HasIndex(x => x.ScheduledAt).HasFilter("status = 'Scheduled'"); // the Worker's due-post scan
     }
 }

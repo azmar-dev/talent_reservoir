@@ -127,15 +127,16 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         return await db.SaveChangesAsync();
     });
 
-    /// <summary>A post with its text and card made, as the Worker would.</summary>
-    private async Task<JsonElement> ReadyPostAsync(Guid org, TestClient client, Guid jobId, string channel, string language = "en")
+    /// <summary>A post with its text and card made, as the Worker would. <paramref name="text"/>: "template" (written at
+    /// once by the API) or "ai" (by the Worker).</summary>
+    private async Task<JsonElement> ReadyPostAsync(Guid org, TestClient client, Guid jobId, string channel, string language = "en", string text = "template")
     {
-        var created = await client.PostAsync($"/api/jobs/{jobId}/posts", new { channel, language });
+        var created = await client.PostAsync($"/api/jobs/{jobId}/posts", new { channel, language, text });
         await TestClient.EnsureAsync(created, HttpStatusCode.Created);
         var postId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        Assert.True(await QueuedAsync(org, PipelineKinds.PostWrite, postId));
+        Assert.Equal(text == "ai", await QueuedAsync(org, PipelineKinds.PostWrite, postId));
         Assert.True(await QueuedAsync(org, PipelineKinds.PostRender, postId));
-        await RunAsync(org, PipelineKinds.PostWrite, postId);
+        if (text == "ai") await RunAsync(org, PipelineKinds.PostWrite, postId);
         await RunAsync(org, PipelineKinds.PostRender, postId);
         return (await client.GetJsonAsync($"/api/jobs/{jobId}/posts")).GetProperty("posts").EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == postId);
     }
@@ -293,7 +294,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         var post = await ReadyPostAsync(org, admin.Client, jobId, "facebook");
         var postId = post.GetProperty("id").GetGuid();
 
-        // No AI routed: the template, with the apply line and the Job ID.
+        // Written from the job's details: the template, with the apply line and the Job ID.
         Assert.Equal("template", post.GetProperty("textModel").GetString());
         Assert.Contains(code, post.GetProperty("content").GetString()!, StringComparison.Ordinal);
         Assert.Contains("careers@example.com", post.GetProperty("content").GetString()!, StringComparison.Ordinal);
@@ -617,7 +618,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         var (jobId, code) = await OpenJobAsync(admin.Client);
         _llm.Enabled = true;
         _llm.Answer = $"نەژمێریاری باڵا لە هەولێر.\n\n{PostRules.ApplyPlaceholder}\n\n#کار";
-        var post = await ReadyPostAsync(org, admin.Client, jobId, "facebook", "ckb");
+        var post = await ReadyPostAsync(org, admin.Client, jobId, "facebook", "ckb", text: "ai");
 
         var request = _llm.Requests.Single();
         Assert.Equal("post_writing.v3", request.PromptVersion);
@@ -634,6 +635,54 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         Assert.Equal("fake-model", post.GetProperty("textModel").GetString());
         Assert.Equal("post_writing.v3", post.GetProperty("textPromptVersion").GetString());
     }
+
+    [Fact]
+    public async Task Each_part_is_made_on_its_own_and_an_ai_failure_is_shown_at_once_keeping_the_text()
+    {
+        var org = await NewOrgAsync();
+        await SetCareersEmailAsync(org);
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var (jobId, code) = await OpenJobAsync(admin.Client);
+
+        // Only the image: no text yet, nothing written.
+        var created = await admin.Client.PostAsync($"/api/jobs/{jobId}/posts", new { channel = "facebook", language = "en", text = "none", image = true });
+        await TestClient.EnsureAsync(created, HttpStatusCode.Created);
+        var post = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var postId = post.GetProperty("id").GetGuid();
+        Assert.Equal(("None", ""), (post.GetProperty("textStatus").GetString(), post.GetProperty("content").GetString()));
+        Assert.False(await QueuedAsync(org, PipelineKinds.PostWrite, postId));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync($"/api/jobs/{jobId}/posts", new { channel = "facebook", language = "en", text = "none", image = false })).StatusCode);
+
+        // From the job's details: at once, with the apply line (careers email and the subject with the Job ID).
+        var template = await admin.Client.PostJsonAsync($"/api/jobs/{jobId}/posts/{postId}/template-text");
+        Assert.Equal(("Ready", "template"), (template.GetProperty("textStatus").GetString(), template.GetProperty("textModel").GetString()));
+        Assert.Contains(PostRules.ApplyLine("en", "careers@example.com", code, "Senior Accountant"), template.GetProperty("content").GetString()!, StringComparison.Ordinal);
+
+        // With the AI failing (here: none routed): the reason at once, the text kept, and nothing retried.
+        _llm.Enabled = false;
+        await admin.Client.PostJsonAsync($"/api/jobs/{jobId}/posts/{postId}/regenerate-text");
+        Assert.Equal(StageOutcome.Done, await RunStageAsync(org, postId));
+        var failed = (await admin.Client.GetJsonAsync($"/api/jobs/{jobId}/posts")).GetProperty("posts").EnumerateArray().Single();
+        Assert.Equal("Failed", failed.GetProperty("textStatus").GetString());
+        Assert.Contains("No AI provider", failed.GetProperty("textError").GetString()!, StringComparison.Ordinal);
+        Assert.Equal(template.GetProperty("content").GetString(), failed.GetProperty("content").GetString());
+
+        // A person's text saved while the AI writes wins over its answer.
+        _llm.Enabled = true;
+        _llm.Answer = $"AI text {code}";
+        await admin.Client.PostJsonAsync($"/api/jobs/{jobId}/posts/{postId}/regenerate-text");
+        await TestClient.EnsureAsync(await admin.Client.PutAsync($"/api/jobs/{jobId}/posts/{postId}", new { content = $"My own words {code}" }), HttpStatusCode.OK);
+        await RunStageAsync(org, postId);
+        var kept = (await admin.Client.GetJsonAsync($"/api/jobs/{jobId}/posts")).GetProperty("posts").EnumerateArray().Single();
+        Assert.Equal($"My own words {code}", kept.GetProperty("content").GetString());
+        Assert.Equal(JsonValueKind.Null, kept.GetProperty("textError").ValueKind);
+    }
+
+    private Task<StageOutcome> RunStageAsync(Guid org, Guid postId) => _api.InScopeAsync(sp =>
+    {
+        sp.GetRequiredService<ITenantContext>().SetTenant(org);
+        return sp.GetServices<IPipelineStage>().Single(s => s.Kind == PipelineKinds.PostWrite).RunAsync(postId, PipelinePriority.Live, CancellationToken.None);
+    });
 
     [Fact]
     public async Task Closing_a_job_posts_a_filled_update_only_when_the_organization_turned_it_on()

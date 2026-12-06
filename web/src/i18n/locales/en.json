@@ -1091,8 +1091,7 @@
         "ar": "Arabic",
         "ckb": "Kurdish (Sorani)"
       },
-      "create": "Create post",
-      "createHint": "The AI writes the text (or a fixed template is used when no AI is set up for post writing) and the image card is drawn. Both can be changed before publishing.",
+      "createHint": "Start the post with its text, written from the job's details or by the AI, or with its image. Add the other part on the post. Both texts end with how to apply: send the CV to the careers email with the Job ID in the subject.",
       "filled": "Position filled",
       "statusLabel": "Post status",
       "status": {
@@ -1104,11 +1103,10 @@
         "ManualPending": "Waiting to be posted by hand"
       },
       "text": "Text",
-      "writing": "Writing the text…",
+      "writing": "The AI is writing. You can keep typing: text you save wins over its answer.",
       "counter": "{{count}} / {{max}} characters",
       "missingCode": "The Job ID {{code}} is missing: the post cannot be published without it.",
       "saveText": "Save text",
-      "rewrite": "Write again",
       "card": "Image card",
       "cardAlt": "Job card for {{code}}",
       "drawing": "Drawing the card…",
@@ -1139,7 +1137,15 @@
         "linkedin": "Open the post on LinkedIn and copy its address (https://www.linkedin.com/feed/update/…)."
       },
       "markPosted": "Mark as posted",
-      "intro": "Make Facebook and LinkedIn posts for this job: check the text and image card, then publish."
+      "intro": "Make Facebook and LinkedIn posts for this job: check the text and image card, then publish.",
+      "writeTemplate": "Write from job details",
+      "writeAi": "Write with AI",
+      "drawImage": "Draw image",
+      "textPlaceholder": "No text yet. Write it here, or use one of the buttons below.",
+      "confirmReplace": "Replace the text in the box with new text?",
+      "download": "Download",
+      "copyImage": "Copy image",
+      "copyImageFailed": "This browser can't copy images. Use Download instead."
     },
     "ai": {
       "write": "Write with AI",

@@ -181,7 +181,7 @@ For essential *must have* criteria only. If a knockout criterion is **unmet**, t
 
 ## Publish {#publish}
 
-The **Publish** tab (Recruiters and Administrators) makes Facebook and LinkedIn posts for this job. Each post is for one channel and one language. {{product}} writes the text and draws an image card. You check and edit them, then publish: automatically when the channel is connected (Administration → Social), otherwise by hand.
+The **Publish** tab (Recruiters and Administrators) makes Facebook and LinkedIn posts for this job. Each post is for one channel and one language, with a text and an image card. You check and edit them, then publish: automatically when the channel is connected (Administration → Social), otherwise by hand.
 
 **Every post must contain this job's Job ID.** Applicants put it in their email's subject, which is how their CV is filed under this job. A post without it cannot be published, scheduled or marked as posted.
 
@@ -200,6 +200,18 @@ How each channel publishes right now:
 ## Channel {#postChannel}
 
 **Facebook** or **LinkedIn**. The card is sized for the channel (1200 × 630 for Facebook, 1200 × 627 for LinkedIn). The text limit is 5,000 characters for Facebook and 3,000 for LinkedIn. The post carries the whole job: its facts, the full description and every requirement. When a job is too long for LinkedIn, the description is shortened first; the Job ID and the apply line are always kept.
+
+## Start a post {#postCreate}
+
+Choose the channel and language, then start the post with one of its parts. Add the other part on the post itself.
+
+| Button | What it does |
+|---|---|
+| **Write from job details** | Writes the text at once from the job's own fields: the title, facts, description and requirements. No AI is used. |
+| **Write with AI** | The AI writes the text; it takes a few seconds. If it can't (no AI set up, the provider busy, the monthly budget spent…), the post says why at once. Write the text from the job details or type it yourself instead. |
+| **Draw image** | Draws the image card in the post image design from Administration → Social. |
+
+Both texts end with how to apply: "To apply, email your CV to *careers email* with the subject: *Job ID – Title*", in the post's language.
 
 ## Language {#postLanguage}
 
@@ -224,7 +236,9 @@ Write one post per language if you want several. The Job ID is always written in
 
 ## Text {#postText}
 
-The post's text. Below it you see who wrote it: the AI (with the model and prompt version), the fixed template (when no AI is set up for **Job post writing** in Administration → AI), or a person.
+The post's text. You can always type in it while the post is a draft, also while the AI is writing. **Save text** keeps your text, and it wins over an AI answer that arrives later. **Copy text** puts it on the clipboard, for posting by hand.
+
+Below it you see who wrote it: the AI (with the model and prompt version), the job's details (**Write from job details**), or a person.
 
 - The AI only gets the job's title, location, type, seniority, description and requirements. Contact details are removed first. It never gets the careers email.
 - The line telling people how to apply is added by {{product}}, not the AI: "To apply, email your CV to *careers email* with the subject: *Job ID – Title*" (in the post's language). The careers email comes from Administration → Organization.
@@ -232,13 +246,15 @@ The post's text. Below it you see who wrote it: the AI (with the model and promp
 
 Always read AI text before publishing: it is a draft, not a decision.
 
-## Write again {#postRewrite}
+## Write the text again {#postRewrite}
 
-Asks the AI (or the template) for a new text. It replaces the current text, including your edits. To keep your version, don't use it.
+**Write from job details** and **Write with AI** replace the text in the box with new text. When the box holds text you typed or changed, you are asked first. If the AI can't write it, the text you had stays and the reason is shown.
 
 ## Image card {#postCard}
 
-A picture shown with the post: the organization's logo (or name), "We're hiring", the job title, location and type, the Job ID and the careers email. It uses the colours from Administration → Organization (the primary colour as background). It is drawn in the isolated sandbox, like every uploaded file. **Draw again** redraws it, for example after changing the logo, colours or job title.
+A picture shown with the post: the organization's logo (or name), "We're hiring", the job title, location and type, the Job ID and the careers email. It uses the colours from Administration → Organization (the primary colour as background). It is drawn in the isolated sandbox, like every uploaded file. **Draw image** draws it, and **Draw again** redraws it, for example after changing the logo, colours or job title.
+
+**Download** saves it as a PNG file and **Copy image** puts it on the clipboard, so you can paste it into a post you make by hand. Some browsers can't copy images; use **Download** there.
 
 ## Publish now {#postPublish}
 

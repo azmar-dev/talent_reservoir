@@ -5362,7 +5362,49 @@
         "tags": [
           "Job posts"
         ],
+        "summary": "Asks the AI to write the text again; the text already there stays until its answer is in.",
         "operationId": "RegenerateJobPostText",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{jobId}/posts/{postId}/template-text": {
+      "post": {
+        "tags": [
+          "Job posts"
+        ],
+        "summary": "Writes the text from the job\u0027s details at once, with the apply line.",
+        "operationId": "TemplateJobPostText",
         "parameters": [
           {
             "name": "jobId",
@@ -8076,6 +8118,16 @@
           },
           "language": {
             "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -9564,6 +9616,7 @@
           "imageUrl",
           "textModel",
           "textPromptVersion",
+          "textError",
           "scheduledAt",
           "publishedAt",
           "externalUrl",
@@ -9612,6 +9665,12 @@
             ]
           },
           "textPromptVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "textError": {
             "type": [
               "null",
               "string"

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink, FileText, Image as ImageIcon, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -55,8 +55,15 @@ function NewPost({ jobId, languages }: { jobId: string; languages: string[] }) {
   const refresh = useRefresh(jobId);
   const [channel, setChannel] = useState<Channel>("facebook");
   const [language, setLanguage] = useState(languages[0] ?? "en");
+  // Each button starts a draft post with one part; the others can be added on the post itself.
   const create = useMutation({
-    mutationFn: () => call(() => api.POST("/api/jobs/{jobId}/posts", { params: { path: { jobId } }, body: { channel, language } })),
+    mutationFn: (part: "image" | "template" | "ai") =>
+      call(() =>
+        api.POST("/api/jobs/{jobId}/posts", {
+          params: { path: { jobId } },
+          body: { channel, language, text: part === "image" ? "none" : part, image: part === "image" },
+        }),
+      ),
     onSuccess: () => void refresh(),
   });
   return (
@@ -82,9 +89,18 @@ function NewPost({ jobId, languages }: { jobId: string; languages: string[] }) {
               ))}
             </Select>
           </Field>
-          <Button disabled={create.isPending} onClick={() => create.mutate()} data-testid="post-create">
-            {t("jobs.publish.create")}
+        </div>
+        <div className="flex flex-wrap items-center gap-2" data-help-scope>
+          <Button variant="outline" disabled={create.isPending} onClick={() => create.mutate("template")} data-testid="post-create">
+            <FileText className="size-4" aria-hidden /> {t("jobs.publish.writeTemplate")}
           </Button>
+          <Button variant="outline" disabled={create.isPending} onClick={() => create.mutate("ai")} data-testid="post-create-ai">
+            <Sparkles className="size-4" aria-hidden /> {t("jobs.publish.writeAi")}
+          </Button>
+          <Button variant="outline" disabled={create.isPending} onClick={() => create.mutate("image")} data-testid="post-create-image">
+            <ImageIcon className="size-4" aria-hidden /> {t("jobs.publish.drawImage")}
+          </Button>
+          <HelpButton topic="job.postCreate" label={t("jobs.publish.new")} />
         </div>
         <p className="text-xs text-muted-foreground">{t("jobs.publish.createHint")}</p>
       </CardContent>
@@ -100,7 +116,11 @@ function PostCard({ jobId, jobCode, jobOpen, post: p, channel }: { jobId: string
   const [error, setError] = useState<string | null>(null);
   const [at, setAt] = useState("");
   const [url, setUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"text" | "image" | "manual" | null>(null);
+  const flash = (what: "text" | "image" | "manual") => {
+    setCopied(what);
+    window.setTimeout(() => setCopied((c) => (c === what ? null : c)), 2500);
+  };
   // New text from the Worker replaces the editor's, unless the person has unsaved edits.
   if (p.content !== baseText) {
     if (text === baseText) setText(p.content);
@@ -115,6 +135,13 @@ function PostCard({ jobId, jobCode, jobOpen, post: p, channel }: { jobId: string
   });
   const save = useMutation(act(() => call(() => api.PUT("/api/jobs/{jobId}/posts/{postId}", { ...path, body: { content: text } }))));
   const regenText = useMutation(act(() => call(() => api.POST("/api/jobs/{jobId}/posts/{postId}/regenerate-text", path))));
+  const templateText = useMutation(act(() => call(() => api.POST("/api/jobs/{jobId}/posts/{postId}/template-text", path))));
+  // Replacing text the person wrote or changed asks first.
+  const replace = (run: () => void) => {
+    if (text.trim() && (dirty || p.textModel === null) && !window.confirm(t("jobs.publish.confirmReplace"))) return;
+    if (dirty) setText(p.content);
+    run();
+  };
   const regenImage = useMutation(act(() => call(() => api.POST("/api/jobs/{jobId}/posts/{postId}/regenerate-image", path))));
   const publish = useMutation(act(() => call(() => api.POST("/api/jobs/{jobId}/posts/{postId}/publish", path))));
   const schedule = useMutation(act(() => call(() => api.POST("/api/jobs/{jobId}/posts/{postId}/schedule", { ...path, body: { at: new Date(at).toISOString() } }))));
@@ -150,39 +177,54 @@ function PostCard({ jobId, jobCode, jobOpen, post: p, channel }: { jobId: string
         {p.error && <Alert>{p.error}</Alert>}
         <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
           <div className="flex flex-col gap-2">
-            <Field help="job.postText" label={t("jobs.publish.text")} hint={whoWrote(t, p)}>
+            <Field help="job.postText" label={t("jobs.publish.text")} hint={working ? t("jobs.publish.writing") : whoWrote(t, p)}>
+              {/* Always editable on a draft, also while the AI writes: a saved edit wins over its answer. */}
               <Textarea
                 rows={10}
                 dir={isRtl(p.language) ? "rtl" : "ltr"}
                 lang={p.language}
-                value={working ? t("jobs.publish.writing") : text}
-                disabled={!editable || working}
+                value={text}
+                placeholder={t("jobs.publish.textPlaceholder")}
+                disabled={!editable}
                 onChange={(e) => setText(e.target.value)}
                 data-testid="post-text"
               />
             </Field>
+            {p.textStatus === "Failed" && p.textError && <Alert data-testid="post-text-error">{p.textError}</Alert>}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className={text.length > Number(channel.maxChars) ? "text-danger" : "text-muted-foreground"} data-testid="post-counter">
                 {t("jobs.publish.counter", { count: text.length, max: channel.maxChars })}
               </span>
-              {!text.toUpperCase().includes(jobCode.toUpperCase()) && !working && (
+              {text.trim() && !text.toUpperCase().includes(jobCode.toUpperCase()) && (
                 <span className="text-danger" data-testid="post-missing-code">
                   {t("jobs.publish.missingCode", { code: jobCode })}
                 </span>
               )}
             </div>
-            {!dirty && p.problem && !working && <Alert data-testid="post-problem">{p.problem}</Alert>}
-            {editable && (
-              <div className="flex flex-wrap gap-2">
+            {!dirty && p.problem && !working && text.trim() && <Alert data-testid="post-problem">{p.problem}</Alert>}
+            <div className="flex flex-wrap items-center gap-2">
+              {editable && (
                 <Button size="sm" variant="outline" disabled={!dirty || save.isPending} onClick={() => save.mutate()} data-testid="post-save">
                   {t("jobs.publish.saveText")}
                 </Button>
-                <Button size="sm" variant="outline" disabled={working || regenText.isPending} onClick={() => regenText.mutate()}>
-                  {t("jobs.publish.rewrite")}
+              )}
+              {editable && p.kind === "Opening" && (
+                <>
+                  <Button size="sm" variant="outline" disabled={templateText.isPending} onClick={() => replace(() => templateText.mutate())} data-testid="post-template">
+                    <FileText className="size-4" aria-hidden /> {t("jobs.publish.writeTemplate")}
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={working || regenText.isPending} onClick={() => replace(() => regenText.mutate())} data-testid="post-ai">
+                    <Sparkles className="size-4" aria-hidden /> {t("jobs.publish.writeAi")}
+                  </Button>
+                </>
+              )}
+              {text.trim() && (
+                <Button size="sm" variant="ghost" onClick={() => void copyText(text).then(() => flash("text"))} data-testid="post-copy-text">
+                  <Copy className="size-4" aria-hidden /> {copied === "text" ? t("admin.social.copied") : t("jobs.publish.copyText")}
                 </Button>
-                <HelpButton topic="job.postRewrite" label={t("jobs.publish.rewrite")} />
-              </div>
-            )}
+              )}
+              <HelpButton topic="job.postRewrite" label={t("jobs.publish.writeAi")} />
+            </div>
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-1 text-sm font-medium">
@@ -195,13 +237,35 @@ function PostCard({ jobId, jobCode, jobOpen, post: p, channel }: { jobId: string
                 {p.imageStatus === "Pending" ? t("jobs.publish.drawing") : p.imageStatus === "Failed" ? t("jobs.publish.drawFailed") : t("jobs.publish.noCard")}
               </p>
             )}
-            {editable && p.kind === "Opening" && (
-              <div>
-                <Button size="sm" variant="outline" disabled={p.imageStatus === "Pending" || regenImage.isPending} onClick={() => regenImage.mutate()}>
-                  {t("jobs.publish.redraw")}
+            <div className="flex flex-wrap gap-2">
+              {editable && p.kind === "Opening" && (
+                <Button size="sm" variant="outline" disabled={p.imageStatus === "Pending" || regenImage.isPending} onClick={() => regenImage.mutate()} data-testid="post-draw">
+                  <ImageIcon className="size-4" aria-hidden /> {p.imageStatus === "None" ? t("jobs.publish.drawImage") : t("jobs.publish.redraw")}
                 </Button>
-              </div>
-            )}
+              )}
+              {p.imageUrl && (
+                <>
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={`${p.imageUrl}?download=true`} download data-testid="post-download">
+                      <Download className="size-4" aria-hidden /> {t("jobs.publish.download")}
+                    </a>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void copyImage(p.imageUrl!).then(
+                        () => flash("image"),
+                        () => setError(t("jobs.publish.copyImageFailed")),
+                      )
+                    }
+                    data-testid="post-copy-image"
+                  >
+                    <Copy className="size-4" aria-hidden /> {copied === "image" ? t("admin.social.copied") : t("jobs.publish.copyImage")}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -210,8 +274,8 @@ function PostCard({ jobId, jobCode, jobOpen, post: p, channel }: { jobId: string
             jobId={jobId}
             post={p}
             channel={channel}
-            copied={copied}
-            onCopy={() => void navigator.clipboard.writeText(p.content).then(() => setCopied(true))}
+            copied={copied === "manual"}
+            onCopy={() => void copyText(p.content).then(() => flash("manual"))}
             url={url}
             setUrl={setUrl}
             onMark={() => mark.mutate()}
@@ -321,4 +385,19 @@ function whoWrote(t: TFunction, p: JobPostView): string | undefined {
   if (p.textModel === "template") return t("jobs.publish.byTemplate");
   if (p.textModel) return t("jobs.publish.byAi", { model: p.textModel, prompt: p.textPromptVersion ?? "" });
   return p.textStatus === "Ready" ? t("jobs.publish.byPerson") : undefined;
+}
+
+function copyText(text: string): Promise<void> {
+  return navigator.clipboard.writeText(text);
+}
+
+/** Puts the post image on the clipboard as a PNG, to paste it into a social site by hand. */
+async function copyImage(url: string): Promise<void> {
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) throw new Error("unsupported");
+  // The promise form keeps the browser's "user gesture" while the image loads (Safari needs it).
+  const blob = fetch(url, { credentials: "same-origin" }).then((r) => {
+    if (!r.ok) throw new Error(String(r.status));
+    return r.blob();
+  });
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }

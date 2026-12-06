@@ -3535,6 +3535,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(14)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TextError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text_error");
+
                     b.Property<string>("TextModel")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

@@ -14,6 +14,9 @@ namespace TalentReservoir.Infrastructure.Social;
 
 public enum PostOutcome { Ok, NotFound, NotEditable, JobNotOpen, NotPublishable, Busy, Manual, InvalidTime, InvalidUrl }
 
+/// <summary>How a post's text is written: from the job's own details at once, by the AI in the Worker, or not yet.</summary>
+public enum PostTextMode { None, Template, Ai }
+
 public sealed record PostResult(PostOutcome Outcome, JobPost? Post = null, string? Message = null)
 {
     public static PostResult Of(PostOutcome o, string? message = null) => new(o, null, message);
@@ -38,7 +41,10 @@ public sealed class JobPostService(AppDbContext db, ITenantContext tenant, IIdGe
         return a.Capability;
     }
 
-    public async Task<PostResult> CreateAsync(Guid jobId, SocialChannel channel, string language, Guid userId, CancellationToken ct)
+    /// <summary>A new draft post with the parts asked for: its text (from the job's details, or by the AI) and/or its
+    /// image. What is left out can be added on the post later.</summary>
+    public async Task<PostResult> CreateAsync(Guid jobId, SocialChannel channel, string language, Guid userId, CancellationToken ct,
+        PostTextMode text = PostTextMode.Template, bool image = true)
     {
         var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == jobId, ct);
         if (job is null) return PostResult.Of(PostOutcome.NotFound);
@@ -46,14 +52,36 @@ public sealed class JobPostService(AppDbContext db, ITenantContext tenant, IIdGe
         var post = new JobPost
         {
             Id = ids.NewId(), OrgId = tenant.OrgId, JobId = jobId, Channel = channel, Language = language,
-            TextStatus = PostWorkStatus.Pending, ImageStatus = PostWorkStatus.Pending, CreatedBy = userId, CreatedAt = clock.UtcNow,
+            ImageStatus = image ? PostWorkStatus.Pending : PostWorkStatus.None, CreatedBy = userId, CreatedAt = clock.UtcNow,
         };
+        await SetTextAsync(post, job, text, ct);
         db.JobPosts.Add(post);
-        audit.Record(AuditActions.JobPostCreated, "job_post", post.Id.ToString(), new { job = jobId, channel = channel.ToString(), language });
+        audit.Record(AuditActions.JobPostCreated, "job_post", post.Id.ToString(), new { job = jobId, channel = channel.ToString(), language, text = text.ToString(), image });
         await db.SaveChangesAsync(ct);
-        await scheduler.EnqueueAsync(PipelineKinds.PostWrite, post.Id, PipelinePriority.Live, ct);
-        await scheduler.EnqueueAsync(PipelineKinds.PostRender, post.Id, PipelinePriority.Live, ct);
+        if (text == PostTextMode.Ai) await scheduler.EnqueueAsync(PipelineKinds.PostWrite, post.Id, PipelinePriority.Live, ct);
+        if (image) await scheduler.EnqueueAsync(PipelineKinds.PostRender, post.Id, PipelinePriority.Live, ct);
         return new PostResult(PostOutcome.Ok, post);
+    }
+
+    /// <summary>The template is written here and now (no AI, no egress: only the job's own fields); the AI's text comes
+    /// from the Worker. Both end with the apply line: the careers email and the subject with the Job ID.</summary>
+    private async Task SetTextAsync(JobPost post, Job job, PostTextMode mode, CancellationToken ct)
+    {
+        post.TextError = null;
+        switch (mode)
+        {
+            case PostTextMode.Template:
+                var org = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => new { o.Name, o.SettingsJson }).SingleAsync(ct);
+                post.Content = PostWriteStage.Template(post, job, OrgSettings.FromJson(org.SettingsJson), org.Name);
+                (post.TextStatus, post.TextModel, post.TextPromptVersion) = (PostWorkStatus.Ready, PostWriteStage.TemplateModel, PostWriteStage.TemplateVersion);
+                break;
+            case PostTextMode.Ai:
+                post.TextStatus = PostWorkStatus.Pending; // the text already there stays until the AI's replaces it
+                break;
+            default:
+                post.TextStatus = PostWorkStatus.None;
+                break;
+        }
     }
 
     public async Task<PostResult> EditAsync(Guid jobId, Guid postId, string content, CancellationToken ct)
@@ -63,21 +91,33 @@ public sealed class JobPostService(AppDbContext db, ITenantContext tenant, IIdGe
         if (!post.Editable) return PostResult.Of(PostOutcome.NotEditable, "This post can no longer be changed.");
         post.Content = content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
         post.TextStatus = PostWorkStatus.Ready; // a person's text wins over a write still in flight
+        post.TextError = null;
         post.TextModel = null;
         post.TextPromptVersion = null;
         if (!await SaveAsync(ct)) return Changed;
         return new PostResult(PostOutcome.Ok, post);
     }
 
-    public async Task<PostResult> RegenerateAsync(Guid jobId, Guid postId, bool text, CancellationToken ct)
+    /// <summary>Writes the text again (<paramref name="text"/>: from the job's details or by the AI), or draws the image again.</summary>
+    public async Task<PostResult> RegenerateAsync(Guid jobId, Guid postId, PostTextMode text, CancellationToken ct)
     {
         var post = await FindAsync(jobId, postId, ct);
         if (post is null) return PostResult.Of(PostOutcome.NotFound);
         if (!post.Editable) return PostResult.Of(PostOutcome.NotEditable, "This post can no longer be changed.");
-        if (text) post.TextStatus = PostWorkStatus.Pending;
-        else post.ImageStatus = PostWorkStatus.Pending;
+        if (text == PostTextMode.None)
+        {
+            if (post.Kind != JobPostKind.Opening) return PostResult.Of(PostOutcome.NotEditable, "A \"position filled\" update has no image.");
+            post.ImageStatus = PostWorkStatus.Pending;
+        }
+        else
+        {
+            if (post.Kind != JobPostKind.Opening) return PostResult.Of(PostOutcome.NotEditable, "A \"position filled\" update keeps its short text.");
+            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == jobId, ct);
+            await SetTextAsync(post, job, text, ct);
+        }
         if (!await SaveAsync(ct)) return Changed;
-        await scheduler.EnqueueAsync(text ? PipelineKinds.PostWrite : PipelineKinds.PostRender, post.Id, PipelinePriority.Live, ct);
+        if (text == PostTextMode.None) await scheduler.EnqueueAsync(PipelineKinds.PostRender, post.Id, PipelinePriority.Live, ct);
+        else if (text == PostTextMode.Ai) await scheduler.EnqueueAsync(PipelineKinds.PostWrite, post.Id, PipelinePriority.Live, ct);
         return new PostResult(PostOutcome.Ok, post);
     }
 
