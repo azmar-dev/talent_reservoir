@@ -53,9 +53,9 @@ export function HelpSidebar() {
     <aside
       aria-labelledby="help-title"
       data-testid="help-sidebar"
-      className="fixed inset-y-0 end-0 z-40 flex w-full flex-col border-s border-border bg-background shadow-2xl sm:w-[min(50vw,38rem)]"
+      className="fixed inset-y-0 end-0 z-40 flex w-full flex-col border-s-2 border-primary/25 bg-muted shadow-2xl sm:w-[min(50vw,38rem)]"
     >
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex items-center gap-2 border-b border-border bg-background px-4 py-3">
         {stack.length > 1 && (
           <Button variant="ghost" size="sm" onClick={back} aria-label={t("help.back")}>
             <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />

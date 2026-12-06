@@ -112,7 +112,7 @@ export function Inline({ text, links }: { text: string; links: LinkHandler }) {
         if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
         if (part.startsWith("`") && part.endsWith("`"))
           return (
-            <code key={i} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">
+            <code key={i} className="rounded bg-background px-1 py-0.5 font-mono text-[0.85em]">
               {part.slice(1, -1)}
             </code>
           );
@@ -182,13 +182,13 @@ export function Blocks({ blocks, links }: { blocks: Block[]; links: LinkHandler 
       }
       case "note":
         return (
-          <p key={i} className="mt-3 rounded-md border-s-4 border-warning bg-muted/60 p-3">
+          <p key={i} className="mt-3 rounded-md border-s-4 border-warning bg-background/70 p-3">
             <Inline text={b.text} links={links} />
           </p>
         );
       case "code":
         return (
-          <pre key={i} dir="ltr" className="mt-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">
+          <pre key={i} dir="ltr" className="mt-2 overflow-x-auto rounded-md bg-background p-3 font-mono text-xs leading-relaxed">
             {b.text}
           </pre>
         );
