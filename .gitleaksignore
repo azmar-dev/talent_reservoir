@@ -1,0 +1,19 @@
+# Reviewed false positives (2026-12-06): synthetic test passwords, a fake LinkedIn app id in tests, parameter names,
+# a help sentence and the Meilisearch search-key UID (a public identifier; the key is derived from the master key).
+0f5f393e3dff2e8ca5b1f0cd4690783fe76ad74c:tests/e2e/tests/mail-sources.spec.ts:generic-api-key:12
+2651b022765a555459cd5af6e9448962bc29869f:tests/TalentReservoir.IntegrationTests/SocialTests.cs:linkedin-client-id:427
+2d43c6e8f12e6d43b11df5d91d252e8fcae0e4bd:tests/TalentReservoir.IntegrationTests/TestApi.cs:generic-api-key:26
+3f5fe993a806d7294127d11bd680f53ef7826347:web/src/help/en/guides/linkedin.md:linkedin-client-id:48
+4e1d1b58b04d27b98e2e8a466a7917c80f09cb69:tests/TalentReservoir.IntegrationTests/SocialTests.cs:linkedin-client-id:174
+6348557709b778492fdbd8f6cf297da8cd1883bf:tests/e2e/tests/account-lifecycle.spec.ts:generic-api-key:10
+6a5fef4b73767c5d9faad4c2e4294c3ebb5c21ac:src/TalentReservoir.Infrastructure/Social/SocialStages.cs:linkedin-client-id:171
+6a5fef4b73767c5d9faad4c2e4294c3ebb5c21ac:src/TalentReservoir.Infrastructure/Social/SocialStages.cs:linkedin-client-secret:397
+9f972f752138e7e83b91620ca5282da3636a7dca:tests/TalentReservoir.IntegrationTests/GreenMailFixture.cs:generic-api-key:20
+9f972f752138e7e83b91620ca5282da3636a7dca:tests/e2e/tests/mail-sources.spec.ts:generic-api-key:108
+c6d3d1467a4fed1a5889608690bbf0b86e9159bb:tests/e2e/tests/storage-erase.spec.ts:generic-api-key:11
+c94dfc7b3324dd02e3b8025a489d3535c7ba6979:tests/TalentReservoir.IntegrationTests/AdminTests.cs:generic-api-key:110
+c94dfc7b3324dd02e3b8025a489d3535c7ba6979:tests/TalentReservoir.IntegrationTests/AdminTests.cs:generic-api-key:119
+c94dfc7b3324dd02e3b8025a489d3535c7ba6979:tests/TalentReservoir.IntegrationTests/AuthFlowTests.cs:generic-api-key:341
+e5197de825c7cd1030197c652e255dd912871290:tests/e2e/tests/mail-sources.spec.ts:generic-api-key:57
+fbb9f104237819388957ae2b6c6468c047f97c6f:deploy/scripts/gen-secrets.sh:generic-api-key:23
+fbb9f104237819388957ae2b6c6468c047f97c6f:src/TalentReservoir.Infrastructure/Search/MeiliClient.cs:generic-api-key:26

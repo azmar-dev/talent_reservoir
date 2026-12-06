@@ -1,6 +1,7 @@
 {
   "name": "@talent-reservoir/openapi-gen",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "Generates src/api/schema.gen.ts from src/api/openapi.json. Separate package because openapi-typescript needs the TypeScript 5 JS API; the app builds with TypeScript 7.",
   "devDependencies": {
     "openapi-typescript": "7.13.0",

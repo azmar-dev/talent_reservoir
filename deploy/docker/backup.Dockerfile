@@ -5,6 +5,10 @@ FROM ${PG_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends age rclone ca-certificates \
  && rm -rf /var/lib/apt/lists/*
+# Free software (ADR 0023): the license and third-party notices travel with the image.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.title="talent-reservoir-backup"
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 COPY deploy/backup/ /usr/local/lib/talent-reservoir-backup/
 RUN chmod 0555 /usr/local/lib/talent-reservoir-backup/*.sh
 USER 10001:10001

@@ -47,6 +47,9 @@ public sealed class TalentReservoirSettings
     /// </summary>
     public string? PublicOrgSlug { get; init; }
     public bool PublicUrlConfigured { get; init; }
+
+    /// <summary>Where users get this deployment's source (AGPL-3.0 §13, ADR 0023): TALENT_RESERVOIR_SOURCE_URL.</summary>
+    public Uri SourceUrl { get; init; } = new(Domain.ProductInfo.DefaultSourceUrl);
     public IReadOnlyList<System.Net.IPNetwork> AllowedNetworks { get; init; } = [];
     public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
     public SmtpSettings? Smtp { get; init; }
@@ -143,6 +146,8 @@ public sealed class TalentReservoirSettings
             PublicOrgSlug = Get("PUBLIC_ORG") is { Length: > 0 } slug ? slug : null,
             PublicUrl = Get("PUBLIC_URL") is { Length: > 0 } pub ? new Uri(pub.TrimEnd('/') + "/") : new Uri("http://127.0.0.1:8480/"),
             PublicUrlConfigured = !string.IsNullOrWhiteSpace(Get("PUBLIC_URL")),
+            SourceUrl = Uri.TryCreate(Get("SOURCE_URL"), UriKind.Absolute, out var source) && source.Scheme is "https" or "http"
+                ? source : new Uri(Domain.ProductInfo.DefaultSourceUrl),
             AllowedNetworks = SplitList(Get("ALLOWED_NETWORKS")).Select(System.Net.IPNetwork.Parse).ToList(),
             KnownProxies = SplitList(Get("KNOWN_PROXIES")).Select(System.Net.IPAddress.Parse).ToList(),
             EmailTransport = (Get("EMAIL_TRANSPORT") ?? "none").ToLowerInvariant(),

@@ -52,11 +52,14 @@ public sealed class ApiTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
-    public async Task System_info_returns_product_name()
+    public async Task System_info_returns_product_name_license_and_source()
     {
         using var client = _api.Client();
         var info = await client.GetJsonAsync("/api/system/info");
         Assert.Equal(TalentReservoir.Domain.ProductInfo.Name, info.GetProperty("product").GetString());
+        // AGPL-3.0 §13 (ADR 0023): every user, signed in or not, is offered the source.
+        Assert.Equal("AGPL-3.0-or-later", info.GetProperty("license").GetString());
+        Assert.StartsWith("https://", info.GetProperty("sourceUrl").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

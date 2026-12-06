@@ -76,7 +76,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Product name, version and environment. */
+        /** Product name, version, environment, license and source address. */
         get: operations["GetSystemInfo"];
         put?: never;
         post?: never;
@@ -3688,6 +3688,8 @@ export interface components {
             product: string;
             version: string;
             environment: string;
+            license: string;
+            sourceUrl: string;
         };
         TextHit: {
             /** Format: uuid */

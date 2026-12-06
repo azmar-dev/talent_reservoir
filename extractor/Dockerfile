@@ -21,6 +21,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10002 extractor \
  && useradd --uid 10002 --gid 10002 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin extractor
+# Free software (ADR 0023): the license and third-party notices travel with the image.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.title="talent-reservoir-extractor"
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 WORKDIR /app
 COPY --from=build /app /app
 ENV PATH="/app/.venv/bin:$PATH" \

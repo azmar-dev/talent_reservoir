@@ -1475,5 +1475,10 @@
     "back": "Back",
     "guide": "Step-by-step guide",
     "missing": "No help for this yet"
+  },
+  "legal": {
+    "freeSoftware": "{{product}} is free software with no warranty, under the",
+    "license": "GNU AGPL-3.0",
+    "source": "Source code"
   }
 }

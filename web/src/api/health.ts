@@ -19,6 +19,10 @@ export interface SystemInfo {
   product: string;
   version: string;
   environment: string;
+  /** SPDX id of the product's license (ADR 0023). */
+  license: string;
+  /** Where this deployment's source is published (AGPL-3.0 §13). */
+  sourceUrl: string;
 }
 
 /** /health/ready answers 503 with a full report when something is down, so both 200 and 503 carry data. */

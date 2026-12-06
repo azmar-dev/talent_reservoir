@@ -64,6 +64,41 @@ jobs:
       - name: pip-audit
         run: uv export --frozen --no-dev --no-hashes > requirements.txt && uvx pip-audit==2.10.1 -r requirements.txt
 
+  licenses:
+    # THIRD_PARTY_NOTICES.md must list what actually ships (ADR 0023).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.12"
+      - run: dotnet restore TalentReservoir.sln
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: uv sync --frozen --no-dev
+        working-directory: extractor
+      - name: Third-party notices are up to date
+        run: python3 tools/third_party_notices.py --check
+
+  secrets:
+    # The whole history is public (ADR 0023): no secret may ever be committed. Reviewed false positives: .gitleaksignore.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: docker run --rm --network none -v "$PWD":/repo:ro zricethezav/gitleaks:v8.28.0 git /repo --redact --no-banner
+
   images:
     runs-on: ubuntu-24.04
     needs: [dotnet, web, extractor]

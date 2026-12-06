@@ -118,7 +118,7 @@
         "tags": [
           "System"
         ],
-        "summary": "Product name, version and environment.",
+        "summary": "Product name, version, environment, license and source address.",
         "operationId": "GetSystemInfo",
         "responses": {
           "200": {
@@ -11669,7 +11669,9 @@
         "required": [
           "product",
           "version",
-          "environment"
+          "environment",
+          "license",
+          "sourceUrl"
         ],
         "type": "object",
         "properties": {
@@ -11680,6 +11682,12 @@
             "type": "string"
           },
           "environment": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "sourceUrl": {
             "type": "string"
           }
         }

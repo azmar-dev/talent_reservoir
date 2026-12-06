@@ -2,6 +2,7 @@
 name = "talent-reservoir-extractor"
 version = "0.1.0"
 description = "Sandboxed document extraction sidecar (untrusted files are parsed only here)."
+license = { text = "AGPL-3.0-or-later" }
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.120",

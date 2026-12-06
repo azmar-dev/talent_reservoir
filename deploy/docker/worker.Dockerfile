@@ -20,6 +20,10 @@ RUN dotnet publish src/TalentReservoir.Worker/TalentReservoir.Worker.csproj -c R
 
 # aspnet runtime (not runtime): Infrastructure uses ASP.NET Data Protection and health check types.
 FROM ${RUNTIME_IMAGE}
+# Free software (ADR 0023): the license and third-party notices travel with the image.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.title="talent-reservoir-worker"
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 WORKDIR /app
 COPY --from=build /app ./
 ENV DOTNET_gcServer=0 DOTNET_NOLOGO=1

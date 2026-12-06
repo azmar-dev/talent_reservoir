@@ -7,6 +7,7 @@ import { StepUpProvider } from "@/components/step-up";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { PageHelpButton } from "@/help/help-sidebar";
+import { SourceNotice } from "@/components/source-notice";
 
 /** Every page behind sign-in. Unenrolled users can only finish authenticator setup (doc 06 §1). */
 export const Route = createFileRoute("/_app")({
@@ -132,6 +133,9 @@ function AppLayout() {
         <main id="main" className="mx-auto max-w-6xl px-6 py-8">
           <Outlet />
         </main>
+        <footer className="mx-auto max-w-6xl px-6 pb-6">
+          <SourceNotice />
+        </footer>
       </div>
     </StepUpProvider>
   );

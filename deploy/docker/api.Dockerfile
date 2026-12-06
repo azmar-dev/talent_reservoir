@@ -32,6 +32,10 @@ RUN dotnet publish src/TalentReservoir.Api/TalentReservoir.Api.csproj -c Release
 COPY --from=web /web/dist/ /app/wwwroot/
 
 FROM ${RUNTIME_IMAGE}
+# Free software (ADR 0023): the license and third-party notices travel with the image.
+LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.title="talent-reservoir-api"
+COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 WORKDIR /app
 COPY --from=build /app ./
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080 \
