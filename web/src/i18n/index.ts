@@ -8,6 +8,8 @@ void i18n.use(initReactI18next).init({
   lng: "en",
   fallbackLng: "en",
   interpolation: { escapeValue: false },
+  // One namespace only: a ":" in a key (sort values such as "last_seen_at:desc") is part of the key, not a namespace.
+  nsSeparator: false,
 });
 
 export default i18n;

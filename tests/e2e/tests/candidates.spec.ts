@@ -21,6 +21,11 @@ test("an admin searches the reservoir, filters, opens a CV, works an application
   await expect(summary).toHaveText(/^\d+ results? in \d+ ms$/, { timeout: 30_000 });
   await expect.poll(async () => Number((await summary.textContent())?.split(" ")[0]), { timeout: 60_000 }).toBeGreaterThanOrEqual(60);
 
+  // Sort choices read as words (a ":" in their keys once showed "desc" for each).
+  const sortOptions = await page.locator('select[id$="-sort"]').locator("option").allTextContents();
+  expect(sortOptions).toContain("Last seen");
+  expect(sortOptions).not.toContain("desc");
+
   // Search as you type: results follow the keystrokes without a visible lag (doc 10 Phase 8).
   const box = page.getByLabel("Search candidates");
   const before = await summary.textContent();
