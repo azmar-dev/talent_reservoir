@@ -31,9 +31,12 @@ All sources are **read-only**. Admins add, edit, test and enable sources in the 
 
 ### 1.3 Generic IMAP (MailKit)
 
-- TLS required (993 or STARTTLS). Auth via XOAUTH2 when possible, otherwise app password.
-- State is `UIDVALIDITY` plus the last processed `UID`. If UIDVALIDITY changes, rescan and rely on DB uniqueness to skip already-seen messages (`internet_message_id`).
-- Optional IDLE for near-real-time, with polling fallback.
+- TLS required (993, or STARTTLS on 143; a server without STARTTLS fails rather than sending the password in the clear). **App password only** (ADR 0022): XOAUTH2/OAUTHBEARER are removed before authenticating; Outlook.com, which now needs OAuth, is not supported.
+- Server certificates must validate normally, or match a SHA-256 fingerprint an admin pinned (step-up, audited; for Proton Mail Bridge or an internal CA). A failed test stores the seen fingerprint so the UI can offer it.
+- Only public addresses on ports 993/143, resolved once and connected by IP (no DNS rebinding); private/internal hosts only if listed in `TALENT_RESERVOIR_IMAP_PRIVATE_HOSTS` (`host` for 993/143, `host:port` for one other port; ADR 0022). Every server call has a 5-minute deadline.
+- State is `UIDVALIDITY` plus the last processed `UID`; the provider message id is `tag:uidvalidity:uid`, the tag a hash of server, user and folder. If UIDVALIDITY changes, rescan from UID 1; stored rows of the same source read under other numbers are found by Message-ID and sender and their provider id is updated, so nothing is duplicated. During that rescan, mail without a Message-ID received before the last read is skipped. A new host or user name starts the source from scratch, like a new address.
+- No IDLE (ADR 0022): polling at the normal interval.
+- Structure comes from `ENVELOPE` + `BODYSTRUCTURE`; the preview is the first 4 KB of the text part (`BODY.PEEK[n]<0.4096>`, decoded); attachments are fetched by part section. Nothing parses MIME (rule 1); attached emails count to depth 2.
 - **Read-only (rule 6):** open folders with `EXAMINE` (read-only select), never `SELECT`. Fetch bodies and attachments with `BODY.PEEK[...]` only; a plain `BODY[]` fetch sets `\Seen`. Never call `STORE`, `COPY`, `MOVE`, `EXPUNGE`. An integration test (GreenMail) asserts that flags are unchanged after a sync.
 
 ### 1.4 Message handling

@@ -75,7 +75,10 @@ mail_sources
   id, org_id, name (unique per org), kind: Graph | Gmail | Imap,
   address citext, enabled bool,
   tenant_id, client_id                  -- non-secret provider ids (plain, so the API never decrypts, ADR 0009); Gmail: service-account email or OAuth client id
-  auth_method: AppCredentials | ServiceAccount | OAuthConsent   -- ADR 0019
+  auth_method: AppCredentials | ServiceAccount | OAuthConsent | Password   -- ADR 0019, 0022
+  imap_host, imap_port (1..65535), imap_security: Tls | StartTls, imap_username   -- IMAP only (ADR 0022); check: an Imap source has host, port and security
+  imap_certificate_pin varchar(64) null    -- admin-trusted server certificate SHA-256 (hex), step-up + audited
+  imap_seen_certificate varchar(64) null   -- fingerprint of the untrusted certificate the last test met (offered for trust)
   auth_state_hash, auth_state_expires_at, auth_state_user_id, auth_pending_encrypted   -- a Google consent in progress (single-use state; PKCE verifier + code, encrypted)
   config_encrypted bytea                -- client secret / certificate OR oauth refresh token OR imap password (Data Protection; decrypted in the Worker only)
   credential_summary text               -- non-secret description shown in the UI

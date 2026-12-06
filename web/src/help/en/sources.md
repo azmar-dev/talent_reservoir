@@ -6,7 +6,7 @@ Access is **read-only**. {{product}} never deletes, moves, flags or marks messag
 
 ![A mail source: (1) Test connection, then (2) Enable](/help/screens/sources-list.png)
 
-Setting up a Microsoft 365 mailbox takes a Microsoft 365 administrator about 30 minutes. Follow the [Microsoft 365 mailbox guide](guide:m365-graph) step by step. For Gmail or Google Workspace, follow the [Gmail mailbox guide](guide:gmail).
+Setting up a Microsoft 365 mailbox takes a Microsoft 365 administrator about 30 minutes. Follow the [Microsoft 365 mailbox guide](guide:m365-graph) step by step. For Gmail or Google Workspace, follow the [Gmail mailbox guide](guide:gmail). For any other provider (Yahoo, Zoho, Fastmail, Proton Mail, your own mail server), follow the [IMAP mailbox guide](guide:imap).
 
 ![How the mailbox connection works](/help/diagrams/m365-flow.svg)
 
@@ -16,6 +16,7 @@ Where the mailbox lives. It cannot be changed after the source is created; add a
 
 - **Microsoft 365**: an Exchange Online mailbox (work or school account). See the [Microsoft 365 mailbox guide](guide:m365-graph).
 - **Gmail (Google)**: a Google Workspace mailbox or a personal Gmail account. See the [Gmail mailbox guide](guide:gmail).
+- **IMAP (other providers)**: any mailbox that offers IMAP with an app password: Yahoo, Zoho, Fastmail, Proton Mail (through Proton Mail Bridge), or your own mail server. See the [IMAP mailbox guide](guide:imap).
 
 ## Name {#name}
 
@@ -148,6 +149,41 @@ The link is valid for 15 minutes and works once. The test fails if a different G
 ## Address after allowing access {#googleReturnUrl}
 
 The address the browser shows after you allowed access on Google's page, for example `http://127.0.0.1/?state=…&code=…&scope=…`. Paste all of it. It holds a one-time code that only works together with the connection you started here, and only for 15 minutes.
+
+## IMAP server {#imapServer}
+
+How {{product}} reaches an IMAP mailbox. The connection is always encrypted (TLS or STARTTLS). {{product}} opens the folder read-only: it never marks messages as read, flags, moves or deletes them. Changing any of these settings asks you to confirm it's you, and the source must pass a new connection test.
+
+## Provider {#imapPreset}
+
+Fills in the server, port and security for a common provider. You can still change them. **Outlook.com** no longer accepts app passwords for IMAP, so it cannot connect this way. **Proton Mail** works only through Proton Mail Bridge, which the server owner runs beside {{product}} (see the [IMAP mailbox guide](guide:imap)).
+
+## Server {#imapHost}
+
+The IMAP server's host name, for example `imap.mail.yahoo.com`. For safety, {{product}} only connects to public internet addresses. A server on your own network (an office mail server, or Proton Mail Bridge) works only after the server owner lists it in `TALENT_RESERVOIR_IMAP_PRIVATE_HOSTS`, with its port if that is not 993 or 143.
+
+## Port {#imapPort}
+
+Usually **993** (TLS). Some servers use **143** with STARTTLS. Other ports work only for a host the server owner has listed with that port (Proton Mail Bridge: `protonmail-bridge:1143`).
+
+## Security {#imapSecurity}
+
+- **TLS (993):** encrypted from the first byte. Use this when the provider offers it.
+- **STARTTLS (143):** the connection starts plain and is upgraded before anything is sent. If the server does not offer the upgrade, the test fails rather than sending the password unencrypted.
+
+## User name {#imapUsername}
+
+The name to sign in with. Leave it empty when it is the mailbox address, as it is for most providers.
+
+## App password {#imapPassword}
+
+A password made only for {{product}}, created in the mailbox's account security settings (Yahoo, Zoho, Fastmail and Gmail call it an *app password*; Proton Mail Bridge shows its own *mailbox password*). It is stored encrypted, is only read by the Worker, and is never shown again. When you edit the source, leave it empty to keep the stored one.
+
+## Trusted certificate {#certificatePin}
+
+Normal providers have certificates your server already trusts: leave this empty.
+
+A server with its own certificate (Proton Mail Bridge always has one, as do some office mail servers) fails the test with *"The server's certificate is not trusted"* and shows the certificate's **SHA-256 fingerprint**. Check that fingerprint with whoever runs that server, then choose **Trust this certificate…**. From then on, {{product}} accepts that one certificate for this source and no other. If the server's certificate later changes, the source stops and shows the new fingerprint, so nobody can quietly put another server in its place. Trusting a certificate asks you to confirm it's you and is recorded in the audit log.
 
 ## Change the app registration or credential {#changeCredentials}
 

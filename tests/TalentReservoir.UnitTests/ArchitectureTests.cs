@@ -86,6 +86,31 @@ public class ArchitectureTests
             .ToList();
 
     /// <summary>
+    /// Rule 6 and rule 1 for IMAP (ADR 0022): the mail-source code never writes to a mailbox (STORE, COPY, MOVE,
+    /// EXPUNGE, APPEND, folder changes, read-write SELECT) and never parses MIME (whole messages or body parts).
+    /// </summary>
+    [Fact]
+    public void Mail_sources_never_write_to_a_mailbox_or_parse_mime()
+    {
+        // Every source file that uses MailKit (review L7). Within these files the generic names (Append, Create,
+        // Delete, CopyTo…) are forbidden in both forms; Create and Replace only on a plain receiver (not the result of a
+        // call, such as a compiled regex), and DecoderFilter.Create is allowed.
+        var forbidden = new Regex(
+            @"\.(AddFlags|RemoveFlags|SetFlags|Store|Expunge|Subscribe|Unsubscribe|AddLabels|RemoveLabels|SetLabels|GetMessage|GetBodyPart|SetAnnotations|SetKeywords|AddKeywords|RemoveKeywords|Append|Delete|Rename|MoveTo|CopyTo|Sort)(Async)?\s*\("
+            + @"|(?<![)\]]|DecoderFilter)\.(Create|Replace)(Async)?\s*\("
+            + @"|\.OpenAsync\s*\((?!\s*FolderAccess\.ReadOnly\b)|\.Open\s*\((?!\s*FolderAccess\.ReadOnly\b)"
+            + @"|FolderAccess\.ReadWrite|\(FolderAccess\)|\bMimeParser\b|\bMimeMessage\.Load|\bMimeEntity\.Load", RegexOptions.Compiled);
+        var offenders = SourceFiles()
+            .Where(f => File.ReadAllText(f).Contains("using MailKit", StringComparison.Ordinal))
+            .SelectMany(f => File.ReadAllLines(f).Select((line, i) => (f, line, i)))
+            .Where(x => !x.line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+            .Where(x => forbidden.IsMatch(x.line))
+            .Select(x => $"{Path.GetRelativePath(RepoRoot(), x.f)}:{x.i + 1}")
+            .ToList();
+        Assert.True(offenders.Count == 0, "Mailbox write or MIME parsing in mail-source code: " + string.Join(", ", offenders));
+    }
+
+    /// <summary>
     /// ADR 0003: the API never contacts a mail provider and never decrypts mail credentials; both happen in the Worker.
     /// </summary>
     [Fact]

@@ -357,7 +357,7 @@
       "kinds": {
         "Graph": "Microsoft 365",
         "Gmail": "Gmail (Google)",
-        "Imap": "IMAP"
+        "Imap": "IMAP (other providers)"
       },
       "enabled": "Enabled",
       "disabled": "Disabled",
@@ -452,7 +452,42 @@
       "googleSteps": "A Google page opened in a new tab. Sign in with the mailbox's Google account and allow read-only access. The browser then lands on a page that does not load ({{redirect}}/…). That is expected: copy the whole address from the address bar and paste it below.",
       "googleOpenAgain": "Open the Google page again",
       "googleReturnUrl": "Address after allowing access",
-      "googleFinish": "Finish connecting"
+      "googleFinish": "Finish connecting",
+      "imapServer": "IMAP server",
+      "imapServerHint": "Use an app password made for this purpose, not the account's own password. The connection is always encrypted.",
+      "imapPreset": "Provider",
+      "presets": {
+        "custom": "Other (enter the server)",
+        "gmail": "Gmail (app password)",
+        "outlook": "Outlook.com",
+        "yahoo": "Yahoo Mail",
+        "zoho": "Zoho Mail",
+        "fastmail": "Fastmail",
+        "proton": "Proton Mail (Bridge)"
+      },
+      "presetNotes": {
+        "gmail": "Needs 2-Step Verification and an app password. For Google Workspace, the Gmail mailbox type is better.",
+        "outlook": "Outlook.com no longer accepts app passwords for IMAP, so this will not connect. Use a Microsoft 365 mailbox, or another provider.",
+        "proton": "Needs Proton Mail Bridge running beside the app. The server owner must allow its host; see the IMAP guide."
+      },
+      "imapHost": "Server",
+      "imapPort": "Port",
+      "imapSecurity": "Security",
+      "securities": {
+        "Tls": "TLS (993)",
+        "StartTls": "STARTTLS (143)"
+      },
+      "imapUsername": "User name",
+      "imapUsernameHint": "Leave empty when it is the mailbox address.",
+      "imapPassword": "App password",
+      "imapPasswordHint": "Create it in the mailbox's account settings. It is stored encrypted and never shown again.",
+      "certificatePin": "Trusted certificate (SHA-256)",
+      "certificatePinHint": "Only for a server with its own certificate, such as Proton Mail Bridge. Leave empty for normal providers.",
+      "seenCertificate": "The server's certificate is not trusted. Its SHA-256 fingerprint:",
+      "trustCertificate": "Trust this certificate…",
+      "hostInvalid": "Enter the server's host name, for example imap.example.com.",
+      "portInvalid": "Enter a port number (usually 993).",
+      "pinInvalid": "Paste the 64-character SHA-256 fingerprint (colons are fine)."
     },
     "pipeline": {
       "title": "Pipeline",

@@ -7165,6 +7165,16 @@
                 "$ref": "#/components/schemas/GmailCredentialsRequest"
               }
             ]
+          },
+          "imap": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImapSettingsRequest"
+              }
+            ]
           }
         }
       },
@@ -8072,6 +8082,102 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "ImapSecurity": {
+        "enum": [
+          "Tls",
+          "StartTls"
+        ]
+      },
+      "ImapSettingsRequest": {
+        "required": [
+          "host",
+          "port",
+          "security",
+          "username",
+          "password",
+          "certificatePin"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "security": {
+            "$ref": "#/components/schemas/ImapSecurity"
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ImapView": {
+        "required": [
+          "host",
+          "port",
+          "security",
+          "username",
+          "certificatePin",
+          "seenCertificate"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "security": {
+            "$ref": "#/components/schemas/ImapSecurity"
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "certificatePin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seenCertificate": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9046,7 +9152,8 @@
         "enum": [
           "AppCredentials",
           "ServiceAccount",
-          "OAuthConsent"
+          "OAuthConsent",
+          "Password"
         ]
       },
       "MailMessageRow": {
@@ -9316,6 +9423,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "imap": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImapView"
+              }
+            ]
           }
         }
       },
@@ -11778,6 +11895,16 @@
               },
               {
                 "$ref": "#/components/schemas/GmailCredentialsRequest"
+              }
+            ]
+          },
+          "imap": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ImapSettingsRequest"
               }
             ]
           }

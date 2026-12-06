@@ -27,9 +27,16 @@ public interface IMailSource
 }
 
 /// <summary>A source's decrypted settings. Never logged (it holds credentials).</summary>
-public sealed record MailSourceConfig(Guid SourceId, MailSourceKind Kind, string Address, string Folder, MailCredentials Credentials)
+public sealed record MailSourceConfig(Guid SourceId, MailSourceKind Kind, string Address, string Folder, MailCredentials Credentials,
+    ImapServer? Imap = null)
 {
     public override string ToString() => $"MailSourceConfig {{ SourceId = {SourceId}, Kind = {Kind} }}";
+}
+
+/// <summary>An IMAP server (ADR 0022). <see cref="CertificatePin"/>: SHA-256 (hex) of the one certificate to accept, or null.</summary>
+public sealed record ImapServer(string Host, int Port, ImapSecurity Security, string Username, string? CertificatePin)
+{
+    public override string ToString() => $"ImapServer {{ Host = {Host}, Port = {Port}, Security = {Security} }}"; // no user name (rule 9)
 }
 
 /// <summary>
@@ -54,6 +61,9 @@ public sealed record MailCredentials
     /// <summary>Google OAuth consent: the refresh token. ClientId/ClientSecret are the OAuth client's.</summary>
     public string? RefreshToken { get; init; }
 
+    /// <summary>IMAP: the (app) password.</summary>
+    public string? Password { get; init; }
+
     public override string ToString() => "MailCredentials { *** }";
 }
 
@@ -66,6 +76,7 @@ public sealed record MailSecret
     public string? PrivateKeyPem { get; init; }
     public string? PrivateKeyId { get; init; }
     public string? RefreshToken { get; init; }
+    public string? Password { get; init; }
 
     public override string ToString() => "MailSecret { *** }";
 }
@@ -104,13 +115,14 @@ public sealed record RemoteAttachment(string Id, string Name, string? ContentTyp
     public override string ToString() => $"RemoteAttachment {{ Id = {Id}, Size = {Size} }}";
 }
 
-public sealed record ConnectionTestResult(bool Ok, string Message);
+/// <param name="UntrustedCertificate">IMAP: SHA-256 of a server certificate the system does not trust, so the admin can pin it.</param>
+public sealed record ConnectionTestResult(bool Ok, string Message, string? UntrustedCertificate = null);
 
 /// <summary>
 /// A failure with a message that is safe to show to admins and store in <c>last_error</c> (no secrets, no
 /// message content). <see cref="Permanent"/> errors (bad credentials, missing mailbox) need an admin to act.
 /// </summary>
-public sealed class MailSourceException(string safeMessage, bool permanent = false, Exception? inner = null) : Exception(safeMessage, inner)
+public class MailSourceException(string safeMessage, bool permanent = false, Exception? inner = null) : Exception(safeMessage, inner)
 {
     public bool Permanent { get; } = permanent;
 }

@@ -59,6 +59,9 @@ public sealed class TalentReservoirSettings
     /// <summary>Google endpoints for Gmail sources (ADR 0019). Server config only; tests point them at a fake.</summary>
     public Mail.GoogleApiSettings Google { get; init; } = Mail.GoogleApiSettings.Default;
 
+    /// <summary>IMAP hosts allowed although private or internal (TALENT_RESERVOIR_IMAP_PRIVATE_HOSTS, ADR 0022).</summary>
+    public Mail.ImapSettings Imap { get; init; } = Mail.ImapSettings.Default;
+
     /// <summary>Facebook and LinkedIn endpoints and versions (doc 07, ADR 0017). Server config only; tests point them at fakes.</summary>
     public SocialSettings Social { get; init; } = new();
 
@@ -114,6 +117,7 @@ public sealed class TalentReservoirSettings
             HealthStaleAfter = int.TryParse(Get("HEALTH_STALE_SECONDS"), out var s) ? TimeSpan.FromSeconds(s) : TimeSpan.FromSeconds(90),
             GraphApiUrl = Get("GRAPH_URL") is { Length: > 0 } graphUrl ? new Uri(graphUrl.TrimEnd('/') + "/") : new Uri("https://graph.microsoft.com/v1.0/"),
             GraphLoginUrl = Get("GRAPH_LOGIN_URL") is { Length: > 0 } loginUrl ? new Uri(loginUrl.TrimEnd('/') + "/") : new Uri("https://login.microsoftonline.com/"),
+            Imap = Mail.ImapSettings.Parse(Get("IMAP_PRIVATE_HOSTS")),
             Google = new Mail.GoogleApiSettings(
                 Get("GMAIL_URL") is { Length: > 0 } gmailUrl ? new Uri(gmailUrl.TrimEnd('/') + "/") : Mail.GoogleApiSettings.Default.GmailBase,
                 Get("GOOGLE_TOKEN_URL") is { Length: > 0 } gTok ? new Uri(gTok) : Mail.GoogleApiSettings.Default.TokenUrl,

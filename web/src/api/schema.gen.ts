@@ -2625,6 +2625,7 @@ export interface components {
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
             gmail?: null | components["schemas"]["GmailCredentialsRequest"];
+            imap?: null | components["schemas"]["ImapSettingsRequest"];
         };
         CreatePostRequest: {
             channel: string;
@@ -2835,6 +2836,26 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        /** @enum {unknown} */
+        ImapSecurity: "Tls" | "StartTls";
+        ImapSettingsRequest: {
+            host: string;
+            /** Format: int32 */
+            port: number | string;
+            security: components["schemas"]["ImapSecurity"];
+            username: null | string;
+            password: null | string;
+            certificatePin: null | string;
+        };
+        ImapView: {
+            host: string;
+            /** Format: int32 */
+            port: number | string;
+            security: components["schemas"]["ImapSecurity"];
+            username: null | string;
+            certificatePin: null | string;
+            seenCertificate: null | string;
         };
         InboxPage: {
             rows: components["schemas"]["InboxRow"][];
@@ -3061,7 +3082,7 @@ export interface components {
         /** @enum {unknown} */
         LoginStatus: "SignedIn" | "TwoFactorRequired" | "EnrolmentRequired";
         /** @enum {unknown} */
-        MailAuthMethod: "AppCredentials" | "ServiceAccount" | "OAuthConsent";
+        MailAuthMethod: "AppCredentials" | "ServiceAccount" | "OAuthConsent" | "Password";
         MailMessageRow: {
             /** Format: uuid */
             id: string;
@@ -3125,6 +3146,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            imap?: null | components["schemas"]["ImapView"];
         };
         MapRequest: {
             keys: string[];
@@ -3720,6 +3742,7 @@ export interface components {
             mode: components["schemas"]["MailSourceMode"];
             credentials: null | components["schemas"]["GraphCredentialsRequest"];
             gmail?: null | components["schemas"]["GmailCredentialsRequest"];
+            imap?: null | components["schemas"]["ImapSettingsRequest"];
         };
         UserSummary: {
             /** Format: uuid */

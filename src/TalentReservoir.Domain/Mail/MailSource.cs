@@ -27,6 +27,27 @@ public sealed class MailSource : IOrgScoped, IAuditedEntity
     public string? TenantId { get; set; }
     public string? ClientId { get; set; }
 
+    /// <summary>IMAP (ADR 0022): server host name or address, port and TLS mode. Null for other kinds.</summary>
+    public string? ImapHost { get; set; }
+    public int? ImapPort { get; set; }
+    public ImapSecurity? ImapSecurity { get; set; }
+
+    /// <summary>IMAP sign-in name when it differs from <see cref="Address"/> (null: the address).</summary>
+    public string? ImapUsername { get; set; }
+
+    /// <summary>
+    /// IMAP: SHA-256 of a server certificate the admin chose to trust (self-signed, or an internal CA), uppercase hex.
+    /// When set, only that exact certificate is accepted; when null, the system's trust applies.
+    /// </summary>
+    public string? ImapCertificatePin { get; set; }
+
+    /// <summary>IMAP: the SHA-256 of the certificate the server presented when the last test failed on trust, for the UI.</summary>
+    public string? ImapSeenCertificate { get; set; }
+
+    public const int MaxHostLength = 253;
+    public const int MaxUsernameLength = 255;
+    public const int FingerprintLength = 64;
+
     /// <summary>How the source signs in (Graph: app credentials; Gmail: service account or OAuth consent).</summary>
     public MailAuthMethod AuthMethod { get; set; } = MailAuthMethod.AppCredentials;
 
@@ -112,6 +133,13 @@ public enum MailSourceKind
     Imap,
 }
 
+/// <summary>How an IMAP connection is secured: TLS from the start (port 993) or STARTTLS (port 143). Never plain.</summary>
+public enum ImapSecurity
+{
+    Tls,
+    StartTls,
+}
+
 /// <summary>How a mail source authenticates (doc 03 §1).</summary>
 public enum MailAuthMethod
 {
@@ -123,6 +151,9 @@ public enum MailAuthMethod
 
     /// <summary>Google OAuth consent given once by an admin; a refresh token is kept (personal Gmail, or Workspace).</summary>
     OAuthConsent,
+
+    /// <summary>IMAP user name and (app) password.</summary>
+    Password,
 }
 
 /// <summary>Which messages to take, relative to <see cref="MailSource.BackfillBefore"/>.</summary>

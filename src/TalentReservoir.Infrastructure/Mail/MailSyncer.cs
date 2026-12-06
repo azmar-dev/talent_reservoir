@@ -110,6 +110,9 @@ public sealed partial class MailSyncer(
         var known = providerIds.Count == 0 ? [] : await db.MailMessages.AsNoTracking()
             .Where(m => m.SourceId == source.Id && providerIds.Contains(m.ProviderMessageId)).Select(m => m.ProviderMessageId).ToListAsync(ct);
         var fresh = candidates.Where(m => !known.Contains(m.ProviderMessageId, StringComparer.Ordinal)).ToList();
+        List<(Guid Id, string ProviderMessageId)> renumbered = [];
+        if (source.Kind == MailSourceKind.Imap && fresh.Count > 0)
+            (fresh, renumbered) = await RenumberedAsync(source, fresh, ct);
         // Emails of an erased candidate stay in the read-only mailbox (rule 6): never take them in again (doc 06 §8).
         if (fresh.Count > 0)
         {
@@ -208,14 +211,61 @@ public sealed partial class MailSyncer(
         catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
         {
             // Something in one message was refused: store the rest one by one, then move on (review H1).
-            return await StoreOneByOneAsync(source, batch.NextState, added, jobs, ct);
+            return await StoreOneByOneAsync(source, batch.NextState, added, jobs, renumbered, ct);
         }
     }
 
+    /// <summary>
+    /// IMAP (ADR 0022): when the server renumbers a folder (a new UIDVALIDITY), the rescan meets mail it already has under
+    /// new UIDs. A stored message of this source with the same Message-ID and sender is that message: it keeps its row
+    /// and takes the new id (so attachment downloads still find it), and nothing is stored twice.
+    /// </summary>
+    private async Task<(List<RemoteMessage> Fresh, List<(Guid Id, string ProviderMessageId)> Moved)> RenumberedAsync(
+        MailSource source, List<RemoteMessage> fresh, CancellationToken ct)
+    {
+        var internetIds = fresh.Select(m => m.InternetMessageId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        if (internetIds.Count == 0) return (fresh, []);
+        var stored = await db.MailMessages
+            .Where(m => m.SourceId == source.Id && m.InternetMessageId != null && internetIds.Contains(m.InternetMessageId))
+            .ToListAsync(ct);
+        if (stored.Count == 0) return (fresh, []);
+        var byKey = stored.GroupBy(m => CopyKey(m.InternetMessageId!, m.FromAddress), StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.OrderBy(m => m.CreatedAt).ToList(), StringComparer.Ordinal);
+        var rest = new List<RemoteMessage>();
+        var renumbered = new List<(Guid, string)>();
+        foreach (var m in fresh)
+        {
+            var key = m.InternetMessageId is { } imid ? CopyKey(imid, MailText.Clean(m.FromAddress, MailMessage.MaxAddressLength)) : null;
+            // Only a row read under other numbers (another UIDVALIDITY, server or folder) is this message renumbered. A row
+            // under the current numbers is a different delivery that reuses the Message-ID: it keeps its id, and the new
+            // one is stored (review M1).
+            var numbers = Numbers(m.ProviderMessageId);
+            var match = key is not null && byKey.TryGetValue(key, out var rows)
+                ? rows.FirstOrDefault(r => Numbers(r.ProviderMessageId) != numbers) : null;
+            if (match is not null && numbers is not null)
+            {
+                match.ProviderMessageId = m.ProviderMessageId; // saved with the page
+                renumbered.Add((match.Id, m.ProviderMessageId));
+                byKey[key!].Remove(match);
+            }
+            else rest.Add(m);
+        }
+        return (rest, renumbered);
+    }
+
+    /// <summary>The numbering an IMAP id was read under (server/folder tag and UIDVALIDITY), or null if not an IMAP id.</summary>
+    private static string? Numbers(string providerMessageId) =>
+        ImapMailSource.ParseId(providerMessageId) is var (tag, validity, _) ? tag + ":" + validity.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+
     private async Task<int> StoreOneByOneAsync(
-        MailSource source, string? nextState, List<MailMessage> messages, Dictionary<Guid, PipelineJob> jobs, CancellationToken ct)
+        MailSource source, string? nextState, List<MailMessage> messages, Dictionary<Guid, PipelineJob> jobs,
+        List<(Guid Id, string ProviderMessageId)> renumbered, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
+        // The renumbered rows were saved with the failed page: give them their new ids here (ADR 0022).
+        foreach (var (id, providerId) in renumbered)
+            await db.MailMessages.Where(m => m.Id == id && m.SourceId == source.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(m => m.ProviderMessageId, providerId), ct);
         var stored = 0;
         foreach (var message in messages)
         {
@@ -323,6 +373,7 @@ public sealed partial class MailSourceTester(
             .ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.TestStatus, status)
                 .SetProperty(s => s.TestMessage, message)
+                .SetProperty(s => s.ImapSeenCertificate, result.UntrustedCertificate) // offered to the admin to pin (ADR 0022)
                 .SetProperty(s => s.TestCompletedAt, now)
                 .SetProperty(s => s.TestLeaseUntil, (DateTimeOffset?)null), CancellationToken.None);
         Log.Tested(logger, sourceId, result.Ok);

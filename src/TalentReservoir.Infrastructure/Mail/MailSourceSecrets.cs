@@ -69,6 +69,9 @@ public sealed class MailSourceSecrets(IDataProtectionProvider provider)
             PrivateKeyPem = secret.PrivateKeyPem,
             PrivateKeyId = secret.PrivateKeyId,
             RefreshToken = secret.RefreshToken,
-        });
+            Password = secret.Password,
+        }, source.Kind == MailSourceKind.Imap && source.ImapHost is { } host && source.ImapPort is { } port && source.ImapSecurity is { } security
+            ? new ImapServer(host, port, security, source.ImapUsername ?? source.Address, source.ImapCertificatePin)
+            : null);
     }
 }

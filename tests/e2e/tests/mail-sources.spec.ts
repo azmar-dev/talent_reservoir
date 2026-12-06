@@ -97,3 +97,43 @@ test("admin adds a Gmail source and starts connecting the Google account", async
   await connect.getByRole("button", { name: "Finish connecting" }).click();
   await expect(connect.getByRole("alert")).toContainText(/does not belong to the consent/);
 });
+
+// Phase 13: an IMAP source. A provider preset fills the server; the app password needs step-up and is never shown;
+// Outlook.com is explained as unsupported. The connection itself is covered against GreenMail in integration tests.
+test("admin adds an IMAP source from a provider preset", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.waitForTimeout(61_000); // per-IP sign-in rate limit shared with the other specs
+  ensureOrg();
+  const email = `e2e-imap-${Date.now().toString(36)}@example.test`;
+  const password = "Copper-Meadow-Lantern-62";
+  const secret = await onboardAdmin(page, email, password);
+  const name = `IMAP ${Date.now().toString(36)}`;
+  const appPassword = `app-pass-${Date.now().toString(36)}`;
+
+  await page.getByRole("link", { name: "Mail sources" }).click();
+  await page.getByRole("button", { name: "Add a mailbox" }).click();
+  await page.getByLabel("Mailbox type").selectOption("Imap");
+  await expect(page.getByLabel("Folder")).toHaveValue("INBOX");
+  await page.getByLabel("Provider").selectOption("outlook");
+  await expect(page.getByText(/no longer accepts app passwords/)).toBeVisible();
+  await page.getByLabel("Provider").selectOption("yahoo");
+  await expect(page.getByLabel("Server")).toHaveValue("imap.mail.yahoo.com");
+  await expect(page.getByLabel("Port")).toHaveValue("993");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Mailbox address").fill("careers@example.test");
+  await page.getByLabel("App password").fill(appPassword);
+  await page.getByRole("button", { name: "Save" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByLabel("Authenticator code").fill(totp(secret, Date.now() + 30_000));
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+
+  const card = page.getByTestId("mail-source").filter({ hasText: name });
+  await expect(card).toBeVisible();
+  await expect(card.getByText("imap.mail.yahoo.com:993 · TLS (993)")).toBeVisible();
+  await expect(card.getByText(/^App password, saved/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Enable", exact: true })).toBeDisabled();
+  await expect(page.locator("body")).not.toContainText(appPassword);
+});

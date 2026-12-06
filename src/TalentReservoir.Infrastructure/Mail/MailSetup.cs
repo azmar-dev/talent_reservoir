@@ -24,12 +24,15 @@ public static class MailSetup
         foreach (var url in new[] { settings.GraphApiUrl, settings.GraphLoginUrl, settings.Google.GmailBase, settings.Google.TokenUrl })
             if (url.Scheme != Uri.UriSchemeHttps && !url.IsLoopback)
                 throw new InvalidOperationException("The Graph and Google mail endpoints (TALENT_RESERVOIR_GRAPH_*, _GMAIL_URL, _GOOGLE_TOKEN_URL) must use https.");
-        return services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval), settings.Google);
+        return services.AddMailIngestion(new GraphApiSettings(settings.GraphApiUrl, settings.GraphLoginUrl), new MailSyncSettings(settings.MailPollInterval),
+            settings.Google, settings.Imap);
     }
 
-    public static IServiceCollection AddMailIngestion(this IServiceCollection services, GraphApiSettings graph, MailSyncSettings sync, GoogleApiSettings? google = null)
+    public static IServiceCollection AddMailIngestion(this IServiceCollection services, GraphApiSettings graph, MailSyncSettings sync,
+        GoogleApiSettings? google = null, ImapSettings? imap = null)
     {
         services.AddMailSourceAdmin();
+        services.TryAddSingleton(imap ?? ImapSettings.Default);
         services.TryAddSingleton(graph);
         services.TryAddSingleton(google ?? GoogleApiSettings.Default);
         services.TryAddSingleton<GoogleTokenProvider>();
@@ -53,7 +56,7 @@ public static class MailSetup
             .AddResilienceHandler("graph", AddGraphRetries);
         services.AddTransient<IMailSource>(sp => sp.GetRequiredService<GraphMailSource>());
         services.AddTransient<IMailSource>(sp => sp.GetRequiredService<GmailMailSource>());
-        services.AddTransient<IMailSource, ImapMailSource>();
+        services.AddTransient<IMailSource, ImapMailSource>(); // disposed with the scope: one connection per pass
         services.TryAddScoped<JobCodeResolver>();
         services.AddScoped<MailSourceClaimer>();
         services.AddScoped<MailSyncer>();

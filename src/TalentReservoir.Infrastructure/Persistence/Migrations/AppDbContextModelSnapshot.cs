@@ -2400,6 +2400,36 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Inbox")
                         .HasColumnName("folder");
 
+                    b.Property<string>("ImapCertificatePin")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("imap_certificate_pin")
+                        .IsFixedLength(false);
+
+                    b.Property<string>("ImapHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("imap_host");
+
+                    b.Property<int?>("ImapPort")
+                        .HasColumnType("integer")
+                        .HasColumnName("imap_port");
+
+                    b.Property<string>("ImapSecurity")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("imap_security");
+
+                    b.Property<string>("ImapSeenCertificate")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("imap_seen_certificate");
+
+                    b.Property<string>("ImapUsername")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("imap_username");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -2500,7 +2530,12 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_mail_sources_org_id_name");
 
-                    b.ToTable("mail_sources", (string)null);
+                    b.ToTable("mail_sources", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mail_sources_imap", "kind <> 'Imap' OR (imap_host IS NOT NULL AND imap_port IS NOT NULL AND imap_security IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_mail_sources_imap_port", "imap_port IS NULL OR imap_port BETWEEN 1 AND 65535");
+                        });
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Media.MediaAsset", b =>

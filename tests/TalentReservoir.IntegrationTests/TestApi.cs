@@ -35,8 +35,9 @@ public sealed class TestApi : IDisposable
     public string JournalPath => Path.Combine(_tempDir, "journal", "erasures.jsonl");
 
     public TestApi(PostgresFixture pg, string environment = "Testing", Action<IServiceCollection>? services = null, string? publicOrg = null,
-        MeiliFixture? meili = null)
+        MeiliFixture? meili = null, string? imapPrivateHosts = null)
     {
+        Set("IMAP_PRIVATE_HOSTS", imapPrivateHosts);
         // Settings are read while the host is built, so they are passed as environment variables.
         // Meili/S3 point at closed ports: those checks must report Unhealthy, not crash.
         Set("DB_APP", pg.AppConnectionString);

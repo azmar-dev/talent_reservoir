@@ -75,7 +75,7 @@ test("an admin searches the reservoir, filters, opens a CV, works an application
   await page.getByRole("tab", { name: "Applications" }).click();
   const application = page.getByTestId("application").first();
   await expect(application).toBeVisible();
-  await application.getByText("Fit breakdown").click();
+  await application.getByText("Fit breakdown", { exact: true }).click();
   await expect(application.getByTestId("fit-breakdown")).toBeVisible({ timeout: 30_000 });
   await application.getByLabel("Stage", { exact: true }).selectOption("Shortlisted");
   await expect(application.getByText("Shortlisted").first()).toBeVisible();

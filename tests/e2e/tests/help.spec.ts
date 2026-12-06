@@ -147,6 +147,8 @@ test("every input on every page has help beside it", async ({ page }) => {
   await auditHelp(page, "Gmail source form (service account)");
   await page.getByRole("radio", { name: /Google account consent/ }).check();
   await auditHelp(page, "Gmail source form (consent)");
+  await page.getByLabel("Mailbox type").selectOption("Imap");
+  await auditHelp(page, "IMAP source form");
   await nav("AI");
   await page.getByRole("button", { name: "Add provider" }).click();
   if (screens) await shot(page, page.locator("main form").first(), "ai-form");

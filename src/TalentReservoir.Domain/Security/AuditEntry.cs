@@ -68,6 +68,7 @@ public static class AuditActions
     public const string MailSourceCreated = "mail_source.created";
     public const string MailSourceUpdated = "mail_source.updated";
     public const string MailSourceCredentialsChanged = "mail_source.credentials_changed";
+    public const string MailSourceCertificateTrusted = "mail_source.certificate_trusted";
     public const string MailSourceTestRequested = "mail_source.test_requested";
     public const string MailSourceEnabled = "mail_source.enabled";
     public const string MailSourceDisabled = "mail_source.disabled";

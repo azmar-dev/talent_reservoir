@@ -10,7 +10,6 @@ internal sealed class MailSourceConfiguration : IEntityTypeConfiguration<MailSou
 {
     public void Configure(EntityTypeBuilder<MailSource> b)
     {
-        b.ToTable("mail_sources");
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
@@ -23,6 +22,16 @@ internal sealed class MailSourceConfiguration : IEntityTypeConfiguration<MailSou
         b.Property(x => x.TenantId).HasMaxLength(253);
         b.Property(x => x.ClientId).HasMaxLength(255); // Google client ids and service-account emails are long
         b.Property(x => x.AuthMethod).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.ImapHost).HasMaxLength(MailSource.MaxHostLength);
+        b.Property(x => x.ImapSecurity).HasConversion<string>().HasMaxLength(8);
+        b.Property(x => x.ImapUsername).HasMaxLength(MailSource.MaxUsernameLength);
+        b.Property(x => x.ImapCertificatePin).HasMaxLength(MailSource.FingerprintLength).IsFixedLength(false);
+        b.Property(x => x.ImapSeenCertificate).HasMaxLength(MailSource.FingerprintLength);
+        b.ToTable("mail_sources", t =>
+        {
+            t.HasCheckConstraint("ck_mail_sources_imap_port", "imap_port IS NULL OR imap_port BETWEEN 1 AND 65535");
+            t.HasCheckConstraint("ck_mail_sources_imap", "kind <> 'Imap' OR (imap_host IS NOT NULL AND imap_port IS NOT NULL AND imap_security IS NOT NULL)");
+        });
         b.Property(x => x.ConfigEncrypted).IsRequired();
         b.Property(x => x.ConfigVersion).HasDefaultValue(1).IsConcurrencyToken();
         b.Property(x => x.CredentialSummary).HasMaxLength(200);

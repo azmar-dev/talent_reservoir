@@ -95,6 +95,8 @@ services:
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/journal:/journal"
     networks: [backend, sandbox-av, sandbox-extract, egress]   # the only app service with internet egress (mail, LLM, social, system email)
+    mem_limit: 2g      # a hostile mail server can only crash the Worker, not the VM (ADR 0022)
+    pids_limit: 512
     depends_on:
       migrate: { condition: service_completed_successfully }
       extractor: { condition: service_healthy }

@@ -9,7 +9,7 @@
   - allow `tcp dport 8080` to the API only from the Caddy host IP; drop the rest;
   - drop all traffic from the `edge` subnet (`TALENT_RESERVOIR_EDGE_SUBNET`) to anything except the Caddy host (replies) — the API has **no internet egress**. Outbound email, LLM, mail and social calls all run in the Worker.
   - `deploy/scripts/firewall-docker-user.sh` installs these rules into its own chain under DOCKER-USER (idempotent; `deploy/systemd/talent-reservoir-firewall.service` re-applies them at boot after Docker). `deploy/scripts/check-exposure.sh` verifies that the edge network has no egress, that only the API publishes a port, and prints the inbound test to run from a non-Caddy LAN host.
-- Egress allow-list: `graph.microsoft.com`, `login.microsoftonline.com`, `gmail.googleapis.com` and `oauth2.googleapis.com` (Gmail sources, if used; the admin's browser also reaches `accounts.google.com`, the server does not), the LLM provider host(s), `graph.facebook.com`, `api.linkedin.com`, `www.linkedin.com`, ClamAV mirror (`database.clamav.net`), OS and package mirrors.
+- Egress allow-list: `graph.microsoft.com`, `login.microsoftonline.com`, `gmail.googleapis.com` and `oauth2.googleapis.com` (Gmail sources, if used; the admin's browser also reaches `accounts.google.com`, the server does not), the IMAP host of each IMAP source (TCP 993/143, ADR 0022), the LLM provider host(s), `graph.facebook.com`, `api.linkedin.com`, `www.linkedin.com`, ClamAV mirror (`database.clamav.net`), OS and package mirrors.
 
 ## 2. Compose services
 

@@ -7,16 +7,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { useMe } from "@/api/auth";
 import { api, call } from "@/api/client";
-import {
-  fileToBase64,
-  MAIL_SOURCE_MODES,
-  mailMessagesQuery,
-  mailSourcesQuery,
-  syncState,
-  testVariant,
-  type MailSource,
-  type MailSourceMode,
-} from "@/api/mail-sources";
+import { fileToBase64, MAIL_SOURCE_MODES, mailMessagesQuery, mailSourcesQuery, syncState, testVariant, type MailSource, type MailSourceMode, IMAP_PRESETS, formatFingerprint, type ImapPreset, type ImapSecurity } from "@/api/mail-sources";
 import { Field } from "@/components/field";
 import { HelpButton } from "@/help/help-button";
 import { isCancelled, useStepUp } from "@/components/step-up";
@@ -59,6 +50,7 @@ function SourceCard({ source: s }: { source: MailSource }) {
   const { data: me } = useMe();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [trust, setTrust] = useState<string | undefined>(undefined);
   const [showMessages, setShowMessages] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const path = { params: { path: { id: s.id } } };
@@ -93,13 +85,19 @@ function SourceCard({ source: s }: { source: MailSource }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {editing ? (
-          <SourceForm source={s} onDone={() => setEditing(false)} />
+          <SourceForm source={s} trustCertificate={trust} onDone={() => { setEditing(false); setTrust(undefined); }} />
         ) : (
           <>
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <Item label={t("admin.sources.mode")} value={t(`admin.sources.modes.${s.mode}`)} />
               <Item label={t("admin.sources.credential")} value={s.credentialSummary ?? "—"} />
-              {s.kind === "Gmail" ? (
+              {s.kind === "Imap" && s.imap ? (
+                <>
+                  <Item label={t("admin.sources.imapServer")} value={`${s.imap.host}:${s.imap.port} · ${t(`admin.sources.securities.${s.imap.security}`)}`} mono />
+                  <Item label={t("admin.sources.imapUsername")} value={s.imap.username ?? s.address} mono />
+                  {s.imap.certificatePin && <Item label={t("admin.sources.certificatePin")} value={formatFingerprint(s.imap.certificatePin)} mono />}
+                </>
+              ) : s.kind === "Gmail" ? (
                 <Item label={s.authMethod === "ServiceAccount" ? t("admin.sources.serviceAccount") : t("admin.sources.oauthClientId")} value={s.clientId ?? "—"} mono />
               ) : (
                 <>
@@ -126,6 +124,17 @@ function SourceCard({ source: s }: { source: MailSource }) {
               {!s.enabled && !s.canEnable && <p className="text-xs text-muted-foreground">{t("admin.sources.testFirst")}</p>}
             </div>
             {s.kind === "Gmail" && s.authMethod === "OAuthConsent" && <GoogleConnect source={s} />}
+            {s.kind === "Imap" && s.imap?.seenCertificate && (
+              <div className="flex flex-col gap-2 rounded-md border border-border p-3 text-sm" data-testid="seen-certificate">
+                <span className="flex items-center gap-1 font-medium">
+                  {t("admin.sources.seenCertificate")} <HelpButton topic="sources.certificatePin" label={t("admin.sources.certificatePin")} />
+                </span>
+                <code className="break-all text-xs">{formatFingerprint(s.imap.seenCertificate)}</code>
+                <Button size="sm" variant="outline" className="self-start" onClick={() => { setTrust(s.imap!.seenCertificate!); setEditing(true); }}>
+                  {t("admin.sources.trustCertificate")}
+                </Button>
+              </div>
+            )}
             {error && <Alert>{error}</Alert>}
             <div className="flex flex-wrap items-center gap-2">
               <HelpButton topic="sources.actions" label={t("admin.sources.actionsLabel")} />
@@ -294,7 +303,11 @@ const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const GOOGLE_CLIENT = /^[0-9]{6,20}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com$/;
 const DOMAIN = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+$/;
 
-function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => void }) {
+type Kind = "Graph" | "Gmail" | "Imap";
+const HOST = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*$|^[0-9a-fA-F:.]+$/;
+const PIN = /^[0-9A-Fa-f]{64}$/;
+
+function SourceForm({ source, onDone, trustCertificate }: { source?: MailSource; onDone: () => void; trustCertificate?: string }) {
   const { t } = useTranslation();
   const stepUp = useStepUp();
   const queryClient = useQueryClient();
@@ -302,7 +315,8 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
   const [formError, setFormError] = useState<string | null>(null);
   const [credentialType, setCredentialType] = useState<"certificate" | "secret">(source?.credentialSummary?.startsWith("Client secret") ? "secret" : "certificate");
   const [changeCredentials, setChangeCredentials] = useState(!editing);
-  const [kind, setKind] = useState<"Graph" | "Gmail">(source?.kind === "Gmail" ? "Gmail" : "Graph");
+  const [kind, setKind] = useState<Kind>(source?.kind === "Gmail" || source?.kind === "Imap" ? source.kind : "Graph");
+  const [preset, setPreset] = useState<ImapPreset>("custom");
   const [gmailMethod, setGmailMethod] = useState<"ServiceAccount" | "OAuthConsent">(source?.authMethod === "OAuthConsent" ? "OAuthConsent" : "ServiceAccount");
   const kindId = useId();
   // The resolver may outlive a render: it reads the current choices through a ref.
@@ -327,9 +341,26 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
         clientId: z.string().trim().max(255),
         clientSecret: z.string().max(256),
       }),
+      imap: z.object({
+        host: z.string().trim().max(253),
+        port: z.string().trim(),
+        security: z.enum(["Tls", "StartTls"]),
+        username: z.string().trim().max(255),
+        password: z.string().max(1024),
+        certificatePin: z.string().trim().max(200),
+      }),
     })
     .superRefine((v, ctx) => {
       const { kind, gmailMethod, changeCredentials } = choices.current;
+      if (kind === "Imap") {
+        if (!HOST.test(v.imap.host)) ctx.addIssue({ code: "custom", path: ["imap", "host"], message: t("admin.sources.hostInvalid") });
+        const port = Number(v.imap.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) ctx.addIssue({ code: "custom", path: ["imap", "port"], message: t("admin.sources.portInvalid") });
+        const pin = v.imap.certificatePin.replace(/[:\s]/g, "");
+        if (pin && !PIN.test(pin)) ctx.addIssue({ code: "custom", path: ["imap", "certificatePin"], message: t("admin.sources.pinInvalid") });
+        if (!editing && !v.imap.password) ctx.addIssue({ code: "custom", path: ["imap", "password"], message: t("validation.required") });
+        return;
+      }
       if (!changeCredentials) return;
       if (kind === "Graph") {
         if (!GUID.test(v.credentials.tenantId) && !DOMAIN.test(v.credentials.tenantId))
@@ -349,6 +380,14 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
       mode: (source?.mode ?? "Both") as MailSourceMode,
       credentials: { tenantId: source?.tenantId ?? "", clientId: source?.clientId ?? "", clientSecret: "", certificatePfxBase64: "", certificatePassword: "" },
       gmail: { serviceAccountJson: "", clientId: source?.authMethod === "OAuthConsent" ? (source.clientId ?? "") : "", clientSecret: "" },
+      imap: {
+        host: source?.imap?.host ?? "",
+        port: String(source?.imap?.port ?? 993),
+        security: (source?.imap?.security ?? "Tls") as ImapSecurity,
+        username: source?.imap?.username ?? "",
+        password: "",
+        certificatePin: formatFingerprint(trustCertificate ?? source?.imap?.certificatePin),
+      },
     },
   });
   const errors = form.formState.errors;
@@ -374,7 +413,18 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
               clientSecret: gmailMethod === "OAuthConsent" ? v.gmail.clientSecret || null : null,
             }
           : null;
-      const base = { name: v.name, address: v.address, folder: v.folder, mode: v.mode, credentials: kind === "Graph" ? credentials : null, gmail };
+      const imap =
+        kind === "Imap"
+          ? {
+              host: v.imap.host,
+              port: Number(v.imap.port),
+              security: v.imap.security,
+              username: v.imap.username || null,
+              password: v.imap.password || null,
+              certificatePin: v.imap.certificatePin.replace(/[:\s]/g, "") || null,
+            }
+          : null;
+      const base = { name: v.name, address: v.address, folder: v.folder, mode: v.mode, credentials: kind === "Graph" ? credentials : null, gmail, imap };
       return stepUp(() =>
         editing
           ? call(() => api.PUT("/api/admin/mail-sources/{id}", { params: { path: { id: source.id } }, body: base }))
@@ -401,6 +451,12 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
           "gmail.serviceAccountJson",
           "gmail.clientId",
           "gmail.clientSecret",
+          "imap.host",
+          "imap.port",
+          "imap.security",
+          "imap.username",
+          "imap.password",
+          "imap.certificatePin",
         ]),
       );
     },
@@ -431,15 +487,16 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
                 className="sm:w-80"
                 value={kind}
                 onChange={(e) => {
-                  const next = e.target.value as "Graph" | "Gmail";
+                  const next = e.target.value as Kind;
                   setKind(next);
                   const folder = form.getValues("folder");
-                  if (next === "Gmail" && folder === "Inbox") form.setValue("folder", "INBOX");
+                  if (next !== "Graph" && folder === "Inbox") form.setValue("folder", "INBOX");
                   if (next === "Graph" && folder === "INBOX") form.setValue("folder", "Inbox");
                 }}
               >
                 <option value="Graph">{t("admin.sources.kinds.Graph")}</option>
                 <option value="Gmail">{t("admin.sources.kinds.Gmail")}</option>
+                <option value="Imap">{t("admin.sources.kinds.Imap")}</option>
               </Select>
             </div>
           )}
@@ -465,6 +522,61 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
             </Field>
           </div>
 
+          {kind === "Imap" && (
+            <fieldset className="flex flex-col gap-4 rounded-md border border-border p-4">
+              <legend className="flex items-center gap-1 px-1 text-sm font-medium">
+                {t("admin.sources.imapServer")} <HelpButton topic="sources.imapServer" label={t("admin.sources.imapServer")} />
+              </legend>
+              <p className="text-xs text-muted-foreground">{t("admin.sources.imapServerHint")}</p>
+              <Field help="sources.imapPreset" label={t("admin.sources.imapPreset")} hint={preset !== "custom" && ["gmail", "outlook", "proton"].includes(preset) ? t(`admin.sources.presetNotes.${preset}`) : undefined}>
+                <Select
+                  value={preset}
+                  onChange={(e) => {
+                    const next = e.target.value as ImapPreset;
+                    setPreset(next);
+                    const p = IMAP_PRESETS[next];
+                    if (!p) return;
+                    form.setValue("imap.host", p.host);
+                    form.setValue("imap.port", String(p.port));
+                    form.setValue("imap.security", p.security);
+                  }}
+                >
+                  {(Object.keys(IMAP_PRESETS) as ImapPreset[]).map((p) => (
+                    <option key={p} value={p}>
+                      {t(`admin.sources.presets.${p}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field help="sources.imapHost" label={t("admin.sources.imapHost")} error={errors.imap?.host?.message}>
+                  <Input autoComplete="off" {...form.register("imap.host")} />
+                </Field>
+                <div className="grid grid-cols-2 gap-4">
+                  <Field help="sources.imapPort" label={t("admin.sources.imapPort")} error={errors.imap?.port?.message}>
+                    <Input inputMode="numeric" {...form.register("imap.port")} />
+                  </Field>
+                  <Field help="sources.imapSecurity" label={t("admin.sources.imapSecurity")} error={errors.imap?.security?.message}>
+                    <Select {...form.register("imap.security")}>
+                      <option value="Tls">{t("admin.sources.securities.Tls")}</option>
+                      <option value="StartTls">{t("admin.sources.securities.StartTls")}</option>
+                    </Select>
+                  </Field>
+                </div>
+                <Field help="sources.imapUsername" label={t("admin.sources.imapUsername")} error={errors.imap?.username?.message} hint={t("admin.sources.imapUsernameHint")}>
+                  <Input autoComplete="off" {...form.register("imap.username")} />
+                </Field>
+                <Field help="sources.imapPassword" label={t("admin.sources.imapPassword")} error={errors.imap?.password?.message}
+                  hint={editing ? t("admin.sources.keepHint") : t("admin.sources.imapPasswordHint")}>
+                  <Input type="password" autoComplete="new-password" {...form.register("imap.password")} />
+                </Field>
+              </div>
+              <Field help="sources.certificatePin" label={t("admin.sources.certificatePin")} error={errors.imap?.certificatePin?.message} hint={t("admin.sources.certificatePinHint")}>
+                <Input autoComplete="off" className="font-mono text-xs" {...form.register("imap.certificatePin")} />
+              </Field>
+            </fieldset>
+          )}
+          {kind !== "Imap" && (
           <fieldset className="flex flex-col gap-4 rounded-md border border-border p-4">
             <legend className="flex items-center gap-1 px-1 text-sm font-medium">
               {kind === "Gmail" ? t("admin.sources.googleCredentials") : t("admin.sources.credentials")}{" "}
@@ -579,6 +691,7 @@ function SourceForm({ source, onDone }: { source?: MailSource; onDone: () => voi
               </>
             )}
           </fieldset>
+          )}
           {editing && <p className="text-xs text-muted-foreground">{t("admin.sources.retestNote")}</p>}
           {formError && <Alert>{formError}</Alert>}
           <div className="flex gap-2">

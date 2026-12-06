@@ -62,11 +62,17 @@ public static partial class MailSourceEndpoints
     }
 
     private static async Task<IResult> CreateAsync(CreateMailSourceRequest req, AppDbContext db, ITenantContext tenant, IIdGenerator ids,
-        IClock clock, AuditLog audit, MailSourceSecrets secrets, HttpContext http, CancellationToken ct)
+        IClock clock, AuditLog audit, MailSourceSecrets secrets, TalentReservoirSettings settings, HttpContext http, CancellationToken ct)
     {
         if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
         if (await NameTakenAsync(db, req.Name, null, ct)) return Invalid("name", "Another mail source has this name.");
-        var secret = req.Kind == MailSourceKind.Gmail ? GmailSecret(req.Gmail!, null, clock.UtcNow) : Secret(req.Credentials!, required: true, clock.UtcNow);
+        if (req.Kind == MailSourceKind.Imap && ImapServerError(req.Imap!, settings) is { } serverError) return Invalid(serverError.Field, serverError.Message);
+        var secret = req.Kind switch
+        {
+            MailSourceKind.Gmail => GmailSecret(req.Gmail!, null, clock.UtcNow),
+            MailSourceKind.Imap => ImapSecret(req.Imap!, required: true, clock.UtcNow),
+            _ => Secret(req.Credentials!, required: true, clock.UtcNow),
+        };
         if (secret.Error is { } error) return Invalid(error.Field, error.Message);
 
         var source = new MailSource
@@ -78,29 +84,57 @@ public static partial class MailSourceEndpoints
             Address = req.Address.Trim(),
             Folder = req.Folder.Trim(),
             Mode = req.Mode,
-            TenantId = req.Kind == MailSourceKind.Gmail ? null : req.Credentials!.TenantId.Trim(),
-            ClientId = req.Kind == MailSourceKind.Gmail ? secret.ClientId : req.Credentials!.ClientId.Trim(),
-            AuthMethod = req.Kind == MailSourceKind.Gmail ? req.Gmail!.Method : MailAuthMethod.AppCredentials,
+            TenantId = req.Kind == MailSourceKind.Graph ? req.Credentials!.TenantId.Trim() : null,
+            ClientId = req.Kind switch { MailSourceKind.Gmail => secret.ClientId, MailSourceKind.Graph => req.Credentials!.ClientId.Trim(), _ => null },
+            AuthMethod = req.Kind switch { MailSourceKind.Gmail => req.Gmail!.Method, MailSourceKind.Imap => MailAuthMethod.Password, _ => MailAuthMethod.AppCredentials },
             CredentialSummary = secret.Summary,
         };
+        if (req.Kind == MailSourceKind.Imap) ApplyImapServer(source, req.Imap!);
         source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value!);
         db.MailSources.Add(source);
         audit.Record(AuditActions.MailSourceCreated, "mail_source", source.Id.ToString(), new { kind = source.Kind.ToString(), mode = source.Mode.ToString() });
+        if (source.ImapCertificatePin is not null)
+            audit.Record(AuditActions.MailSourceCertificateTrusted, "mail_source", source.Id.ToString(), new { fingerprint = source.ImapCertificatePin });
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(await ViewAsync(db, source, ct));
     }
 
     private static async Task<IResult> UpdateAsync(Guid id, UpdateMailSourceRequest req, AppDbContext db, IClock clock, AuditLog audit,
-        MailSourceSecrets secrets, HttpContext http, CancellationToken ct)
+        MailSourceSecrets secrets, TalentReservoirSettings settings, HttpContext http, CancellationToken ct)
     {
         var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
         if (source is null) return TypedResults.NotFound();
         var mailboxChanged = !string.Equals(source.Address, req.Address.Trim(), StringComparison.OrdinalIgnoreCase)
                              || !string.Equals(source.Folder, req.Folder.Trim(), StringComparison.Ordinal);
+        var imap = source.Kind == MailSourceKind.Imap ? req.Imap : null;
+        var imapChanged = imap is not null && (ImapServerChanged(source, imap) || NonEmpty(imap.Password) is not null);
+        // Another server or account is another mailbox: start from scratch, as for a new address (review M2).
+        var imapMailboxChanged = imap is not null
+            && (!string.Equals(source.ImapHost, imap.Host.Trim(), StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(source.ImapUsername, Username(source, imap), StringComparison.OrdinalIgnoreCase));
         // Pointing the credential at another mailbox is as sensitive as changing the credential (review M2).
-        if ((req.Credentials is not null || req.Gmail is not null || mailboxChanged) && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        if ((req.Credentials is not null || req.Gmail is not null || mailboxChanged || imapChanged) && AdminEndpoints.StepUpMissing(http, clock) is { } stepUp)
+            return stepUp;
         if (await NameTakenAsync(db, req.Name, id, ct)) return Invalid("name", "Another mail source has this name.");
         var credentialsChanged = false;
+        if (imap is not null && imapChanged)
+        {
+            if (ImapServerError(imap, settings) is { } serverError) return Invalid(serverError.Field, serverError.Message);
+            var secret = ImapSecret(imap, required: false, clock.UtcNow);
+            if (secret.Error is { } error) return Invalid(error.Field, error.Message);
+            var pinBefore = source.ImapCertificatePin;
+            ApplyImapServer(source, imap);
+            if (secret.Value is not null)
+            {
+                source.ConfigEncrypted = secrets.Protect(source.OrgId, source.Id, secret.Value);
+                source.CredentialSummary = secret.Summary;
+            }
+            if (source.ImapCertificatePin != pinBefore)
+                audit.Record(AuditActions.MailSourceCertificateTrusted, "mail_source", source.Id.ToString(),
+                    new { fingerprint = source.ImapCertificatePin, previous = pinBefore }); // null: the pin was removed
+            credentialsChanged = true;
+            audit.Record(AuditActions.MailSourceCredentialsChanged, "mail_source", source.Id.ToString());
+        }
         if (source.Kind == MailSourceKind.Gmail && req.Gmail is { } gc)
         {
             var secret = GmailSecret(gc, source, clock.UtcNow);
@@ -139,6 +173,11 @@ public static partial class MailSourceEndpoints
         }
 
         source.Name = req.Name.Trim();
+        if (imapMailboxChanged)
+        {
+            source.SyncState = null;
+            source.BackfillBefore = null;
+        }
         if (source.Mode != req.Mode && !mailboxChanged)
         {
             // Messages skipped under the old mode may be wanted now: read the folder again (stored ones are skipped,
@@ -201,8 +240,6 @@ public static partial class MailSourceEndpoints
         {
             if (enabled && !source.CanEnable)
                 return Problem(StatusCodes.Status409Conflict, "test_required", "Run a successful connection test before enabling the source.");
-            if (enabled && source.Kind is not (MailSourceKind.Graph or MailSourceKind.Gmail))
-                return Problem(StatusCodes.Status409Conflict, "kind_unavailable", $"{source.Kind} sources are not available yet.");
             var now = clock.UtcNow;
             source.Enabled = enabled;
             if (enabled)
@@ -365,7 +402,55 @@ public static partial class MailSourceEndpoints
         s.Id, s.Name, s.Kind, s.Address, s.Folder, s.Mode, s.Enabled, s.CanEnable, s.TenantId, s.ClientId, s.AuthMethod, s.CredentialSummary, s.BackfillBefore,
         s.LastSyncAt, s.LastSuccessAt, s.LastError, s.ConsecutiveFailures, s.NextSyncAt,
         s.TestStatus, s.TestMessage, s.TestRequestedAt, s.TestCompletedAt,
-        stats?.Messages ?? 0, stats?.LastReceivedAt, s.CreatedAt, s.UpdatedAt);
+        stats?.Messages ?? 0, stats?.LastReceivedAt, s.CreatedAt, s.UpdatedAt,
+        s.Kind == MailSourceKind.Imap ? new ImapView(s.ImapHost ?? "", s.ImapPort ?? 0, s.ImapSecurity ?? ImapSecurity.Tls, s.ImapUsername,
+            s.ImapCertificatePin, s.ImapSeenCertificate) : null);
+
+    // ---- IMAP (ADR 0022) ---------------------------------------------------------------------------
+
+    private static string? Pin(string? value) =>
+        Blank(value)?.Replace(":", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+
+    private static string? Username(MailSource source, ImapSettingsRequest req) => Blank(req.Username) is { } u && !string.Equals(u, source.Address, StringComparison.OrdinalIgnoreCase) ? u : null;
+
+    private static bool ImapServerChanged(MailSource source, ImapSettingsRequest req) =>
+        !string.Equals(source.ImapHost, req.Host.Trim(), StringComparison.OrdinalIgnoreCase)
+        || source.ImapPort != req.Port || source.ImapSecurity != req.Security
+        || !string.Equals(source.ImapUsername, Username(source, req), StringComparison.Ordinal)
+        || !string.Equals(source.ImapCertificatePin, Pin(req.CertificatePin), StringComparison.Ordinal);
+
+    private static void ApplyImapServer(MailSource source, ImapSettingsRequest req)
+    {
+        source.ImapHost = req.Host.Trim().ToLowerInvariant();
+        source.ImapPort = req.Port;
+        source.ImapSecurity = req.Security;
+        source.ImapUsername = Username(source, req);
+        source.ImapCertificatePin = Pin(req.CertificatePin);
+        source.ImapSeenCertificate = null;
+        source.AuthMethod = MailAuthMethod.Password;
+    }
+
+    /// <summary>
+    /// What the API can check without contacting the server (ADR 0003): ports, and private address literals. The Worker
+    /// checks the resolved addresses again before every connection (<see cref="ImapEndpointGuard"/>).
+    /// </summary>
+    private static (string Field, string Message)? ImapServerError(ImapSettingsRequest req, TalentReservoirSettings settings)
+    {
+        var host = req.Host.Trim();
+        if (settings.Imap.IsListed(host, req.Port)) return null;
+        if (!ImapEndpointGuard.PublicPorts.Contains(req.Port))
+            return ("imap.port", "Use port 993 (TLS) or 143 (STARTTLS). Other ports need the server owner to list this host with its port.");
+        if (System.Net.IPAddress.TryParse(host, out var ip) && !ImapEndpointGuard.IsPublic(ip))
+            return ("imap.host", "This is a private or internal address. The server owner must list it (TALENT_RESERVOIR_IMAP_PRIVATE_HOSTS).");
+        if (!host.Contains('.', StringComparison.Ordinal) || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase))
+            return ("imap.host", "This looks like an internal host name. The server owner must list it (TALENT_RESERVOIR_IMAP_PRIVATE_HOSTS).");
+        return null;
+    }
+
+    private static SecretResult ImapSecret(ImapSettingsRequest req, bool required, DateTimeOffset now) =>
+        NonEmpty(req.Password) is { } password
+            ? new(new MailSecret { Password = password }, $"App password, saved {now:yyyy-MM-dd}", null)
+            : required ? new(null, null, ("imap.password", "Enter the mailbox's app password.")) : new(null, null, null);
 
     private static Task<bool> NameTakenAsync(AppDbContext db, string name, Guid? except, CancellationToken ct)
     {
@@ -437,6 +522,9 @@ public static partial class MailSourceEndpoints
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>A password as typed: spaces at either end are part of it (review L9).</summary>
+    private static string? NonEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
     // ---- contracts -------------------------------------------------------------------------------
 
     public sealed record MailSourceView(
@@ -444,7 +532,20 @@ public static partial class MailSourceEndpoints
         string? TenantId, string? ClientId, MailAuthMethod AuthMethod, string? CredentialSummary, DateTimeOffset? BackfillBefore,
         DateTimeOffset? LastSyncAt, DateTimeOffset? LastSuccessAt, string? LastError, int ConsecutiveFailures, DateTimeOffset? NextSyncAt,
         MailSourceTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt,
-        int MessageCount, DateTimeOffset? LastMessageAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt);
+        int MessageCount, DateTimeOffset? LastMessageAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, ImapView? Imap = null);
+
+    /// <param name="Username">Null: the source's address signs in.</param>
+    /// <param name="CertificatePin">SHA-256 (hex) of the one server certificate trusted for this source, or null (system trust).</param>
+    /// <param name="SeenCertificate">SHA-256 of an untrusted certificate the last test met, offered to pin.</param>
+    public sealed record ImapView(string Host, int Port, ImapSecurity Security, string? Username, string? CertificatePin, string? SeenCertificate);
+
+    /// <param name="Username">Sign-in name when it is not the address (leave empty to use the address).</param>
+    /// <param name="Password">Write-only (app) password. On update, leave it empty to keep the stored one.</param>
+    /// <param name="CertificatePin">SHA-256 of a server certificate to trust instead of the system's trust (self-signed, internal CA).</param>
+    public sealed record ImapSettingsRequest(string Host, int Port, ImapSecurity Security, string? Username, string? Password, string? CertificatePin)
+    {
+        public override string ToString() => $"ImapSettingsRequest {{ Host = {Host}, Port = {Port} }}";
+    }
 
     public sealed record MailMessageRow(
         Guid Id, DateTimeOffset ReceivedAt, string? FromAddress, string? FromName, string? Subject, Guid? JobId, string? JobCode,
@@ -468,13 +569,15 @@ public static partial class MailSourceEndpoints
 
     /// <param name="Credentials">Microsoft 365 (Graph) sources.</param>
     /// <param name="Gmail">Gmail sources.</param>
+    /// <param name="Imap">IMAP sources (ADR 0022).</param>
     public sealed record CreateMailSourceRequest(string Name, MailSourceKind Kind, string Address, string Folder, MailSourceMode Mode,
-        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null);
+        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null, ImapSettingsRequest? Imap = null);
 
     /// <param name="Credentials">Graph: null keeps the stored credentials. Changing them needs step-up.</param>
     /// <param name="Gmail">Gmail: null keeps the stored credential. Changing it needs step-up.</param>
+    /// <param name="Imap">IMAP: the server settings (a changed server, password or trusted certificate needs step-up).</param>
     public sealed record UpdateMailSourceRequest(string Name, string Address, string Folder, MailSourceMode Mode,
-        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null);
+        GraphCredentialsRequest? Credentials, GmailCredentialsRequest? Gmail = null, ImapSettingsRequest? Imap = null);
 
     /// <param name="Url">Open this in the browser and sign in with the mailbox's Google account.</param>
     /// <param name="RedirectUri">Where Google sends the browser afterwards; paste that whole address back.</param>
@@ -526,8 +629,8 @@ public static partial class MailSourceEndpoints
         public CreateMailSourceValidator()
         {
             Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
-            RuleFor(x => x.Kind).Must(k => k is MailSourceKind.Graph or MailSourceKind.Gmail).WithErrorCode("kind_unavailable")
-                .WithMessage("Only Microsoft 365 and Gmail sources are available in this version.");
+            RuleFor(x => x.Kind).IsInEnum();
+            RuleFor(x => x.Imap).NotNull().SetValidator(new ImapSettingsValidator()!).When(x => x.Kind == MailSourceKind.Imap);
             RuleFor(x => x.Credentials).NotNull().SetValidator(new GraphCredentialsValidator()!).When(x => x.Kind == MailSourceKind.Graph);
             RuleFor(x => x.Gmail).NotNull().SetValidator(new GmailCredentialsValidator()!).When(x => x.Kind == MailSourceKind.Gmail);
         }
@@ -540,6 +643,29 @@ public static partial class MailSourceEndpoints
             Common(this, x => x.Name, x => x.Address, x => x.Folder, x => x.Mode);
             RuleFor(x => x.Credentials).SetValidator(new GraphCredentialsValidator()!).When(x => x.Credentials is not null);
             RuleFor(x => x.Gmail).SetValidator(new GmailCredentialsValidator()!).When(x => x.Gmail is not null);
+            RuleFor(x => x.Imap).SetValidator(new ImapSettingsValidator()!).When(x => x.Imap is not null);
+        }
+    }
+
+    [GeneratedRegex(@"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*$")]
+    private static partial Regex HostPattern();
+
+    [GeneratedRegex(@"^[0-9A-Fa-f]{64}$")]
+    private static partial Regex Sha256Hex();
+
+    public sealed class ImapSettingsValidator : AbstractValidator<ImapSettingsRequest>
+    {
+        public ImapSettingsValidator()
+        {
+            RuleFor(x => x.Host).NotEmpty().MaximumLength(MailSource.MaxHostLength)
+                .Must(h => HostPattern().IsMatch(h.Trim()) || System.Net.IPAddress.TryParse(h.Trim(), out _))
+                .WithMessage("Enter the server's host name, for example imap.example.com.");
+            RuleFor(x => x.Port).InclusiveBetween(1, 65535);
+            RuleFor(x => x.Security).IsInEnum();
+            RuleFor(x => x.Username).MaximumLength(MailSource.MaxUsernameLength).Must(NoControlChars).WithMessage("The user name contains invalid characters.");
+            RuleFor(x => x.Password).MaximumLength(1024).Must(NoControlChars).WithMessage("The password contains invalid characters.");
+            RuleFor(x => x.CertificatePin).Must(p => Pin(p) is null || Sha256Hex().IsMatch(Pin(p)!))
+                .WithMessage("Paste the certificate's SHA-256 fingerprint (64 hexadecimal characters, colons allowed).");
         }
     }
 
