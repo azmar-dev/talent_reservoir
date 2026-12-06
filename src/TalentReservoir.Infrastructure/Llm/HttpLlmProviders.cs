@@ -160,11 +160,14 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
     {
         var status = (int)response.StatusCode;
         if (response.IsSuccessStatusCode) return;
-        _ = body; // provider error bodies may echo the request: never logged or stored
+        // Provider error bodies may echo the request: never logged or stored; only QuotaHint's checked identifiers are used.
         if (status is >= 300 and < 400)
             throw new LlmProviderConfigException($"{Endpoint.Key}: the URL redirects (HTTP {status.ToString(CultureInfo.InvariantCulture)}). Enter the final URL.");
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
-            throw new LlmUnavailableException($"{Endpoint.Key} is rate limiting requests.", RetryAfter(response) ?? TimeSpan.FromMinutes(1));
+        {
+            var (hint, delay) = QuotaHint(body);
+            throw new LlmUnavailableException($"{Endpoint.Key} is rate limiting requests{hint}.", RetryAfter(response) ?? delay ?? TimeSpan.FromMinutes(1));
+        }
         if (status >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout)
         {
             // These are the provider's side, not ours: say so plainly (HTTP 503 is "overloaded", not an error in this app).
@@ -183,6 +186,57 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new LlmProviderConfigException($"{Endpoint.Key}: the model or URL was not found (HTTP 404).");
         throw new LlmProviderException($"{Endpoint.Key} rejected the request (HTTP {status.ToString(CultureInfo.InvariantCulture)}). Check the model and schema support settings.");
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SafeToken = new(@"^[A-Za-z0-9_.:/-]{1,120}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Why a 429 happened, from the structured fields only (Google: QuotaFailure quota id and limit, RetryInfo;
+    /// OpenAI-style: error code). Free text in the body is never used: it may echo the request. Every value must be a
+    /// plain identifier or number, or it is left out.
+    /// </summary>
+    internal static (string Hint, TimeSpan? Delay) QuotaHint(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (!doc.RootElement.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.Object) return ("", null);
+            string? Safe(JsonElement e, string name) =>
+                e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.String or JsonValueKind.Number
+                && SafeToken.IsMatch(v.ToString()) ? v.ToString() : null;
+            TimeSpan? delay = null;
+            var quotas = new List<(string Id, string? Limit, string? Model)>();
+            if (error.TryGetProperty("details", out var details) && details.ValueKind == JsonValueKind.Array)
+                foreach (var d in details.EnumerateArray())
+                {
+                    var type = Safe(d, "@type") ?? "";
+                    if (type.EndsWith("RetryInfo", StringComparison.Ordinal) && Safe(d, "retryDelay") is { } rd
+                        && double.TryParse(rd.TrimEnd('s'), NumberStyles.Float, CultureInfo.InvariantCulture, out var secs))
+                        delay = TimeSpan.FromSeconds(Math.Clamp(secs, 1, 3600));
+                    if (type.EndsWith("QuotaFailure", StringComparison.Ordinal) && d.TryGetProperty("violations", out var vs) && vs.ValueKind == JsonValueKind.Array)
+                        foreach (var v in vs.EnumerateArray().Take(3))
+                            if (Safe(v, "quotaId") is { } id)
+                            {
+                                string? model = null;
+                                if (v.TryGetProperty("quotaDimensions", out var dims)) model = Safe(dims, "model");
+                                quotas.Add((id, Safe(v, "quotaValue"), model));
+                            }
+                }
+            if (quotas.Count > 0)
+            {
+                var q = quotas[0];
+                var what = q.Limit == "0" ? $": this model has no quota on this key (limit 0{(q.Model is null ? "" : ", model " + q.Model)}). Choose another model, or enable billing for the key's project"
+                    : q.Id.Contains("PerDay", StringComparison.Ordinal) ? $": the daily quota is used up ({q.Id}{(q.Limit is null ? "" : ", limit " + q.Limit)}). It resets at midnight Pacific time"
+                    : $" ({q.Id}{(q.Limit is null ? "" : ", limit " + q.Limit)})";
+                return (what, delay);
+            }
+            var code = Safe(error, "code") is { } c && !int.TryParse(c, out _) ? c : Safe(error, "type");
+            return (code is null ? "" : $" ({code})", delay);
+        }
+        catch (JsonException)
+        {
+            return ("", null);
+        }
     }
 
     private static TimeSpan? RetryAfter(HttpResponseMessage response)

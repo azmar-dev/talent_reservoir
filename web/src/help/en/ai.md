@@ -148,7 +148,7 @@ Sends one tiny request (no CV data) through the Worker to check the URL, key and
 | refused the API key (401/403) | Wrong key, or the key belongs to another project. |
 | the model or URL was not found (404) | Misspelt model name or wrong base URL. |
 | rejected the request (400) | Untick *Supports patterns* / *Supports length limits*, or the model does not support JSON output. |
-| is rate limiting requests (429) | Limits too high for your account, or the free quota is used up. |
+| is rate limiting requests (429) | Too many requests for your account. When the provider says which quota, it is shown: *the daily quota is used up* (free tiers reset at midnight Pacific time for Gemini), *this model has no quota on this key (limit 0)* (the model, often a new or `-latest` one, isn't in your free tier: choose another model such as `gemini-2.5-flash`, or enable billing), or a per-minute quota (lower **Requests per minute**). |
 | is overloaded or down for the moment (503) | The provider's servers are busy. Nothing is wrong with your settings; try again later. Free and preview models (for example `gemini-…-latest` or `…-preview`) are busy most often: choose a stable model, and set a **Fallback** under Routing so work goes on meanwhile. |
 | had an internal error (500), had a gateway problem (502/504) | A problem on the provider's side. Try again later. |
 | did not answer in time | No answer within 2 minutes. For reasoning models, see **Extra request settings**. |

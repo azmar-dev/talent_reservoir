@@ -162,6 +162,36 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
         Assert.Equal("application/json", config["responseMimeType"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "0", "this model has no quota on this key (limit 0, model gemini-x-flash)")]
+    [InlineData("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "250", "the daily quota is used up (GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit 250)")]
+    [InlineData("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "10", "(GenerateRequestsPerMinutePerProjectPerModel-FreeTier, limit 10)")]
+    public async Task A_429_explains_which_quota_from_structured_fields_only(string quotaId, string limit, string expected)
+    {
+        var body = new
+        {
+            error = new
+            {
+                code = 429, status = "RESOURCE_EXHAUSTED", message = "Quota exceeded <cv>secret</cv>",
+                details = new object[]
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["@type"] = "type.googleapis.com/google.rpc.QuotaFailure",
+                        ["violations"] = new[] { new Dictionary<string, object> { ["quotaId"] = quotaId, ["quotaValue"] = limit, ["quotaDimensions"] = new { model = "gemini-x-flash" } } },
+                    },
+                    new Dictionary<string, object> { ["@type"] = "type.googleapis.com/google.rpc.RetryInfo", ["retryDelay"] = "37s" },
+                },
+            },
+        };
+        _server.Given(Request.Create().UsingPost()).RespondWith(Response.Create().WithStatusCode(429).WithBodyAsJson(body));
+        using var http = new HttpClient();
+        var e = await Assert.ThrowsAsync<LlmUnavailableException>(() => new GeminiProvider(http, Endpoint("g"), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default));
+        Assert.Contains(expected, e.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", e.Message, StringComparison.Ordinal); // free text is never used
+        Assert.Equal(TimeSpan.FromSeconds(37), e.RetryAfter);
+    }
+
     [Fact]
     public async Task A_503_says_the_provider_is_overloaded_not_that_the_app_failed()
     {
