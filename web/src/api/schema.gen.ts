@@ -21,6 +21,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{jobId}/applicants": {
         parameters: {
             query?: never;
@@ -691,6 +707,71 @@ export interface paths {
         /** Body: the image bytes (PNG, JPEG or WebP, max 5 MB). Scanned and re-encoded before it is shown. */
         post: operations["UploadBrandingImage"];
         delete: operations["RemoveBrandingImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCompaniesAdmin"];
+        put?: never;
+        post: operations["CreateCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCompany"];
+        post?: never;
+        delete: operations["DeleteCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/companies/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCompanyImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/companies/{id}/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Body: the image bytes (PNG, JPEG or WebP, max 5 MB). Scanned and re-encoded before it is shown. */
+        post: operations["UploadCompanyImage"];
+        delete: operations["RemoveCompanyImage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2721,6 +2802,38 @@ export interface components {
         CodeRequest: {
             code: string;
         };
+        CompanyOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            jobCodePrefix: string;
+            archived: boolean;
+        };
+        CompanyRequest: {
+            name: string;
+            jobCodePrefix: string;
+            displayName: null | string;
+            primaryColor: null | string;
+            accentColor: null | string;
+            careersEmail: null | string;
+            /** @default false */
+            archived: boolean;
+        };
+        CompanyView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            jobCodePrefix: string;
+            archived: boolean;
+            displayName: null | string;
+            primaryColor: null | string;
+            accentColor: null | string;
+            careersEmail: null | string;
+            /** Format: int32 */
+            jobs: number | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ConfirmEmailRequest: {
             /** Format: uuid */
             userId: string;
@@ -2756,6 +2869,8 @@ export interface components {
         };
         CreateJobRequest: {
             legacy: boolean;
+            /** Format: uuid */
+            companyId?: null | string;
             title: string;
             department: null | string;
             location: null | string;
@@ -3100,6 +3215,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            /** Format: uuid */
+            companyId: null | string;
+            companyName: null | string;
         };
         /** @enum {unknown} */
         JobMatch: "Exact" | "Probable" | "Inferred" | "Manual" | "None";
@@ -3178,6 +3296,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: null | string;
+            /** Format: uuid */
+            companyId: null | string;
+            companyName: null | string;
         };
         /** @enum {unknown} */
         JobTextDraftStatus: "Pending" | "Ready" | "Failed";
@@ -3966,6 +4087,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AntiforgeryToken"];
+                };
+            };
+        };
+    };
+    ListCompanies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOption"][];
                 };
             };
         };
@@ -5035,6 +5176,187 @@ export interface operations {
             };
         };
     };
+    ListCompaniesAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyView"][];
+                };
+            };
+        };
+    };
+    CreateCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListCompanyImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingImageSlot"][];
+                };
+            };
+        };
+    };
+    UploadCompanyImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingImageInfo"];
+                };
+            };
+        };
+    };
+    RemoveCompanyImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                slot: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListJobs: {
         parameters: {
             query?: {
@@ -5042,6 +5364,7 @@ export interface operations {
                 q?: string;
                 sort?: components["schemas"]["JobSort"];
                 dir?: components["schemas"]["SortDirection"];
+                company?: string;
             };
             header?: never;
             path?: never;

@@ -10,6 +10,7 @@ using TalentReservoir.Domain.Social;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
 using TalentReservoir.Infrastructure.Jobs;
+using TalentReservoir.Infrastructure.Organizations;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Pipeline;
 using static TalentReservoir.Api.Endpoints.EndpointHelpers;
@@ -52,14 +53,23 @@ public static class JobEndpoints
         new(current.UserId ?? throw new InvalidOperationException("No signed-in user."),
             http.User.IsInRole(Roles.Admin) || http.User.IsInRole(Roles.Recruiter));
 
-    private static async Task<IResult> ListAsync(JobStatus? status, string? q, HttpContext http, ICurrentRequest current, JobService jobs, CancellationToken ct,
-        JobSort? sort = null, SortDirection? dir = null)
+    /// <param name="company">A company's id, or "group" for group-wide jobs only (ADR 0026).</param>
+    private static async Task<IResult> ListAsync(JobStatus? status, string? q, HttpContext http, ICurrentRequest current, JobService jobs,
+        CompanyDirectory companies, CancellationToken ct, JobSort? sort = null, SortDirection? dir = null, string? company = null)
     {
+        Guid? companyFilter = null;
+        if (company is "group") companyFilter = Guid.Empty;
+        else if (company is not null)
+        {
+            if (!Guid.TryParse(company, out var cid)) return Invalid("company", "A company id, or \"group\".");
+            companyFilter = cid;
+        }
         if (q is { Length: > 100 }) return Invalid("q", "At most 100 characters.");
         if (sort is { } s && !Enum.IsDefined(s)) return Invalid("sort", "Unknown sort.");
         if (dir is { } d && !Enum.IsDefined(d)) return Invalid("dir", "Unknown direction.");
-        var list = await jobs.ListAsync(Viewer(http, current), status, q, ct, sort ?? JobSort.Code, dir ?? SortDirection.Desc);
-        return TypedResults.Ok(list.Select(JobSummary.From).ToList());
+        var list = await jobs.ListAsync(Viewer(http, current), status, q, ct, sort ?? JobSort.Code, dir ?? SortDirection.Desc, companyFilter);
+        var names = await companies.NamesAsync(ct);
+        return TypedResults.Ok(list.Select(j => JobSummary.From(j, names)).ToList());
     }
 
     private static async Task<IResult> GetAsync(Guid id, HttpContext http, ICurrentRequest current, JobService jobs, AppDbContext db, CancellationToken ct)
@@ -70,8 +80,9 @@ public static class JobEndpoints
 
     private static async Task<IResult> CreateAsync(CreateJobRequest req, JobService jobs, AppDbContext db, CancellationToken ct)
     {
-        var job = await jobs.CreateAsync(req.ToInput(), req.Legacy, ct);
-        return TypedResults.Created($"/api/jobs/{job.Id}", await DetailAsync(job, db, ct));
+        var result = await jobs.CreateAsync(req.ToInput(), req.Legacy, req.CompanyId, ct);
+        if (result.Outcome == JobOutcome.InvalidCompany) return Invalid("companyId", "Choose an existing company that is not archived, or the whole group.");
+        return TypedResults.Created($"/api/jobs/{result.Job!.Id}", await DetailAsync(result.Job, db, ct));
     }
 
     private static async Task<IResult> UpdateAsync(Guid id, JobRequest req, JobService jobs, AppDbContext db, CancellationToken ct)
@@ -168,34 +179,38 @@ public static class JobEndpoints
         _ => Problem(StatusCodes.Status400BadRequest, "invalid", "The request was not valid."),
     };
 
+    /// <summary>The job with its owner's careers email: the company's, or the group's (ADR 0026).</summary>
     private static async Task<JobDetail> DetailAsync(Job job, AppDbContext db, CancellationToken ct)
     {
-        var json = await db.Organizations.AsNoTracking().Where(o => o.Id == job.OrgId).Select(o => o.SettingsJson).SingleAsync(ct);
-        return JobDetail.From(job, OrgSettings.FromJson(json).CareersEmail);
+        var brand = await CompanyDirectory.BrandAsync(db, job.OrgId, job.CompanyId, ct);
+        return JobDetail.From(job, brand.CareersEmail, job.CompanyId is null ? null : brand.DisplayName);
     }
 
     // ---- DTOs ------------------------------------------------------------------------------------
 
+    /// <param name="CompanyId">Null for a group-wide job.</param>
     public sealed record JobSummary(Guid Id, string Code, string Title, string? Department, string? Location, JobStatus Status,
-        bool IsLegacy, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt)
+        bool IsLegacy, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt,
+        Guid? CompanyId, string? CompanyName)
     {
-        public static JobSummary From(Job j) =>
-            new(j.Id, j.Code, j.Title, j.Department, j.Location, j.Status, j.IsLegacy, j.OpensAt, j.ClosesAt, j.CreatedAt, j.UpdatedAt);
+        public static JobSummary From(Job j, IReadOnlyDictionary<Guid, string> companies) =>
+            new(j.Id, j.Code, j.Title, j.Department, j.Location, j.Status, j.IsLegacy, j.OpensAt, j.ClosesAt, j.CreatedAt, j.UpdatedAt,
+                j.CompanyId, j.CompanyId is { } c ? companies.GetValueOrDefault(c) : null);
     }
 
     public sealed record JobDetail(Guid Id, string Code, string Title, string? Department, string? Location,
         EmploymentType? EmploymentType, Seniority? Seniority, string? DescriptionMd, string? RequirementsMd,
         JobStatus Status, bool IsLegacy, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, List<string> LegacyAliases,
         Rubric Rubric, int RubricVersion, bool Editable, List<JobStatus> NextStatuses,
-        string ApplySubject, string? CareersEmail, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt)
+        string ApplySubject, string? CareersEmail, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, Guid? CompanyId, string? CompanyName)
     {
-        public static JobDetail From(Job j, string? careersEmail)
+        public static JobDetail From(Job j, string? careersEmail, string? companyName)
         {
             var rubric = Rubric.FromJson(j.RubricJson);
             rubric.Version = j.RubricVersion;
             return new(j.Id, j.Code, j.Title, j.Department, j.Location, j.EmploymentType, j.Seniority, j.DescriptionMd, j.RequirementsMd,
                 j.Status, j.IsLegacy, j.OpensAt, j.ClosesAt, j.LegacyAliases, rubric, j.RubricVersion, JobLifecycle.IsEditable(j),
-                [.. JobLifecycle.NextStatuses(j)], $"{j.Code} – {j.Title}", careersEmail, j.CreatedAt, j.UpdatedAt);
+                [.. JobLifecycle.NextStatuses(j)], $"{j.Code} – {j.Title}", careersEmail, j.CreatedAt, j.UpdatedAt, j.CompanyId, companyName);
         }
     }
 
@@ -207,7 +222,8 @@ public static class JobEndpoints
 
     /// <summary>A new job starts as a Draft, or as a Legacy job (for backlog attribution) when <c>Legacy</c> is set.</summary>
     public sealed record CreateJobRequest(string Title, string? Department, string? Location, EmploymentType? EmploymentType, Seniority? Seniority,
-        string? DescriptionMd, string? RequirementsMd, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, List<string>? LegacyAliases, bool Legacy)
+        string? DescriptionMd, string? RequirementsMd, DateTimeOffset? OpensAt, DateTimeOffset? ClosesAt, List<string>? LegacyAliases, bool Legacy,
+        Guid? CompanyId = null)
         : JobRequest(Title, Department, Location, EmploymentType, Seniority, DescriptionMd, RequirementsMd, OpensAt, ClosesAt, LegacyAliases);
 
     public sealed record RubricRequest(int BaseVersion, Rubric Rubric);

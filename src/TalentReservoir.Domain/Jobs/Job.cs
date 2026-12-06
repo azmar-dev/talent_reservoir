@@ -20,6 +20,9 @@ public sealed class Job : IOrgScoped, IAuditedEntity
     public int CodeYear { get; set; }
     public int CodeSeq { get; set; }
 
+    /// <summary>The company the job is for (ADR 0026); null for a group-wide job.</summary>
+    public Guid? CompanyId { get; set; }
+
     public required string Title { get; set; }
     public string? Department { get; set; }
     public string? Location { get; set; }

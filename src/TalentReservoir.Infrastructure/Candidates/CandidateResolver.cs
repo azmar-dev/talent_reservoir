@@ -209,7 +209,9 @@ public sealed class CandidateResolver(AppDbContext db, CandidateLocks locks, Can
         var json = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct);
         var settings = OrgSettings.FromJson(json);
         var addresses = await db.MailSources.AsNoTracking().Select(s => s.Address).ToListAsync(ct);
-        var own = addresses.Append(settings.CareersEmail).Select(IdentityNormalizer.Email).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // Companies publish their own careers addresses on their posts (ADR 0026): applicants quote them too.
+        var companies = await db.Companies.AsNoTracking().Select(c => c.SettingsJson).ToListAsync(ct);
+        var own = addresses.Append(settings.CareersEmail).Concat(companies.Select(j => CompanySettings.FromJson(j).CareersEmail)).Select(IdentityNormalizer.Email).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return (settings.DefaultPhoneRegion, own);
     }
 }

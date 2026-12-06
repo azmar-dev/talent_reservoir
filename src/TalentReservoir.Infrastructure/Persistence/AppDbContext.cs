@@ -49,6 +49,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<JobCodeSequence> JobCodeSequences => Set<JobCodeSequence>();
+    public DbSet<Company> Companies => Set<Company>();
     public DbSet<UserJobAccess> UserJobAccess => Set<UserJobAccess>();
     public DbSet<MailSource> MailSources => Set<MailSource>();
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();

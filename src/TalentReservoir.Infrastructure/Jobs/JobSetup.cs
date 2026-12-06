@@ -12,6 +12,7 @@ public static class JobSetup
         services.TryAddScoped<AuditLog>();
         services.AddScoped<JobCodeAllocator>();
         services.AddScoped<JobService>();
+        services.AddScoped<Organizations.CompanyDirectory>();
         services.TryAddScoped<Pipeline.PipelineScheduler>();
         services.TryAddScoped<JobCodeResolver>();
         services.TryAddScoped<Social.JobPostService>();

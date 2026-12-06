@@ -158,7 +158,11 @@ public static class AdminEndpoints
         // The file lifecycle is changed only on Admin → Storage (it can remove file bytes, so it needs step-up there), and
         // the post image design only on Admin → Social (ADR 0025): a stale copy sent back from this page must not undo it.
         var settings = req.Settings with { FileLifecycle = before.FileLifecycle, SocialCard = before.SocialCard };
-        var errors = settings.Validate();
+        var errors = new Dictionary<string, string>(settings.Validate());
+        // Job IDs say whose job it is: the group's prefix may not be a company's (ADR 0026).
+        if (!errors.ContainsKey("jobCodePrefix") && (await db.Companies.AnyAsync(c => c.JobCodePrefix == settings.JobCodePrefix, ct)
+                || await db.Jobs.AnyAsync(j => j.CodePrefix == settings.JobCodePrefix && j.CompanyId != null, ct)))
+            errors["jobCodePrefix"] = "A company uses this prefix, or has Job IDs with it. Choose another.";
         if (errors.Count > 0)
             return TypedResults.ValidationProblem(errors.ToDictionary(e => "settings." + e.Key, e => new[] { e.Value }));
         org.Name = req.Name.Trim();

@@ -196,6 +196,25 @@ public sealed partial class CandidateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_companys_careers_address_quoted_in_two_cvs_does_not_make_them_one_candidate()
+    {
+        var org = await OrgAsync();
+        await InOrgAsync(org.Id, async (db, _) =>
+        {
+            db.Companies.Add(new Company
+            {
+                Id = Guid.CreateVersion7(), Name = "Example Trading", JobCodePrefix = "EXT",
+                SettingsJson = new CompanySettings { CareersEmail = "careers@trading.example" }.ToJson(),
+            });
+            return await db.SaveChangesAsync();
+        });
+        await ReceiveAsync(org, Pdf(CvText(31, "Ari Example\nTo: careers@trading.example\n")));
+        await ReceiveAsync(org, Pdf(CvText(32, "Noor Sample\nTo: careers@trading.example\n")));
+        await DrainAsync();
+        Assert.Equal(2, (await CandidatesAsync(org)).Count); // ADR 0026: the company's address is the org's own
+    }
+
+    [Fact]
     public async Task A_near_identical_cv_is_a_new_version_on_the_same_candidate_and_becomes_primary()
     {
         var org = await OrgAsync();

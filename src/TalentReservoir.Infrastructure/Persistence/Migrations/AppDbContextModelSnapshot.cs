@@ -2002,6 +2002,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("code_year");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2107,12 +2111,18 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_jobs_org_id_code");
 
+                    b.HasIndex("OrgId", "CompanyId")
+                        .HasDatabaseName("ix_jobs_org_id_company_id");
+
                     b.HasIndex("OrgId", "Status")
                         .HasDatabaseName("ix_jobs_org_id_status");
 
                     b.HasIndex("OrgId", "CodeYear", "CodeSeq")
-                        .IsUnique()
                         .HasDatabaseName("ix_jobs_org_id_code_year_code_seq");
+
+                    b.HasIndex("OrgId", "CodePrefix", "CodeYear", "CodeSeq")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jobs_org_id_code_prefix_code_year_code_seq");
 
                     b.ToTable("jobs", null, t =>
                         {
@@ -2130,6 +2140,11 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("org_id");
 
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("prefix");
+
                     b.Property<int>("Year")
                         .HasColumnType("integer")
                         .HasColumnName("year");
@@ -2138,7 +2153,7 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("last_seq");
 
-                    b.HasKey("OrgId", "Year")
+                    b.HasKey("OrgId", "Prefix", "Year")
                         .HasName("pk_job_code_sequences");
 
                     b.HasIndex("OrgId")
@@ -2658,6 +2673,10 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
 
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2737,10 +2756,12 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrgId")
                         .HasDatabaseName("ix_media_assets_org_id");
 
-                    b.HasIndex("OrgId", "Purpose")
+                    b.HasIndex("OrgId", "CompanyId", "Purpose")
                         .IsUnique()
-                        .HasDatabaseName("ix_media_assets_org_id_purpose")
+                        .HasDatabaseName("ix_media_assets_org_id_company_id_purpose")
                         .HasFilter("active");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OrgId", "CompanyId", "Purpose"), false);
 
                     b.ToTable("media_assets", null, t =>
                         {
@@ -2853,6 +2874,70 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasName("pk_service_health");
 
                     b.ToTable("service_health", (string)null);
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Organizations.Company", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("archived");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("JobCodePrefix")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)")
+                        .HasColumnName("job_code_prefix");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("SettingsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("settings")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_companies");
+
+                    b.HasAlternateKey("OrgId", "Id")
+                        .HasName("ak_companies_org_id_id");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_companies_org_id");
+
+                    b.HasIndex("OrgId", "JobCodePrefix")
+                        .IsUnique()
+                        .HasDatabaseName("ix_companies_org_id_job_code_prefix");
+
+                    b.HasIndex("OrgId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_companies_org_id_name");
+
+                    b.ToTable("companies", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_companies_prefix", "job_code_prefix ~ '^[A-Z]{2,6}$'");
+                        });
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Organizations.Organization", b =>
@@ -4329,6 +4414,13 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_jobs_organizations_org_id");
+
+                    b.HasOne("TalentReservoir.Domain.Organizations.Company", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "CompanyId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_jobs_companies_org_id_company_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Jobs.JobCodeSequence", b =>
@@ -4418,6 +4510,26 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mail_sources_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Media.MediaAsset", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Company", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "CompanyId")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_media_assets_companies_org_id_company_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Organizations.Company", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_companies_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Pipeline.PipelineJob", b =>

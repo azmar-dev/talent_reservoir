@@ -114,6 +114,7 @@ app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapAdminEndpoints();
 app.MapBrandingEndpoints();
+app.MapCompanyEndpoints();
 app.MapJobEndpoints();
 app.MapMailSourceEndpoints();
 app.MapPipelineEndpoints();

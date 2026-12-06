@@ -31,7 +31,7 @@ public static partial class JobCode
     public static bool IsValidCheck(int year, int seq, char check) =>
         Alphabet.Contains(char.ToUpperInvariant(check), StringComparison.Ordinal) && CheckCharacter(year, seq) == char.ToUpperInvariant(check);
 
-    [GeneratedRegex("^[A-Z]{2,6}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Z]{2,6}\z", RegexOptions.CultureInvariant)]
     internal static partial Regex Prefix();
 }
 

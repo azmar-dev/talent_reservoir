@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { api, call, uploadFile, type Schemas } from "@/api/client";
+import { api, call, type Schemas } from "@/api/client";
 import { Field } from "@/components/field";
+import { LogoSlot } from "@/components/logo-slot";
 import { HelpButton } from "@/help/help-button";
 import { useTheme } from "@/components/theme-provider";
 import { Alert } from "@/components/ui/alert";
@@ -23,8 +24,6 @@ const HEADERS = ["plain", "brand"] as const;
 const MODES = ["light", "dark", "system"] as const;
 const FONT_KEYS = Object.keys(FONTS) as [string, ...string[]];
 const SLOTS = ["logo-light", "logo-dark", "icon"] as const;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 function OrganizationPage() {
   const { t } = useTranslation();
@@ -366,84 +365,17 @@ function LogoSlots() {
         {images.isError && <Alert>{images.error.message}</Alert>}
         <div className="grid gap-4 md:grid-cols-3">
           {SLOTS.map((slot) => (
-            <LogoSlot key={slot} slot={slot} state={images.data?.find((s) => s.slot === slot)} />
+            <LogoSlot
+              key={slot}
+              slot={slot}
+              state={images.data?.find((s) => s.slot === slot)}
+              uploadUrl={`/api/admin/organization/images/${slot}`}
+              remove={() => call(() => api.DELETE("/api/admin/organization/images/{slot}", { params: { path: { slot } } }))}
+              queryKey={["admin", "branding-images"]}
+            />
           ))}
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function LogoSlot({ slot, state }: { slot: (typeof SLOTS)[number]; state: Schemas["BrandingImageSlot"] | undefined }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin", "branding-images"] });
-  const upload = useMutation({
-    mutationFn: (file: File) => uploadFile(`/api/admin/organization/images/${slot}`, file),
-    onSuccess: refresh,
-    onError: (e) => setError(e.message),
-  });
-  const remove = useMutation({
-    mutationFn: () => call(() => api.DELETE("/api/admin/organization/images/{slot}", { params: { path: { slot } } })),
-    onSuccess: refresh,
-    onError: (e) => setError(e.message),
-  });
-  const active = state?.active;
-  const latest = state?.latest;
-  // Each slot is previewed on the kind of background it is meant for.
-  const backdrop = slot === "logo-dark" ? "bg-neutral-900" : "bg-white";
-
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border p-4" data-testid={`slot-${slot}`}>
-      <div>
-        <p className="text-sm font-medium">{t(`admin.org.slot.${slot}.title`)}</p>
-        <p className="text-xs text-muted-foreground">{t(`admin.org.slot.${slot}.hint`)}</p>
-      </div>
-      <div className={`flex h-24 items-center justify-center rounded-md border border-border p-3 ${backdrop}`}>
-        {active?.url ? (
-          <img src={active.url} alt={t(`admin.org.slot.${slot}.title`)} className="max-h-full max-w-full object-contain" />
-        ) : (
-          <span className={`text-xs ${slot === "logo-dark" ? "text-neutral-400" : "text-neutral-500"}`}>{t("admin.org.noImage")}</span>
-        )}
-      </div>
-      {latest?.status === "Pending" && <p className="text-xs text-muted-foreground" role="status">{t("admin.org.processing")}</p>}
-      {latest?.status === "Rejected" && latest.error && <Alert>{t("admin.org.rejected", { reason: latest.error })}</Alert>}
-      {error && <Alert>{error}</Alert>}
-      <input
-        ref={input}
-        type="file"
-        accept={IMAGE_TYPES.join(",")}
-        className="sr-only"
-        aria-label={t(`admin.org.slot.${slot}.title`)}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          setError(null);
-          if (!file) return;
-          if (!IMAGE_TYPES.includes(file.type)) return setError(t("admin.org.wrongType"));
-          if (file.size > MAX_IMAGE_BYTES) return setError(t("admin.org.tooLarge"));
-          upload.mutate(file);
-        }}
-      />
-      <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={() => input.current?.click()} disabled={upload.isPending}>
-          {active ? t("admin.org.replace") : t("admin.org.upload")}
-        </Button>
-        {active && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              if (window.confirm(t("admin.org.confirmRemove"))) remove.mutate();
-            }}
-            disabled={remove.isPending}
-          >
-            {t("admin.org.remove")}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

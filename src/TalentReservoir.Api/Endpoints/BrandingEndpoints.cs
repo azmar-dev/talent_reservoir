@@ -102,6 +102,12 @@ public static class BrandingEndpoints
     private static async Task<IResult> UploadImageAsync(string slot, HttpContext http, BrandingImages images, CancellationToken ct)
     {
         if (!Slots.TryGetValue(slot, out var purpose)) return TypedResults.NotFound();
+        return await UploadAsync(http, (body, type) => images.UploadAsync(purpose, body, type, ct));
+    }
+
+    /// <summary>Checks the upload's type and size, then stores it with <paramref name="upload"/> (group or company slot).</summary>
+    internal static async Task<IResult> UploadAsync(HttpContext http, Func<Stream, string, Task<MediaAsset>> upload)
+    {
         var contentType = http.Request.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
         if (contentType is null || !MediaAsset.AllowedContentTypes.ContainsKey(contentType))
             return Problem(StatusCodes.Status415UnsupportedMediaType, "unsupported_image", "Upload a PNG, JPEG or WebP image.");
@@ -112,7 +118,7 @@ public static class BrandingEndpoints
 
         try
         {
-            var asset = await images.UploadAsync(purpose, http.Request.Body, contentType, ct);
+            var asset = await upload(http.Request.Body, contentType);
             return TypedResults.Accepted(ImageUrl(asset.Id), Info(asset));
         }
         catch (ArgumentException e)
@@ -132,7 +138,7 @@ public static class BrandingEndpoints
         return TypedResults.NoContent();
     }
 
-    private static BrandingImageInfo? Info(MediaAsset? a) => a is null ? null : new BrandingImageInfo(
+    internal static BrandingImageInfo? Info(MediaAsset? a) => a is null ? null : new BrandingImageInfo(
         a.Id, a.Status.ToString(), a.Status == MediaStatus.Ready && a.Active ? ImageUrl(a.Id) : null, a.Width, a.Height, a.Error, a.CreatedAt);
 
     // ---- contracts -----------------------------------------------------------------------------

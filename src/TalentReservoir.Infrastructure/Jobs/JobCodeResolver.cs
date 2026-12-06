@@ -25,10 +25,16 @@ public sealed class JobCodeResolver(AppDbContext db, ITenantContext tenant)
         var resolved = new List<ResolvedJobCode>();
         foreach (var m in matches)
         {
-            if (jobs.FirstOrDefault(j => j.CodeYear == m.Year && j.CodeSeq == m.Seq) is not { } job) continue;
-            var match = m.CheckValid && string.Equals(m.Prefix, job.CodePrefix, StringComparison.Ordinal) ? JobMatch.Exact
-                : job.Status == JobStatus.Open ? JobMatch.Probable
-                : JobMatch.None;
+            // Each prefix numbers its own jobs (ADR 0026), so the prefix is part of the key. The written prefix wins;
+            // a prefix that names no such job (mistyped) still finds the job when exactly one open job has that number.
+            var same = jobs.Where(j => j.CodeYear == m.Year && j.CodeSeq == m.Seq).ToList();
+            var job = same.FirstOrDefault(j => string.Equals(j.CodePrefix, m.Prefix, StringComparison.Ordinal));
+            JobMatch match;
+            if (job is not null)
+                match = m.CheckValid ? JobMatch.Exact : job.Status == JobStatus.Open ? JobMatch.Probable : JobMatch.None;
+            else if (same.Where(j => j.Status == JobStatus.Open).ToList() is [var only])
+                (job, match) = (only, JobMatch.Probable);
+            else continue;
             if (match != JobMatch.None)
                 resolved.Add(new ResolvedJobCode(m.Canonical, job.Id, job.Code, job.Title, job.Status, match));
         }
@@ -57,6 +63,7 @@ public sealed class JobCodeResolver(AppDbContext db, ITenantContext tenant)
         if (_prefixes is not null) return _prefixes;
         var json = await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct);
         var prefixes = await db.Jobs.AsNoTracking().Select(j => j.CodePrefix).Distinct().ToListAsync(ct);
+        prefixes.AddRange(await db.Companies.AsNoTracking().Select(c => c.JobCodePrefix).ToListAsync(ct));
         prefixes.Add(OrgSettings.FromJson(json).JobCodePrefix);
         return _prefixes = prefixes;
     }

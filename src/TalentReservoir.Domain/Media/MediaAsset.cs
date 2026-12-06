@@ -23,6 +23,9 @@ public sealed class MediaAsset : IOrgScoped
     public Guid Id { get; set; }
     public Guid OrgId { get; set; }
     public MediaPurpose Purpose { get; set; }
+
+    /// <summary>The company the image belongs to (ADR 0026); null for the group's own images.</summary>
+    public Guid? CompanyId { get; set; }
     public MediaStatus Status { get; set; } = MediaStatus.Pending;
 
     /// <summary>SHA-256 of the uploaded bytes; the quarantine object key is derived from it.</summary>

@@ -39,7 +39,7 @@ public static class JobCodeMatcher
             {
                 if (Interpret(m) is not { } match) continue;
                 // The same job written twice ("RE: JOB-2026-0042 ... JOB-2026-0042-K"): keep one, preferring a valid check.
-                var same = found.FindIndex(f => f.Year == match.Year && f.Seq == match.Seq);
+                var same = found.FindIndex(f => f.Prefix == match.Prefix && f.Year == match.Year && f.Seq == match.Seq);
                 if (same < 0) found.Add(match);
                 else if (match.CheckValid && !found[same].CheckValid) found[same] = match;
             }

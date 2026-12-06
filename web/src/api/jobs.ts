@@ -13,13 +13,16 @@ export const SENIORITIES = ["Intern", "Junior", "Mid", "Senior", "Lead", "Manage
 
 export type JobSort = Exclude<Schemas["JobSort"], null>;
 /** Sorted in the database (before its 500-job cap): default newest Job ID first. */
-export const jobsQuery = (status: JobStatus | undefined, q: string, sort?: SortState<JobSort>) =>
+/** `company`: a company's id, "group" for group-wide jobs only, or "" for all (ADR 0026). */
+export const jobsQuery = (status: JobStatus | undefined, q: string, sort?: SortState<JobSort>, company = "") =>
   queryOptions({
-    queryKey: ["jobs", "list", status ?? "all", q, sort?.by ?? "Code", sort?.dir ?? "desc"],
+    queryKey: ["jobs", "list", status ?? "all", q, sort?.by ?? "Code", sort?.dir ?? "desc", company],
     queryFn: () =>
       call(() =>
         api.GET("/api/jobs", {
-          params: { query: { status, q: q || undefined, sort: sort?.by, dir: sort ? (sort.dir === "asc" ? "Asc" : "Desc") : undefined } },
+          params: {
+            query: { status, q: q || undefined, sort: sort?.by, dir: sort ? (sort.dir === "asc" ? "Asc" : "Desc") : undefined, company: company || undefined },
+          },
         }),
       ),
     placeholderData: keepPreviousData,

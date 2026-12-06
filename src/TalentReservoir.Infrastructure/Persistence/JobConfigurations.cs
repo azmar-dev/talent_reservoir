@@ -22,8 +22,10 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         b.Property(x => x.Code).IsRequired().HasMaxLength(24);
         b.Property(x => x.CodePrefix).IsRequired().HasMaxLength(6);
         b.HasIndex(x => new { x.OrgId, x.Code }).IsUnique();
-        // Year + sequence identify a job inside an org even after the org changes its code prefix.
-        b.HasIndex(x => new { x.OrgId, x.CodeYear, x.CodeSeq }).IsUnique();
+        // Each prefix numbers its own jobs (ADR 0026): prefix, year and sequence identify a job.
+        b.HasIndex(x => new { x.OrgId, x.CodePrefix, x.CodeYear, x.CodeSeq }).IsUnique();
+        b.HasIndex(x => new { x.OrgId, x.CodeYear, x.CodeSeq }); // finding a code whose prefix was mistyped
+        b.HasOne<Company>().WithMany().HasForeignKey(x => new { x.OrgId, x.CompanyId }).HasPrincipalKey(c => new { c.OrgId, c.Id }).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.Title).IsRequired().HasMaxLength(200);
         b.HasIndex(x => x.Title).HasMethod("gin").HasOperators("gin_trgm_ops");
         b.Property(x => x.Department).HasMaxLength(100);
@@ -46,7 +48,8 @@ internal sealed class JobCodeSequenceConfiguration : IEntityTypeConfiguration<Jo
     public void Configure(EntityTypeBuilder<JobCodeSequence> b)
     {
         b.ToTable("job_code_sequences");
-        b.HasKey(x => new { x.OrgId, x.Year });
+        b.HasKey(x => new { x.OrgId, x.Prefix, x.Year });
+        b.Property(x => x.Prefix).HasMaxLength(6);
         b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -88,5 +91,22 @@ internal sealed class JobTextDraftConfiguration : IEntityTypeConfiguration<JobTe
         b.Property(x => x.Model).HasMaxLength(100);
         b.Property(x => x.PromptVersion).HasMaxLength(40);
         b.Property(x => x.Error).HasMaxLength(JobTextDraft.MaxErrorLength);
+    }
+}
+
+internal sealed class CompanyConfiguration : IEntityTypeConfiguration<Company>
+{
+    public void Configure(EntityTypeBuilder<Company> b)
+    {
+        b.ToTable("companies", t => t.HasCheckConstraint("ck_companies_prefix", "job_code_prefix ~ '^[A-Z]{2,6}$'"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasAlternateKey(x => new { x.OrgId, x.Id }); // same-org foreign keys from jobs, media, social accounts and users
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.Name).IsRequired().HasMaxLength(Company.MaxNameLength);
+        b.HasIndex(x => new { x.OrgId, x.Name }).IsUnique();
+        b.Property(x => x.JobCodePrefix).IsRequired().HasMaxLength(6);
+        b.HasIndex(x => new { x.OrgId, x.JobCodePrefix }).IsUnique();
+        b.Property(x => x.SettingsJson).HasColumnName("settings").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
     }
 }

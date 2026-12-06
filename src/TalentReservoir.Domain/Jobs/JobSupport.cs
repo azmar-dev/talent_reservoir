@@ -2,10 +2,12 @@ using TalentReservoir.Domain.Common;
 
 namespace TalentReservoir.Domain.Jobs;
 
-/// <summary>Last issued job sequence number per organization and year (codes are never reused).</summary>
+/// <summary>Last issued job sequence number per organization, prefix and year (codes are never reused). Each company
+/// prefix numbers its own jobs (ADR 0026).</summary>
 public sealed class JobCodeSequence : IOrgScoped
 {
     public Guid OrgId { get; set; }
+    public string Prefix { get; set; } = "";
     public int Year { get; set; }
     public int LastSeq { get; set; }
 }
@@ -26,7 +28,8 @@ public enum JobMatch
     /// <summary>The code's check character is valid and the job exists.</summary>
     Exact,
 
-    /// <summary>Year and sequence match an open job, but the check character is missing or wrong.</summary>
+    /// <summary>The number matches an open job, but the check character is missing or wrong, or the prefix was mistyped
+    /// (then only when exactly one open job has that year and number; ADR 0026).</summary>
     Probable,
 
     /// <summary>Attributed by the backlog LLM inference (doc 03).</summary>

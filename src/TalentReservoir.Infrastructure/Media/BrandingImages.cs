@@ -14,7 +14,8 @@ namespace TalentReservoir.Infrastructure.Media;
 /// </summary>
 public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGenerator ids, IClock clock, ICurrentRequest request, AuditLog audit)
 {
-    public async Task<MediaAsset> UploadAsync(MediaPurpose purpose, Stream body, string contentType, CancellationToken ct)
+    /// <param name="companyId">A company's image (ADR 0026), or null for the group's.</param>
+    public async Task<MediaAsset> UploadAsync(MediaPurpose purpose, Stream body, string contentType, CancellationToken ct, Guid? companyId = null)
     {
         // Capped read whatever the server's request-size limit is (review L1).
         using var buffer = new MemoryStream();
@@ -32,6 +33,7 @@ public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGener
         {
             Id = ids.NewId(),
             Purpose = purpose,
+            CompanyId = companyId,
             SourceSha256 = sha,
             SourceContentType = contentType,
             SourceSize = buffer.Length,
@@ -48,34 +50,34 @@ public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGener
         // A newer upload replaces any still waiting for the same slot. The slot lock serializes this with other
         // uploads, removals and the Worker's activation, so the newest upload always wins (review M3).
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await MediaSlotLock.AcquireAsync(db, asset.OrgId == Guid.Empty ? request.OrgId!.Value : asset.OrgId, purpose, ct);
-        await RejectPendingAsync(purpose, "Replaced by a newer upload.", ct);
+        await MediaSlotLock.AcquireAsync(db, asset.OrgId == Guid.Empty ? request.OrgId!.Value : asset.OrgId, companyId, purpose, ct);
+        await RejectPendingAsync(purpose, companyId, "Replaced by a newer upload.", ct);
         asset.CreatedAt = asset.NextAttemptAt = clock.UtcNow; // order of acceptance under the lock = "newest"
         db.MediaAssets.Add(asset);
         audit.Record(AuditActions.BrandingImageUploaded, "media_asset", asset.Id.ToString(),
-            new { purpose = purpose.ToString(), size = asset.SourceSize, sha256 = Convert.ToHexStringLower(sha) });
+            new { purpose = purpose.ToString(), companyId, size = asset.SourceSize, sha256 = Convert.ToHexStringLower(sha) });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return asset;
     }
 
-    public async Task RemoveAsync(MediaPurpose purpose, CancellationToken ct)
+    public async Task RemoveAsync(MediaPurpose purpose, CancellationToken ct, Guid? companyId = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await MediaSlotLock.AcquireAsync(db, request.OrgId!.Value, purpose, ct);
-        await RejectPendingAsync(purpose, "Removed.", ct);
-        var active = await db.MediaAssets.Where(a => a.Purpose == purpose && a.Active).Select(a => a.Id).ToListAsync(ct);
+        await MediaSlotLock.AcquireAsync(db, request.OrgId!.Value, companyId, purpose, ct);
+        await RejectPendingAsync(purpose, companyId, "Removed.", ct);
+        var active = await db.MediaAssets.Where(a => a.Purpose == purpose && a.CompanyId == companyId && a.Active).Select(a => a.Id).ToListAsync(ct);
         await db.MediaAssets.Where(a => active.Contains(a.Id)).ExecuteUpdateAsync(u => u.SetProperty(a => a.Active, false), ct);
         foreach (var id in active)
-            audit.Record(AuditActions.BrandingImageRemoved, "media_asset", id.ToString(), new { purpose = purpose.ToString() });
+            audit.Record(AuditActions.BrandingImageRemoved, "media_asset", id.ToString(), new { purpose = purpose.ToString(), companyId });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
     /// <summary>Rejects uploads still waiting for this slot, auditing each one. Call inside the slot lock.</summary>
-    private async Task RejectPendingAsync(MediaPurpose purpose, string reason, CancellationToken ct)
+    private async Task RejectPendingAsync(MediaPurpose purpose, Guid? companyId, string reason, CancellationToken ct)
     {
-        var pending = await db.MediaAssets.Where(a => a.Purpose == purpose && a.Status == MediaStatus.Pending).Select(a => a.Id).ToListAsync(ct);
+        var pending = await db.MediaAssets.Where(a => a.Purpose == purpose && a.CompanyId == companyId && a.Status == MediaStatus.Pending).Select(a => a.Id).ToListAsync(ct);
         if (pending.Count == 0) return;
         await db.MediaAssets.Where(a => pending.Contains(a.Id))
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.Status, MediaStatus.Rejected).SetProperty(a => a.Error, reason), ct);
@@ -84,10 +86,10 @@ public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGener
     }
 
     /// <summary>The image shown for each purpose, and the latest upload when it is not that one (pending or rejected).</summary>
-    public async Task<IReadOnlyList<BrandingImageState>> StatesAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<BrandingImageState>> StatesAsync(CancellationToken ct, Guid? companyId = null)
     {
         var rows = await db.MediaAssets.AsNoTracking()
-            .Where(a => a.Active || a.Status != MediaStatus.Ready)
+            .Where(a => a.CompanyId == companyId && (a.Active || a.Status != MediaStatus.Ready))
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync(ct);
         return Enum.GetValues<MediaPurpose>().Select(p =>
@@ -98,8 +100,9 @@ public sealed class BrandingImages(AppDbContext db, IObjectStore store, IIdGener
         }).ToList();
     }
 
-    public Task<List<MediaAsset>> ActiveAsync(CancellationToken ct) =>
-        db.MediaAssets.AsNoTracking().Where(a => a.Active && a.Status == MediaStatus.Ready).ToListAsync(ct);
+    /// <summary>The shown images of the group (null) or of one company: the app's own look uses the group's only.</summary>
+    public Task<List<MediaAsset>> ActiveAsync(CancellationToken ct, Guid? companyId = null) =>
+        db.MediaAssets.AsNoTracking().Where(a => a.CompanyId == companyId && a.Active && a.Status == MediaStatus.Ready).ToListAsync(ct);
 
     /// <summary>Opens the clean PNG of an active asset, or null.</summary>
     public async Task<StoredObject?> OpenActiveAsync(Guid id, CancellationToken ct)

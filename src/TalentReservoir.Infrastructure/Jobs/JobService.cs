@@ -35,6 +35,7 @@ public enum JobOutcome
     StaleRubric,
     InvalidMove,
     InvalidUsers,
+    InvalidCompany,
 }
 
 public sealed record JobResult(JobOutcome Outcome, Job? Job = null)
@@ -53,11 +54,14 @@ public sealed class JobService(
     public IQueryable<Job> Visible(JobViewer viewer) =>
         viewer.SeesAllJobs ? db.Jobs : db.Jobs.Where(j => db.UserJobAccess.Any(a => a.JobId == j.Id && a.UserId == viewer.UserId));
 
+    /// <param name="company">Only this company's jobs; <see cref="Guid.Empty"/> for group-wide jobs only; null for all.</param>
     public async Task<List<Job>> ListAsync(JobViewer viewer, JobStatus? status, string? query, CancellationToken ct,
-        JobSort sort = JobSort.Code, SortDirection direction = SortDirection.Desc)
+        JobSort sort = JobSort.Code, SortDirection direction = SortDirection.Desc, Guid? company = null)
     {
         var jobs = Visible(viewer).AsNoTracking();
         if (status is { } s) jobs = jobs.Where(j => j.Status == s);
+        if (company == Guid.Empty) jobs = jobs.Where(j => j.CompanyId == null);
+        else if (company is { } c) jobs = jobs.Where(j => j.CompanyId == c);
         if (!string.IsNullOrWhiteSpace(query))
         {
             var pattern = "%" + EscapeLike(query.Trim()) + "%";
@@ -85,18 +89,29 @@ public sealed class JobService(
     public Task<Job?> GetAsync(JobViewer viewer, Guid id, CancellationToken ct) =>
         Visible(viewer).AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, ct);
 
-    public async Task<Job> CreateAsync(JobInput input, bool legacy, CancellationToken ct)
+    /// <param name="companyId">The company the job is for, or null for a group-wide job (ADR 0026). It decides the Job ID's
+    /// prefix, so it is set here once and never changes.</param>
+    public async Task<JobResult> CreateAsync(JobInput input, bool legacy, Guid? companyId, CancellationToken ct)
     {
         var settings = await OrgSettingsAsync(ct);
         var year = TimeZoneInfo.ConvertTime(clock.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(settings.DefaultTimeZone)).Year;
+        var prefix = settings.JobCodePrefix;
+        if (companyId is { } cid)
+        {
+            // Through the org filter: another organization's company is "not found" (rule 14).
+            var company = await db.Companies.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, ct);
+            if (company is null || company.Archived) return JobResult.Of(JobOutcome.InvalidCompany);
+            prefix = company.JobCodePrefix;
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var seq = await codes.NextAsync(year, ct);
+        var seq = await codes.NextAsync(prefix, year, ct);
         var job = new Job
         {
             Id = ids.NewId(),
-            Code = JobCode.Format(settings.JobCodePrefix, year, seq),
-            CodePrefix = settings.JobCodePrefix,
+            CompanyId = companyId,
+            Code = JobCode.Format(prefix, year, seq),
+            CodePrefix = prefix,
             CodeYear = year,
             CodeSeq = seq,
             Title = input.Title.Trim(),
@@ -106,10 +121,10 @@ public sealed class JobService(
         };
         Apply(job, input);
         db.Jobs.Add(job);
-        audit.Record(AuditActions.JobCreated, "job", job.Id.ToString(), new { code = job.Code, legacy });
+        audit.Record(AuditActions.JobCreated, "job", job.Id.ToString(), new { code = job.Code, legacy, companyId });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return job;
+        return new JobResult(JobOutcome.Ok, job);
     }
 
     public async Task<JobResult> UpdateAsync(Guid id, JobInput input, CancellationToken ct)

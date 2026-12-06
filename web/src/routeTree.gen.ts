@@ -23,6 +23,7 @@ import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminBacklogRouteImport } from './routes/_app/admin/backlog'
+import { Route as AppAdminCompaniesRouteImport } from './routes/_app/admin/companies'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
 import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
@@ -106,6 +107,11 @@ const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
 const AppAdminBacklogRoute = AppAdminBacklogRouteImport.update({
   id: '/backlog',
   path: '/backlog',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminCompaniesRoute = AppAdminCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminOrganizationRoute = AppAdminOrganizationRouteImport.update({
@@ -204,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/backlog': typeof AppAdminBacklogRoute
+  '/admin/companies': typeof AppAdminCompaniesRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/backlog': typeof AppAdminBacklogRoute
+  '/admin/companies': typeof AppAdminCompaniesRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
   '/admin/settings': typeof AppAdminSettingsRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/_app/admin/ai': typeof AppAdminAiRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/backlog': typeof AppAdminBacklogRoute
+  '/_app/admin/companies': typeof AppAdminCompaniesRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
   '/_app/admin/settings': typeof AppAdminSettingsRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/backlog'
+    | '/admin/companies'
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/backlog'
+    | '/admin/companies'
     | '/admin/organization'
     | '/admin/pipeline'
     | '/admin/settings'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/_app/admin/ai'
     | '/_app/admin/audit'
     | '/_app/admin/backlog'
+    | '/_app/admin/companies'
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
     | '/_app/admin/settings'
@@ -484,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminBacklogRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/companies': {
+      id: '/_app/admin/companies'
+      path: '/companies'
+      fullPath: '/admin/companies'
+      preLoaderRoute: typeof AppAdminCompaniesRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/organization': {
       id: '/_app/admin/organization'
       path: '/organization'
@@ -603,6 +622,7 @@ interface AppAdminRouteChildren {
   AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminBacklogRoute: typeof AppAdminBacklogRoute
+  AppAdminCompaniesRoute: typeof AppAdminCompaniesRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
   AppAdminSettingsRoute: typeof AppAdminSettingsRoute
@@ -617,6 +637,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAiRoute: AppAdminAiRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminBacklogRoute: AppAdminBacklogRoute,
+  AppAdminCompaniesRoute: AppAdminCompaniesRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,
   AppAdminSettingsRoute: AppAdminSettingsRoute,

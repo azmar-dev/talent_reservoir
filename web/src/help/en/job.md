@@ -13,6 +13,12 @@ The job's state and the buttons to change it: **Open job**, **Close job**, **Reo
 - Reopening clears a close date that has passed.
 - Archiving makes the job read-only; nothing is deleted.
 
+## Company {#company}
+
+Shown when your group has companies (Admin → **Companies**). Choose the company the job is for, or **Whole group**. The Job ID starts with that company's prefix, and the job's posts show that company's name, careers email and look.
+
+It is chosen once, when the job is created, because the Job ID depends on it.
+
 ## Title {#title}
 
 The job title as applicants see it, for example "Senior Accountant". It also helps match historical emails (Backlog page) whose subject names the role instead of the Job ID.

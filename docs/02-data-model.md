@@ -16,6 +16,13 @@ organizations(id, name, slug unique, settings jsonb)
   --   default_time_zone (default "UTC"; first deployment sets Asia/Baghdad), default_phone_region (e.g. "IQ"),
   --   ui_languages ["en"], cv_languages ["en"]
 
+companies(id, org_id, name, job_code_prefix, settings jsonb, archived, created_at, updated_at)   -- ADR 0026
+  -- companies inside the org's group; unique (org_id, name), (org_id, job_code_prefix); prefix 2-6 A-Z and never
+  -- the group's job_code_prefix; alternate key (org_id, id) for same-org foreign keys
+  -- settings (CompanySettings; null = the group's): display_name, primary_color, accent_color, careers_email,
+  --   social_card (its own post image design)
+  -- delete only when no job and no shown or pending image refers to it; otherwise archive (no new jobs)
+
 users  -- ASP.NET Identity (AspNetUsers) extended
   id, org_id, email citext unique (also UserName), display_name, phone,
   time_zone null (falls back to org default_time_zone), is_active, last_login_at,
@@ -34,7 +41,9 @@ audit_log(id, org_id, user_id null, action text, entity_type, entity_id, ip, at 
 ```
 jobs
   id, org_id, code text                 -- 'JOB-2026-0042-K' (see §Job code); unique (org_id, code); issued at creation (ADR 0008)
-  code_prefix, code_year, code_seq      -- parts of the code; unique (org_id, code_year, code_seq)
+  company_id null                       -- same-org FK to companies; null = a job of the whole group; set once (ADR 0026)
+  code_prefix, code_year, code_seq      -- parts of the code; unique (org_id, code_prefix, code_year, code_seq);
+                                        -- index (org_id, code_year, code_seq) for codes written with the wrong prefix
   title, department, location, employment_type, seniority,
   description_md, requirements_md,
   status: Draft | Open | Closed | Archived | Legacy
@@ -46,7 +55,8 @@ jobs
   created_by, created_at, updated_at
   idx trgm on title, (org_id, status)
 
-job_code_sequences(org_id, year, last_seq)   -- pk (org_id, year); incremented in the creating transaction
+job_code_sequences(org_id, prefix, year, last_seq)   -- pk (org_id, prefix, year): each prefix numbers its own jobs
+                                                     -- (ADR 0026); incremented in the creating transaction
 
 job_text_drafts                         -- "Write with AI" on the job form (ADR 0024)
   id, org_id, requested_by (same-org FK to users), language: en | ar | ckb, title, department, location,
@@ -69,7 +79,7 @@ job_posts                               -- social publishing (doc 07, ADR 0017)
 
 ### Job code
 
-`{PREFIX}-{YYYY}-{seq:4}-{check}` (PREFIX = org `job_code_prefix`, default `JOB`), where `seq` is a per-org, per-year sequence and `check` is a Luhn mod-36 character over `YYYY` + `seq` **zero-padded to at least 4 digits** (so `JOB-2026-42` and `JOB-2026-0042` mean the same job). The ingest regex is case-insensitive and tolerant of brackets, spaces and missing dashes:
+`{PREFIX}-{YYYY}-{seq:4}-{check}` (PREFIX = the job's company's `job_code_prefix`, or the org's for a group-wide job, default `JOB`), where `seq` is a per-org, per-prefix, per-year sequence (ADR 0026) and `check` is a Luhn mod-36 character over `YYYY` + `seq` **zero-padded to at least 4 digits** (so `JOB-2026-42` and `JOB-2026-0042` mean the same job). The ingest regex is case-insensitive and tolerant of brackets, spaces and missing dashes:
 `(?i)(?<![A-Z0-9]){PREFIX}[\s\-_]*(\d{4})[\s\-_]*(\d{1,6})(?:[\s\-_]*([0-9A-Z]))?(?![A-Z0-9])`
 
 - The look-behind stops matches inside longer words (`XJOB-…`). The trailing look-ahead means a check character is only taken when it stands alone, so in `JOB-2026-0042 Accountant` the "A" is **not** a check character (the optional group backtracks to empty).
@@ -77,6 +87,7 @@ job_posts                               -- social publishing (doc 07, ADR 0017)
 - Validate the check character when present. If it's absent or wrong but `YYYY+seq` matches exactly one open job, accept it with `match_confidence = 'probable'`.
 - Use the .NET regex with `RegexOptions.CultureInvariant` and a match timeout; `\d` must be `[0-9]` (`RegexOptions.ECMAScript` semantics or explicit class) so Arabic-Indic digits don't match by accident. Normalize Arabic-Indic digits to ASCII before matching instead.
 - As built (ADR 0008): the input is also NFKC-normalized (full-width characters), Persian digits and Unicode dashes are mapped, and bidi/zero-width marks are removed. A digit run is split only when it has 5+ digits. `Exact` needs a valid check character and the job's own prefix; `Probable` applies to open jobs only.
+- With companies (ADR 0026) the same year and number can exist under several prefixes, so a code is looked up by prefix, year and number. A code whose prefix is known but names no such job (an applicant wrote another company's prefix) is `Probable` only when exactly **one** open job has that year and number; otherwise it is not matched and the CV waits in Unassigned.
 
 ## Mail ingestion
 
@@ -289,9 +300,10 @@ social_accounts                         -- doc 07, ADR 0017
 user_invites(id, org_id, email citext, role, token_hash bytea, expires_at, used_at, created_by,
              user_id null)              -- set for a setup link to an existing user (2FA reset, ADR 0006)
 media_assets                            -- branding images (ADR 0007): uploaded to quarantine, scanned, re-encoded by the extractor
-  id, org_id, purpose: LogoLight|LogoDark|Icon, status: Pending|Ready|Rejected,
+  id, org_id, company_id null (same-org FK; null = the group's image; companies have logos only, ADR 0026),
+  purpose: LogoLight|LogoDark|Icon, status: Pending|Ready|Rejected,
   source_sha256, source_content_type, source_size, result_key (media bucket), result_sha256, width, height,
-  active (at most one per org+purpose; only when Ready), error, attempts, next_attempt_at, created_by, created_at, processed_at
+  active (at most one per org+company+purpose, nulls not distinct; only when Ready), error, attempts, next_attempt_at, created_by, created_at, processed_at
 system_emails                           -- outbox for invites/resets/notifications, sent by the Worker (doc 06 §1)
   id, org_id, kind, to_address citext, payload jsonb, status: Pending|Sent|Failed,
   attempts, last_error, created_at, sent_at

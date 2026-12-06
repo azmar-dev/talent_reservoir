@@ -102,10 +102,10 @@ public sealed partial class MediaAssetHandler(
             }
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await MediaSlotLock.AcquireAsync(db, asset.OrgId, asset.Purpose, ct);
+            await MediaSlotLock.AcquireAsync(db, asset.OrgId, asset.CompanyId, asset.Purpose, ct);
             // The old image stops being shown first (unique index: one active image per slot), then this one
             // becomes active only if it is still pending (not replaced while we worked); otherwise roll back.
-            await db.MediaAssets.Where(a => a.Purpose == asset.Purpose && a.Active && a.Id != asset.Id)
+            await db.MediaAssets.Where(a => a.Purpose == asset.Purpose && a.CompanyId == asset.CompanyId && a.Active && a.Id != asset.Id)
                 .ExecuteUpdateAsync(u => u.SetProperty(a => a.Active, false), ct);
             var now = clock.UtcNow;
             var won = await db.MediaAssets.Where(a => a.Id == asset.Id && a.Status == MediaStatus.Pending)
@@ -184,9 +184,10 @@ public sealed partial class MediaAssetHandler(
 /// </summary>
 public static class MediaSlotLock
 {
-    public static async Task AcquireAsync(AppDbContext db, Guid orgId, MediaPurpose purpose, CancellationToken ct)
+    /// <summary>A slot is a purpose of the group's images or of one company's (ADR 0026).</summary>
+    public static async Task AcquireAsync(AppDbContext db, Guid orgId, Guid? companyId, MediaPurpose purpose, CancellationToken ct)
     {
-        var key = $"media_slot:{orgId:N}:{purpose}";
+        var key = companyId is { } c ? $"media_slot:{orgId:N}:{c:N}:{purpose}" : $"media_slot:{orgId:N}:{purpose}";
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
     }
 }

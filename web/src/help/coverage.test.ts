@@ -24,6 +24,7 @@ const TEMPLATES: Record<string, string[]> = {
   'job.criterion-${name === "value" ? kind : name}': ["kind", "skill", "certification", "language", "min", "minLevel", "fields", "text", "importance", "weight"].map(
     (x) => `job.criterion-${x}`,
   ),
+  "companies.${name}": ["primaryColor", "accentColor"].map((x) => `companies.${x}`),
   "candidates.facet-${name}": ["skills", "titles_normalized", "degree_fields", "languages", "location_city", "certifications", "status", "tags"].map(
     (x) => `candidates.facet-${x}`,
   ),

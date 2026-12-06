@@ -34,8 +34,9 @@ internal sealed class MediaAssetConfiguration : IEntityTypeConfiguration<MediaAs
         b.Property(x => x.SourceContentType).HasMaxLength(64);
         b.Property(x => x.ResultKey).HasMaxLength(200);
         b.Property(x => x.Error).HasMaxLength(500);
-        // One shown image per slot and org.
-        b.HasIndex(x => new { x.OrgId, x.Purpose }).IsUnique().HasFilter("active");
+        // One shown image per slot and owner: the group (no company) or one company (ADR 0026).
+        b.HasIndex(x => new { x.OrgId, x.CompanyId, x.Purpose }).IsUnique().HasFilter("active").AreNullsDistinct(false);
+        b.HasOne<Company>().WithMany().HasForeignKey(x => new { x.OrgId, x.CompanyId }).HasPrincipalKey(c => new { c.OrgId, c.Id }).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.NextAttemptAt).HasFilter("status = 'Pending'");
     }
 }

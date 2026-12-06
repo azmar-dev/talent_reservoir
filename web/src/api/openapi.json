@@ -26,6 +26,29 @@
         }
       }
     },
+    "/api/companies": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "ListCompanies",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyOption"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{jobId}/applicants": {
       "get": {
         "tags": [
@@ -1336,6 +1359,247 @@
         }
       }
     },
+    "/api/admin/companies": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "ListCompaniesAdmin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "CreateCompany",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/companies/{id}": {
+      "delete": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "DeleteCompany",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "UpdateCompany",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/companies/{id}/images": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "ListCompanyImages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrandingImageSlot"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/companies/{id}/images/{slot}": {
+      "post": {
+        "tags": [
+          "Companies"
+        ],
+        "summary": "Body: the image bytes (PNG, JPEG or WebP, max 5 MB). Scanned and re-encoded before it is shown.",
+        "operationId": "UploadCompanyImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandingImageInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Companies"
+        ],
+        "operationId": "RemoveCompanyImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -1369,6 +1633,13 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/SortDirection"
+            }
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -7384,6 +7655,143 @@
           }
         }
       },
+      "CompanyOption": {
+        "required": [
+          "id",
+          "name",
+          "jobCodePrefix",
+          "archived"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "jobCodePrefix": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompanyRequest": {
+        "required": [
+          "name",
+          "jobCodePrefix",
+          "displayName",
+          "primaryColor",
+          "accentColor",
+          "careersEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "jobCodePrefix": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "careersEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "archived": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CompanyView": {
+        "required": [
+          "id",
+          "name",
+          "jobCodePrefix",
+          "archived",
+          "displayName",
+          "primaryColor",
+          "accentColor",
+          "careersEmail",
+          "jobs",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "jobCodePrefix": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primaryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accentColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "careersEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ConfirmEmailRequest": {
         "required": [
           "userId",
@@ -7518,6 +7926,13 @@
         "properties": {
           "legacy": {
             "type": "boolean"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "title": {
             "type": "string"
@@ -8934,7 +9349,9 @@
           "applySubject",
           "careersEmail",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "companyId",
+          "companyName"
         ],
         "type": "object",
         "properties": {
@@ -9057,6 +9474,19 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9364,7 +9794,9 @@
           "opensAt",
           "closesAt",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "companyId",
+          "companyName"
         ],
         "type": "object",
         "properties": {
@@ -9420,6 +9852,19 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "companyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "companyName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -12591,6 +13036,9 @@
   "tags": [
     {
       "name": "Auth"
+    },
+    {
+      "name": "Companies"
     },
     {
       "name": "Candidates"

@@ -365,7 +365,7 @@ public sealed class PostRenderStage(AppDbContext db, ITenantContext tenant, JobC
         if (design.ShowLogo)
         {
             var logos = await db.MediaAssets.AsNoTracking()
-                .Where(m => (m.Purpose == MediaPurpose.LogoLight || m.Purpose == MediaPurpose.LogoDark) && m.Active && m.Status == MediaStatus.Ready)
+                .Where(m => (m.Purpose == MediaPurpose.LogoLight || m.Purpose == MediaPurpose.LogoDark) && m.CompanyId == null && m.Active && m.Status == MediaStatus.Ready)
                 .Select(m => new { m.Purpose, m.ResultKey }).ToListAsync(ct);
             var logoKey = JobCardRequests.LogoPreference(design, primary)
                 .Select(p => logos.FirstOrDefault(l => l.Purpose == p)?.ResultKey).FirstOrDefault(k => k is not null);

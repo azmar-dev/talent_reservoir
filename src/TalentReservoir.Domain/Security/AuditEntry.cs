@@ -104,6 +104,9 @@ public static class AuditActions
     public const string BacklogMapped = "backlog.mapped";
     public const string BacklogAttributionRequested = "backlog.attribution_requested";
     public const string ApplicationAttributed = "application.attributed";
+    public const string CompanyCreated = "company.created";
+    public const string CompanyUpdated = "company.updated";
+    public const string CompanyDeleted = "company.deleted";
     public const string SocialSettingsChanged = "social.settings_changed";
     public const string SocialConnectStarted = "social.connect_started";
     public const string SocialConnected = "social.connected";

@@ -22,6 +22,8 @@ The letters at the start of every Job ID, 2–6 capital letters. With `HR`, jobs
 
 Applicants put the Job ID in their email subject, so {{product}} knows which job a CV is for. Changing the prefix affects **new** jobs only; existing Job IDs, and emails that use them, keep working.
 
+This prefix is for jobs of the **whole group**. Each company under **Companies** has its own, and no two may be the same.
+
 ## Default time zone {#timeZone}
 
 The time zone used for dates and times when a person has not chosen their own (under **Profile & security**), and for date-based rules such as job opening and closing dates.

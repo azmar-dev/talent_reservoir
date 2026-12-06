@@ -79,7 +79,8 @@
     "settings": "Settings",
     "backlog": "Backlog",
     "social": "Social",
-    "storage": "Storage"
+    "storage": "Storage",
+    "companies": "Companies"
   },
   "auth": {
     "login": {
@@ -834,6 +835,36 @@
       "drawing": "Drawing…",
       "previewFailed": "The preview could not be drawn.",
       "previewHint": "A sample job, in the language chosen under Wording. Changes show here before they are saved."
+    },
+    "companies": {
+      "title": "Companies",
+      "intro": "The companies in your group. Each company numbers its own jobs under its own Job ID prefix, and can have its own name on posts, colours, careers email and logos. Anything left empty uses the group's, from the Organization page. Candidates, mailboxes and users are shared by the whole group.",
+      "new": "New company",
+      "create": "Create company",
+      "empty": "No companies yet. Jobs belong to the whole group until you add one.",
+      "jobs": "Jobs",
+      "status": "Status",
+      "active": "Active",
+      "archived": "Archived",
+      "saved": "Company saved.",
+      "prefixHint": "2–6 capital letters, different from the group's and every other company's. Changing it affects new jobs only.",
+      "displayNameHint": "The name on posts and post images. Empty: the company's name.",
+      "inheritHint": "Empty: the group's.",
+      "useGroups": "The group's",
+      "archivedHint": "An archived company keeps its jobs and their history, but new jobs can't be created for it.",
+      "delete": "Delete company",
+      "confirmDelete": "Delete {{name}}? This can't be undone.",
+      "logos": "Logos",
+      "logosIntro": "Shown on this company's job posts and post images. Without them, the group's logos are used. The browser icon is always the group's.",
+      "fields": {
+        "name": "Name",
+        "jobCodePrefix": "Job ID prefix",
+        "displayName": "Name on posts",
+        "careersEmail": "Careers email",
+        "primaryColor": "Primary colour",
+        "accentColor": "Accent colour",
+        "archived": "Archived"
+      }
     }
   },
   "home": {
@@ -899,7 +930,8 @@
       "department": "Department",
       "status": "Status",
       "opens": "Opens",
-      "closes": "Closes"
+      "closes": "Closes",
+      "company": "Company"
     },
     "fields": {
       "title": "Title",
@@ -916,7 +948,10 @@
       "aliases": "Other subject phrases",
       "aliasesHint": "One per line. Emails whose subject contains one of these (but no Job ID) can be tied to this job, e.g. during backlog import.",
       "legacy": "Legacy job (for older CVs)",
-      "legacyHint": "For CVs that arrived before Job IDs were used. A legacy job never opens and needs the date range it covered."
+      "legacyHint": "For CVs that arrived before Job IDs were used. A legacy job never opens and needs the date range it covered.",
+      "company": "Company",
+      "companyHint": "The company the job is for. Its Job ID starts with that company's prefix.",
+      "companyFixed": "Set when the job was created: the Job ID depends on it."
     },
     "employmentType": {
       "none": "Not set",
@@ -1118,7 +1153,9 @@
       "slow": "The AI is taking longer than usual. Try again in a minute.",
       "removed_one": "One line was left out because it named a protected attribute (such as age, gender or nationality). Requirements must be about skills and experience only.",
       "removed_other": "{{count}} lines were left out because they named a protected attribute (such as age, gender or nationality). Requirements must be about skills and experience only."
-    }
+    },
+    "wholeGroup": "Whole group",
+    "allCompanies": "All companies"
   },
   "search": {
     "title": "Candidates",

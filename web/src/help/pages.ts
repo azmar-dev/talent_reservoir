@@ -16,6 +16,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/admin\/storage/, "storage"],
   [/^\/admin\/settings/, "settings"],
   [/^\/admin\/organization/, "organization"],
+  [/^\/admin\/companies/, "companies"],
   [/^\/admin\/audit/, "audit"],
   [/^\/me/, "me"],
   [/^\/(login|accept-invite|setup-2fa|forgot-password|reset-password|confirm-email|lock-account)(\/|$)/, "account"],

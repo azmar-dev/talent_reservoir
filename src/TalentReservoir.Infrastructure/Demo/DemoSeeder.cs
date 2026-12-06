@@ -93,7 +93,7 @@ public sealed class DemoSeeder(
         {
             foreach (var (title, _, rubric) in Jobs)
             {
-                var seq = await jobCodes.NextAsync(now.Year, ct);
+                var seq = await jobCodes.NextAsync(settings.JobCodePrefix, now.Year, ct);
                 var job = new Job
                 {
                     Id = ids.NewId(), Code = JobCode.Format(settings.JobCodePrefix, now.Year, seq), CodePrefix = settings.JobCodePrefix, CodeYear = now.Year,

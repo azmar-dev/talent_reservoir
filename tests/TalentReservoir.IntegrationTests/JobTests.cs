@@ -97,7 +97,7 @@ public sealed class JobTests(PostgresFixture pg) : IDisposable
             return await db.SaveChangesAsync();
         });
         var hr = await CreateAsync(admin.Client);
-        Assert.Equal(JobCode.Format("HR", Year, 2), hr.GetProperty("code").GetString());
+        Assert.Equal(JobCode.Format("HR", Year, 1), hr.GetProperty("code").GetString()); // each prefix numbers its own (ADR 0026)
 
         var found = await MatchAsync(admin.Client, $"RE: {old.GetProperty("code").GetString()} and {hr.GetProperty("code").GetString()}");
         Assert.Equal(["Exact", "Exact"], found.Select(f => f.GetProperty("match").GetString()));

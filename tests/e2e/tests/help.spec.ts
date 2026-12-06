@@ -149,10 +149,13 @@ test("every input on every page has help beside it", async ({ page }) => {
   await nav("Unassigned");
   await auditHelp(page, "inbox");
 
-  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Social", "Storage", "Settings", "Organization", "Audit log"]) {
+  for (const name of ["Users", "Mail sources", "Pipeline", "Backlog", "AI", "Social", "Storage", "Settings", "Organization", "Companies", "Audit log"]) {
     await nav(name);
     await auditHelp(page, name);
   }
+  await nav("Companies");
+  await page.getByRole("button", { name: "New company" }).click();
+  await auditHelp(page, "company form");
   await nav("Mail sources");
   await page.getByRole("button", { name: "Add a mailbox" }).click();
   await auditHelp(page, "mail source form");

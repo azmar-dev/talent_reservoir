@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -258,9 +259,39 @@ public sealed class BrandingTests : IDisposable
 
     // ---- helpers ---------------------------------------------------------------------------------
 
-    private static async Task<HttpResponseMessage> UploadAsync(TestClient client, string slot, byte[] bytes, string contentType)
+    [Fact]
+    public async Task A_companys_logo_is_its_own_slot_and_leaves_the_groups_logo_alone()
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post, new Uri($"/api/admin/organization/images/{slot}", UriKind.Relative));
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        var created = await admin.Client.PostAsync("/api/admin/companies", new { name = "Acme Trading", jobCodePrefix = "ACME" });
+        await TestClient.EnsureAsync(created, HttpStatusCode.Created);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+
+        await TestClient.EnsureAsync(await UploadAsync(admin.Client, "logo-light", [1, 2, 3], "image/png"), HttpStatusCode.Accepted);
+        await TestClient.EnsureAsync(await UploadAsync(admin.Client, "logo-light", [4, 5, 6], "image/png", $"/api/admin/companies/{id}/images"), HttpStatusCode.Accepted);
+        Assert.Equal(2, await ProcessAsync()); // both shown: one per owner
+        var groupUrl = (await admin.Client.GetJsonAsync("/api/branding")).GetProperty("logoLightUrl").GetString();
+        var companyActive = Slot(await admin.Client.GetJsonAsync($"/api/admin/companies/{id}/images"), "logo-light").GetProperty("active");
+        Assert.NotEqual(groupUrl, companyActive.GetProperty("url").GetString());
+        Assert.DoesNotContain((await admin.Client.GetJsonAsync($"/api/admin/companies/{id}/images")).EnumerateArray(), s => s.GetProperty("slot").GetString() == "icon");
+        Assert.Equal(HttpStatusCode.NotFound, (await UploadAsync(admin.Client, "icon", [1], "image/png", $"/api/admin/companies/{id}/images")).StatusCode);
+
+        // Removing the company's logo leaves the group's; a company with a logo can't be deleted.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.Client.DeleteAsync($"/api/admin/companies/{id}")).StatusCode);
+        await TestClient.EnsureAsync(await admin.Client.DeleteAsync($"/api/admin/companies/{id}/images/logo-light"), HttpStatusCode.NoContent);
+        Assert.Equal(groupUrl, (await admin.Client.GetJsonAsync("/api/branding")).GetProperty("logoLightUrl").GetString());
+        await TestClient.EnsureAsync(await admin.Client.DeleteAsync($"/api/admin/companies/{id}"), HttpStatusCode.NoContent);
+
+        // Another org's company is not found.
+        var other = await _api.CreateUserAsync(await _api.CreateOrgAsync(), Roles.Admin);
+        Assert.Equal(HttpStatusCode.NotFound, (await UploadAsync(other.Client, "logo-light", [1], "image/png", $"/api/admin/companies/{id}/images")).StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> UploadAsync(TestClient client, string slot, byte[] bytes, string contentType,
+        string root = "/api/admin/organization/images")
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, new Uri($"{root}/{slot}", UriKind.Relative));
         req.Content = new ByteArrayContent(bytes);
         req.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         req.Headers.Add("X-XSRF-TOKEN", await client.AntiforgeryTokenAsync());

@@ -58,7 +58,7 @@ public sealed partial record OrgSettings
             errors["defaultTimeZone"] = "Unknown time zone.";
         if (DefaultPhoneRegion is { } r && !Region().IsMatch(r))
             errors["defaultPhoneRegion"] = "Two-letter country code, e.g. IQ.";
-        if (CareersEmail is { } e && (e.Length > 254 || !e.Contains('@', StringComparison.Ordinal)))
+        if (CareersEmail is { } e && !IsEmail(e))
             errors["careersEmail"] = "Not a valid email address.";
         if (UiLanguages.Count == 0 || UiLanguages.Any(l => !Lang().IsMatch(l)))
             errors["uiLanguages"] = "ISO 639-1 codes, at least one.";
@@ -72,10 +72,15 @@ public sealed partial record OrgSettings
         return errors;
     }
 
+    /// <summary>One plain address (no display name, no line breaks): it is printed on posts and may reach mail headers.</summary>
+    public static bool IsEmail(string value) =>
+        value.Length <= 254 && !value.Any(char.IsControl)
+        && System.Net.Mail.MailAddress.TryCreate(value, out var parsed) && parsed.Address == value && parsed.DisplayName.Length == 0;
+
     public static bool IsKnownTimeZone(string id) => TimeZoneInfo.TryFindSystemTimeZoneById(id, out _);
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")] internal static partial Regex HexColor();
-    [GeneratedRegex("^[A-Z]{2,6}$")] private static partial Regex JobPrefix();
+    [GeneratedRegex(@"^[A-Z]{2,6}\z")] internal static partial Regex JobPrefix();
     [GeneratedRegex("^[A-Z]{2}$")] private static partial Regex Region();
     [GeneratedRegex("^[a-z]{2}$")] private static partial Regex Lang();
 }

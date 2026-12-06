@@ -1,9 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { companiesQuery } from "@/api/companies";
 import { dateOnly, DRAFT_LANGUAGES, EMPLOYMENT_TYPES, fromDateInput, SENIORITIES, writeJobText, type DraftLanguage, type JobDetail, type JobRequest } from "@/api/jobs";
 import { Field } from "@/components/field";
 import { HelpButton } from "@/help/help-button";
@@ -12,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { applyServerErrors } from "@/lib/forms";
 
-const FIELDS = ["title", "department", "location", "employmentType", "seniority", "descriptionMd", "requirementsMd", "opensAt", "closesAt", "legacyAliases"] as const;
+const FIELDS = ["title", "department", "location", "employmentType", "seniority", "descriptionMd", "requirementsMd", "opensAt", "closesAt", "legacyAliases", "companyId"] as const;
 
 function useSchema() {
   const { t } = useTranslation();
@@ -29,6 +31,7 @@ function useSchema() {
       closesAt: z.string(),
       legacyAliases: z.string().max(12_000),
       legacy: z.boolean(),
+      companyId: z.string(),
     })
     .refine((v) => !v.opensAt || !v.closesAt || v.closesAt >= v.opensAt, { path: ["closesAt"], message: t("validation.closesAfterOpens") })
     .refine((v) => !v.legacy || (v.opensAt && v.closesAt), { path: ["opensAt"], message: t("validation.legacyDates") });
@@ -36,7 +39,7 @@ function useSchema() {
 
 export type JobFormValues = z.infer<ReturnType<typeof useSchema>>;
 
-export function toRequest(v: JobFormValues): JobRequest & { legacy: boolean } {
+export function toRequest(v: JobFormValues): JobRequest & { legacy: boolean; companyId: string | null } {
   const text = (s: string) => (s.trim() ? s : null);
   return {
     title: v.title.trim(),
@@ -53,6 +56,7 @@ export function toRequest(v: JobFormValues): JobRequest & { legacy: boolean } {
       .map((a) => a.trim())
       .filter(Boolean),
     legacy: v.legacy,
+    companyId: v.companyId || null,
   };
 }
 
@@ -69,6 +73,7 @@ function initialValues(job?: JobDetail): JobFormValues {
     closesAt: dateOnly(job?.closesAt),
     legacyAliases: (job?.legacyAliases ?? []).join("\n"),
     legacy: job?.isLegacy ?? false,
+    companyId: job?.companyId ?? "",
   };
 }
 
@@ -89,6 +94,9 @@ export function JobForm({
   const [notice, setNotice] = useState<string | null>(null);
   const form = useForm<JobFormValues>({ resolver: zodResolver(useSchema()), values: initialValues(job), resetOptions: { keepDirtyValues: true } });
   const legacy = useWatch({ control: form.control, name: "legacy" });
+  // A job belongs to the group or to one company (ADR 0026); the choice sets its Job ID, so it is made once.
+  const companies = useQuery(companiesQuery).data ?? [];
+  const choices = companies.filter((c) => !c.archived || c.id === job?.companyId);
   const errors = form.formState.errors;
 
   const submit = form.handleSubmit(async (v) => {
@@ -106,6 +114,25 @@ export function JobForm({
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
       <fieldset disabled={disabled || form.formState.isSubmitting} className="grid gap-4 md:grid-cols-2">
+        {choices.length > 0 && (
+          <div className="md:col-span-2">
+            <Field
+              help="job.company"
+              label={t("jobs.fields.company")}
+              hint={job ? t("jobs.fields.companyFixed") : t("jobs.fields.companyHint")}
+              error={errors.companyId?.message}
+            >
+              <Select disabled={!!job} {...form.register("companyId")}>
+                <option value="">{t("jobs.wholeGroup")}</option>
+                {choices.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.jobCodePrefix})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        )}
         <div className="md:col-span-2">
           <Field help="job.title" label={t("jobs.fields.title")} error={errors.title?.message}>
             <Input autoComplete="off" {...form.register("title")} />
