@@ -36,6 +36,7 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.PostRender => 1,          // the extractor's image slot takes one at a time
         PipelineKinds.PostPublish => 1,
         PipelineKinds.ErasureFiles => 1,
+        PipelineKinds.JobTextDraft => 2,        // a person waits for each; one per person at a time (API)
         _ => 0,
     };
 }

@@ -41,6 +41,7 @@ public static class PipelineSetup
         services.AddCandidates();
         services.AddScoped<IPipelineStage, CandidateProfileStage>();
         services.AddScoped<IPipelineStage, LlmProviderTestStage>();
+        services.AddScoped<IPipelineStage, Jobs.JobTextDraftStage>();
         services.AddScoped<IPipelineStage, Search.SearchReindexStage>();
         services.AddScoped<IPipelineStage, Search.SearchRebuildAllStage>();
         services.AddScoped<IPipelineStage, Scoring.ApplicationScoreStage>();

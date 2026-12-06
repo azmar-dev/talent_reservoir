@@ -101,5 +101,8 @@ public static class LlmPurposes
     public const string Attribution = "attribution";
     public const string PostWriting = "post_writing";
 
-    public static readonly IReadOnlyList<string> All = [Extraction, Scoring, Attribution, PostWriting];
+    /// <summary>"Write with AI" on the job form. Without its own route, the post writing route serves it.</summary>
+    public const string JobWriting = "job_writing";
+
+    public static readonly IReadOnlyList<string> All = [Extraction, Scoring, Attribution, PostWriting, JobWriting];
 }

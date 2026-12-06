@@ -20,7 +20,7 @@ Implementations:
   - A lost or invalid batch answer falls back to a direct call. See ADR 0015.
 - `OpenAiCompatibleProvider`: any `/v1/chat/completions` endpoint with `response_format: {type: "json_schema", ...}` (OpenAI, OpenRouter, Groq, DeepSeek, Mistral, or a future local llama.cpp/Ollama server if a GPU is added).
 
-Configured in Admin → AI Providers: base URL, model, API key (encrypted), **data policy** (set by the admin after reading the provider's terms), RPM/TPM limits, cost per 1M tokens (in/out), and enabled. **Routing** assigns a provider per purpose: `extraction`, `scoring`, `attribution`, `post_writing`. Each purpose has a fallback provider.
+Configured in Admin → AI Providers: base URL, model, API key (encrypted), **data policy** (set by the admin after reading the provider's terms), RPM/TPM limits, cost per 1M tokens (in/out), and enabled. **Routing** assigns a provider per purpose: `extraction`, `scoring`, `attribution`, `post_writing`, `job_writing` (ADR 0024; falls back to the `post_writing` route). Each purpose has a fallback provider.
 
 ### Recommended configuration
 
@@ -36,6 +36,7 @@ Configured in Admin → AI Providers: base URL, model, API key (encrypted), **da
 | `scoring` | Redacted profile JSON plus job rubric | `schemas/fit_assessment.v1.json` | Flash-class | Per Application; re-run on rubric change. |
 | `attribution` | Subject, snippet, headline, job list | `schemas/job_attribution.v1.json` | Flash-lite class | Backlog only. |
 | `post_writing` | Job fields | plain text per channel | Flash-class | Doc 07. |
+| `job_writing` | Job title, department, location, type, seniority | `schemas/job_text.v1.json` | Flash-class | "Write with AI" on the job form (ADR 0024). |
 
 Every call writes `llm_usage` (tokens and computed cost). Admin → AI shows spend per day and month and per purpose, with a **monthly budget cap** setting. When the cap is reached, live items continue and backlog items pause.
 

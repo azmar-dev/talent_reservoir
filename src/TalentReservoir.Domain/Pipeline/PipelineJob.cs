@@ -61,6 +61,9 @@ public static class PipelineKinds
     /// <summary>Publish a job post to its channel. Never retried after the request was sent (entity: job post).</summary>
     public const string PostPublish = "post.publish";
 
+    /// <summary>"Write with AI" on the job form: draft a description and requirements (entity: job text draft).</summary>
+    public const string JobTextDraft = "job.text_draft";
+
     /// <summary>Delete an erased candidate's file bytes and write the erasure journal (entity: erasure_log row, doc 06 §8).</summary>
     public const string ErasureFiles = "erasure.files";
 
@@ -68,7 +71,7 @@ public static class PipelineKinds
     [
         MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
         CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll, ApplicationAttribute,
-        SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish, ErasureFiles,
+        SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish, ErasureFiles, JobTextDraft,
     ];
 
     /// <summary>

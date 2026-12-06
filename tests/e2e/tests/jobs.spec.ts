@@ -12,7 +12,17 @@ test("recruiting admin creates a job with a rubric, opens it and matches a subje
 
   await page.getByRole("link", { name: "Jobs", exact: true }).click();
   await page.getByRole("link", { name: "New job" }).click();
+
+  // "Write with AI" needs a title first; then it answers within seconds: a draft, or why not (no provider here).
+  const ai = page.getByTestId("job-ai");
+  await ai.getByRole("button", { name: "Write with AI", exact: true }).click();
+  await expect(page.getByText("Enter the job title first")).toBeVisible();
+  await ai.getByLabel("in").selectOption("ar");
   await page.getByLabel("Title").fill(title);
+  await ai.getByRole("button", { name: "Write with AI", exact: true }).click();
+  await expect(ai.getByRole("alert").or(ai.getByText("Draft written by"))).toBeVisible({ timeout: 30_000 });
+  await expect(ai.getByRole("button", { name: "Write with AI", exact: true })).toBeEnabled();
+
   await page.getByLabel("Department").fill("Finance");
   await page.getByLabel("Employment type").selectOption("FullTime");
   await page.getByRole("button", { name: "Create job" }).click();

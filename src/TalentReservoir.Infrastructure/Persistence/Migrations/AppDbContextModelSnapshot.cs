@@ -2147,6 +2147,112 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("job_code_sequences", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Jobs.JobTextDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("department");
+
+                    b.Property<string>("DescriptionMd")
+                        .HasMaxLength(6000)
+                        .HasColumnType("character varying(6000)")
+                        .HasColumnName("description_md");
+
+                    b.Property<string>("EmploymentType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("employment_type");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("location");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<string>("PromptVersion")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<int>("RemovedLines")
+                        .HasColumnType("integer")
+                        .HasColumnName("removed_lines");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("RequirementsMd")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("requirements_md");
+
+                    b.Property<string>("Seniority")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("seniority");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_job_text_drafts");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_job_text_drafts_org_id");
+
+                    b.HasIndex("OrgId", "RequestedBy")
+                        .IsUnique()
+                        .HasDatabaseName("ux_job_text_drafts_one_pending")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("RequestedBy", "CreatedAt")
+                        .HasDatabaseName("ix_job_text_drafts_requested_by_created_at");
+
+                    b.ToTable("job_text_drafts", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Jobs.UserJobAccess", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -4162,6 +4268,24 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_job_code_sequences_organizations_org_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Jobs.JobTextDraft", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_text_drafts_organizations_org_id");
+
+                    b.HasOne("TalentReservoir.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId", "RequestedBy")
+                        .HasPrincipalKey("OrgId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_job_text_drafts_users_org_id_requested_by");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Jobs.UserJobAccess", b =>

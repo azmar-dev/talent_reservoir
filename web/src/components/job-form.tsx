@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
-import { dateOnly, EMPLOYMENT_TYPES, fromDateInput, SENIORITIES, type JobDetail, type JobRequest } from "@/api/jobs";
+import { dateOnly, DRAFT_LANGUAGES, EMPLOYMENT_TYPES, fromDateInput, SENIORITIES, writeJobText, type DraftLanguage, type JobDetail, type JobRequest } from "@/api/jobs";
 import { Field } from "@/components/field";
 import { HelpButton } from "@/help/help-button";
 import { Alert } from "@/components/ui/alert";
@@ -136,6 +137,7 @@ export function JobForm({
             ))}
           </Select>
         </Field>
+        {!disabled && <AiDraft form={form} />}
         <div className="md:col-span-2">
           <Field help="job.description" label={t("jobs.fields.description")} hint={t("jobs.fields.descriptionHint")} error={errors.descriptionMd?.message}>
             <Textarea rows={6} {...form.register("descriptionMd")} />
@@ -183,3 +185,79 @@ export function JobForm({
     </form>
   );
 }
+
+/**
+ * "Write with AI" (ADR 0024): drafts the description and requirements from the fields above, in the language
+ * chosen here. It asks before replacing text already written; the result is a draft to check and edit (rule 5).
+ */
+function AiDraft({ form }: { form: ReturnType<typeof useForm<JobFormValues>> }) {
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState<DraftLanguage>(() => (DRAFT_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as DraftLanguage) : "en");
+  const [state, setState] = useState<{ kind: "idle" } | { kind: "writing" } | { kind: "done"; model: string; removed: number } | { kind: "error"; message: string }>({ kind: "idle" });
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const write = async () => {
+    const v = form.getValues();
+    if (!v.title.trim()) {
+      form.setError("title", { message: t("jobs.ai.titleFirst") });
+      form.setFocus("title");
+      return;
+    }
+    if ((v.descriptionMd.trim() || v.requirementsMd.trim()) && !window.confirm(t("jobs.ai.confirmReplace"))) return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setState({ kind: "writing" });
+    try {
+      const draft = await writeJobText(
+        {
+          title: v.title.trim(),
+          department: v.department.trim() || null,
+          location: v.location.trim() || null,
+          employmentType: (v.employmentType || null) as JobRequest["employmentType"],
+          seniority: (v.seniority || null) as JobRequest["seniority"],
+          language,
+        },
+        controller.signal,
+      );
+      if (draft.status === "Ready") {
+        form.setValue("descriptionMd", draft.descriptionMd ?? "", { shouldDirty: true, shouldValidate: true });
+        form.setValue("requirementsMd", draft.requirementsMd ?? "", { shouldDirty: true, shouldValidate: true });
+        setState({ kind: "done", model: draft.model ?? "", removed: Number(draft.removedLines) });
+      } else setState({ kind: "error", message: draft.status === "Pending" ? t("jobs.ai.slow") : (draft.error ?? t("common.error")) });
+    } catch (e) {
+      if (!controller.signal.aborted) setState({ kind: "error", message: e instanceof Error ? e.message : t("common.error") });
+    }
+  };
+
+  const id = "job-ai-language";
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-3 md:col-span-2" data-testid="job-ai">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={write} disabled={state.kind === "writing"}>
+          <Sparkles className="size-4" aria-hidden /> {state.kind === "writing" ? t("jobs.ai.writing") : t("jobs.ai.write")}
+        </Button>
+        <label htmlFor={id} className="text-sm text-muted-foreground">
+          {t("jobs.ai.language")}
+        </label>
+        <Select id={id} className="h-8 w-auto" value={language} onChange={(e) => setLanguage(e.target.value as DraftLanguage)}>
+          {DRAFT_LANGUAGES.map((l) => (
+            <option key={l} value={l}>
+              {t(`jobs.publish.languages.${l}`)}
+            </option>
+          ))}
+        </Select>
+        <HelpButton topic="job.aiDraft" label={t("jobs.ai.write")} />
+      </div>
+      <p aria-live="polite" className="text-xs text-muted-foreground">
+        {state.kind === "idle" && t("jobs.ai.hint")}
+        {state.kind === "writing" && t("jobs.ai.wait")}
+        {state.kind === "done" && t("jobs.ai.done", { model: state.model })}
+      </p>
+      {state.kind === "done" && state.removed > 0 && <Alert variant="info">{t("jobs.ai.removed", { count: state.removed })}</Alert>}
+      {state.kind === "error" && <Alert>{state.message}</Alert>}
+    </div>
+  );
+}
+

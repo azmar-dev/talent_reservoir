@@ -63,3 +63,30 @@ internal sealed class UserJobAccessConfiguration : IEntityTypeConfiguration<User
         b.HasIndex(x => x.JobId);
     }
 }
+
+internal sealed class JobTextDraftConfiguration : IEntityTypeConfiguration<JobTextDraft>
+{
+    public void Configure(EntityTypeBuilder<JobTextDraft> b)
+    {
+        b.ToTable("job_text_drafts");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => new { x.OrgId, x.RequestedBy }).HasPrincipalKey(u => new { u.OrgId, u.Id }).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.RequestedBy, x.CreatedAt }); // the hourly limit
+        // At most one pending draft per person (review M2); the API supersedes an older one in the same transaction.
+        b.HasIndex(x => new { x.OrgId, x.RequestedBy }).IsUnique().HasFilter("status = 'Pending'").HasDatabaseName("ux_job_text_drafts_one_pending");
+        b.Property(x => x.Language).IsRequired().HasMaxLength(3);
+        b.Property(x => x.Title).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Department).HasMaxLength(100);
+        b.Property(x => x.Location).HasMaxLength(100);
+        b.Property(x => x.EmploymentType).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Seniority).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(8);
+        b.Property(x => x.DescriptionMd).HasMaxLength(JobTextDraft.MaxDescriptionLength);
+        b.Property(x => x.RequirementsMd).HasMaxLength(JobTextDraft.MaxRequirementsLength);
+        b.Property(x => x.Model).HasMaxLength(100);
+        b.Property(x => x.PromptVersion).HasMaxLength(40);
+        b.Property(x => x.Error).HasMaxLength(JobTextDraft.MaxErrorLength);
+    }
+}

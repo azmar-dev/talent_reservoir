@@ -276,9 +276,11 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
             try
             {
                 var answer = await gateway.CompleteAsync(provider, request, backlog: false, hash, ct);
-                var written = PostRules.InsertApplyLine(answer.Value["text"]?.GetValue<string>() ?? "", apply);
-                // The apply line carries the Job ID, so only length can fail here; then the template is used.
-                if (PostRules.CheckPublishable(written, job.Code, post.Channel) is null)
+                var raw = answer.Value["text"]?.GetValue<string>() ?? "";
+                var written = PostRules.InsertApplyLine(raw, apply);
+                // The apply line carries the Job ID, so only length can fail here; then the template is used. So is it
+                // when the AI wrote an address, link or phone number it was told not to (review L7): only the apply line may.
+                if (PostRules.CheckPublishable(written, job.Code, post.Channel) is null && !HasContact(raw, job.Code, settings.DefaultPhoneRegion))
                     (text, model, version) = (written, answer.Model, PromptVersion);
             }
             catch (LlmAnswerRejectedException)
@@ -295,6 +297,13 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
                 .SetProperty(p => p.TextModel, model)
                 .SetProperty(p => p.TextPromptVersion, version), ct);
         return StageOutcome.Done;
+    }
+
+    /// <summary>Whether the AI's text holds an address, link or phone number; the Job ID (which looks like a number) is set aside first.</summary>
+    public static bool HasContact(string text, string jobCode, string? region)
+    {
+        var probe = text.Replace(jobCode, " ", StringComparison.OrdinalIgnoreCase);
+        return LlmInputBuilder.Redact(probe, region) != probe;
     }
 
     /// <summary>The job's facts for a post; the closing date is the day in the organization's time zone.</summary>
@@ -315,8 +324,9 @@ public sealed class PostWriteStage(AppDbContext db, ITenantContext tenant, ILlmP
             ["EMPLOYMENT_TYPE"] = job.EmploymentType?.ToString() ?? "",
             ["SENIORITY"] = job.Seniority?.ToString() ?? "",
             ["CLOSES_ON"] = Facts(job, settings).ClosesOn?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "",
-            ["DESCRIPTION_MD"] = Clean(job.DescriptionMd, 4000),
-            ["REQUIREMENTS_MD"] = Clean(job.RequirementsMd, 3000),
+            // Long jobs are cut at a line end and marked "…" (review L6), not mid-word.
+            ["DESCRIPTION_MD"] = Clean(PostRules.Shorten(job.DescriptionMd ?? "", 3800), 4000),
+            ["REQUIREMENTS_MD"] = Clean(PostRules.Shorten(job.RequirementsMd ?? "", 2800), 3000),
         });
         // The instructions' own values are ours (channel, Job ID, limits), not data.
         system = system

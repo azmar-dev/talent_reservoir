@@ -51,3 +51,21 @@ export function dateOnly(iso: string | null | undefined): string {
 export function fromDateInput(value: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : null;
 }
+
+export type TextDraft = Schemas["TextDraftView"];
+export const DRAFT_LANGUAGES = ["en", "ar", "ckb"] as const;
+export type DraftLanguage = (typeof DRAFT_LANGUAGES)[number];
+
+/** "Write with AI" (ADR 0024): asks the Worker for a draft, then waits for it (about a minute at most). */
+export async function writeJobText(
+  body: { title: string; department: string | null; location: string | null; employmentType: JobRequest["employmentType"]; seniority: JobRequest["seniority"]; language: DraftLanguage },
+  signal: AbortSignal,
+): Promise<TextDraft> {
+  let draft = await call(() => api.POST("/api/jobs/text-drafts", { body }));
+  for (let i = 0; i < 60 && draft.status === "Pending"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
+    draft = await call(() => api.GET("/api/jobs/text-drafts/{id}", { params: { path: { id: draft.id } } }));
+  }
+  return draft;
+}

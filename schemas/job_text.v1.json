@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/job_text.v1.json",
+  "title": "Job description draft v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["descriptionMd", "requirementsMd"],
+  "properties": {
+    "descriptionMd": { "type": "string", "minLength": 1, "maxLength": 6000, "description": "What the role does, Markdown" },
+    "requirementsMd": { "type": "string", "minLength": 1, "maxLength": 4000, "description": "What the person needs, Markdown bullet list" }
+  }
+}

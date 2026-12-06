@@ -136,6 +136,7 @@ Which provider does each job. Work for a purpose with no provider waits (nothing
 | **Job fit scoring** | Scores an application against the job's rubric, with evidence per criterion. |
 | **Job attribution** | Suggests which job a historical email was for (Backlog page). |
 | **Job post writing** | Drafts Facebook and LinkedIn posts from the job's fields on the job's Publish tab. It never sees the careers email; without a provider, a fixed template is used. |
+| **Job description writing** | **Write with AI** on the job form: drafts a description and requirements from the job's title, department, location, type and level. Without its own route, the Job post writing provider is used. |
 
 **Fallback:** used when the main provider is unavailable or refuses a call. When a fallback may train on data, text for that purpose is redacted as for the stricter of the two.
 

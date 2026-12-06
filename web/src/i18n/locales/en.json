@@ -641,7 +641,8 @@
         "extraction": "CV extraction",
         "scoring": "Job fit scoring",
         "attribution": "Job attribution",
-        "post_writing": "Job post writing"
+        "post_writing": "Job post writing",
+        "job_writing": "Job description writing"
       },
       "budgetTitle": "Budget and redaction",
       "budgetIntro": "When the month's spend reaches the cap, new mail is still processed; backlog AI work waits for the next month.",
@@ -1027,6 +1028,19 @@
       },
       "markPosted": "Mark as posted",
       "intro": "Make Facebook and LinkedIn posts for this job: check the text and image card, then publish."
+    },
+    "ai": {
+      "write": "Write with AI",
+      "writing": "Writing…",
+      "language": "in",
+      "hint": "Drafts the description and requirements from the title, department, location, type and level above.",
+      "wait": "The AI is writing a draft. This usually takes a few seconds.",
+      "done": "Draft written by {{model}}. Check and edit it before saving: nothing is saved until you save the job.",
+      "titleFirst": "Enter the job title first, so the AI knows what to write about.",
+      "confirmReplace": "Replace the description and requirements already written with an AI draft?",
+      "slow": "The AI is taking longer than usual. Try again in a minute.",
+      "removed_one": "One line was left out because it named a protected attribute (such as age, gender or nationality). Requirements must be about skills and experience only.",
+      "removed_other": "{{count}} lines were left out because they named a protected attribute (such as age, gender or nationality). Requirements must be about skills and experience only."
     }
   },
   "search": {

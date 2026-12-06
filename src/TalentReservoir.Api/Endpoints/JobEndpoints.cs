@@ -5,10 +5,13 @@ using TalentReservoir.Api.Security;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Jobs;
 using TalentReservoir.Domain.Organizations;
+using TalentReservoir.Domain.Pipeline;
+using TalentReservoir.Domain.Social;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Identity;
 using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Persistence;
+using TalentReservoir.Infrastructure.Pipeline;
 using static TalentReservoir.Api.Endpoints.EndpointHelpers;
 
 namespace TalentReservoir.Api.Endpoints;
@@ -34,6 +37,10 @@ public static class JobEndpoints
         staff.MapGet("/{id:guid}/access", GetAccessAsync).Produces<JobAccess>().WithName("GetJobAccess");
         staff.MapPut("/{id:guid}/access", SetAccessAsync).Validate<AccessRequest>().WithName("SetJobAccess");
         staff.MapPost("/match-subject", MatchSubjectAsync).Validate<SubjectRequest>().Produces<List<SubjectMatch>>().WithName("MatchJobSubject");
+        // "Write with AI" (ADR 0024): the Worker answers (the API has no egress); the form polls.
+        staff.MapPost("/text-drafts", RequestTextDraftAsync).Validate<TextDraftRequest>().Produces<TextDraftView>(StatusCodes.Status202Accepted)
+            .Produces(StatusCodes.Status409Conflict).Produces(StatusCodes.Status429TooManyRequests).WithName("RequestJobTextDraft");
+        staff.MapGet("/text-drafts/{id:guid}", GetTextDraftAsync).Produces<TextDraftView>().WithName("GetJobTextDraft");
         return app;
     }
 
@@ -105,6 +112,45 @@ public static class JobEndpoints
             _ => TypedResults.NoContent(),
         };
 
+    private static async Task<IResult> RequestTextDraftAsync(TextDraftRequest req, AppDbContext db, ITenantContext tenant, ICurrentRequest current,
+        IIdGenerator ids, IClock clock, PipelineScheduler scheduler, CancellationToken ct)
+    {
+        var user = current.UserId ?? throw new InvalidOperationException("No signed-in user.");
+        var now = clock.UtcNow;
+        // One transaction, serialized per person: parallel requests cannot all pass the limit (review M2), and the
+        // row and its queued job are stored together (review L1).
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await JobTextDraftLock.LockUserAsync(db, user, ct);
+        // One draft at a time per person; an older one the form has given up on is let go.
+        var stale = now - JobTextDraft.MaxWait;
+        if (await db.JobTextDrafts.AnyAsync(d => d.RequestedBy == user && d.Status == JobTextDraftStatus.Pending && d.CreatedAt > stale, ct))
+            return Problem(StatusCodes.Status409Conflict, "draft_running", "The AI is still writing your previous draft. Wait for it to finish.");
+        var since = now.AddHours(-1);
+        if (await db.JobTextDrafts.CountAsync(d => d.RequestedBy == user && d.CreatedAt >= since, ct) >= JobTextDraft.HourlyLimit)
+            return Problem(StatusCodes.Status429TooManyRequests, "draft_quota", $"You can ask the AI for {JobTextDraft.HourlyLimit} drafts an hour. Try again later.");
+        await db.JobTextDrafts.Where(d => d.RequestedBy == user && d.Status == JobTextDraftStatus.Pending)
+            .ExecuteUpdateAsync(u => u.SetProperty(d => d.Status, JobTextDraftStatus.Failed).SetProperty(d => d.Error, "Replaced by a newer request."), ct);
+        var draft = new JobTextDraft
+        {
+            Id = ids.NewId(), OrgId = tenant.OrgId, RequestedBy = user, Language = req.Language, Title = req.Title.Trim(),
+            Department = Blank(req.Department), Location = Blank(req.Location), EmploymentType = req.EmploymentType, Seniority = req.Seniority,
+        };
+        db.JobTextDrafts.Add(draft);
+        await db.SaveChangesAsync(ct);
+        await scheduler.EnqueueAsync(PipelineKinds.JobTextDraft, draft.Id, PipelinePriority.Live, ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Json(TextDraftView.From(draft), statusCode: StatusCodes.Status202Accepted);
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>Only the person who asked reads a draft; anyone else gets 404.</summary>
+    private static async Task<IResult> GetTextDraftAsync(Guid id, AppDbContext db, ICurrentRequest current, CancellationToken ct)
+    {
+        var draft = await db.JobTextDrafts.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.RequestedBy == current.UserId, ct);
+        return draft is null ? TypedResults.NotFound() : TypedResults.Ok(TextDraftView.From(draft));
+    }
+
     private static async Task<IResult> MatchSubjectAsync(SubjectRequest req, JobService jobs, CancellationToken ct)
     {
         var resolved = await jobs.ResolveAsync(req.Subject, ct);
@@ -170,6 +216,17 @@ public static class JobEndpoints
     public sealed record JobAccess(List<Guid> Assigned, List<HiringManagerOption> Available, List<HiringManagerOption> Ineligible);
     public sealed record HiringManagerOption(Guid Id, string DisplayName, string Email);
     public sealed record SubjectRequest(string Subject);
+
+    /// <summary>What the AI drafts from, and the language to write in ("en", "ar" or "ckb").</summary>
+    public sealed record TextDraftRequest(string Title, string? Department, string? Location, EmploymentType? EmploymentType, Seniority? Seniority, string Language);
+
+    /// <summary>Pending until the Worker answers; then Ready with the texts (and who wrote them), or Failed with a reason.</summary>
+    /// <param name="RemovedLines">Lines of the answer left out because they named a protected attribute (rule 4).</param>
+    public sealed record TextDraftView(Guid Id, JobTextDraftStatus Status, string? DescriptionMd, string? RequirementsMd, int RemovedLines, string? Model,
+        string? PromptVersion, string? Error)
+    {
+        public static TextDraftView From(JobTextDraft d) => new(d.Id, d.Status, d.DescriptionMd, d.RequirementsMd, d.RemovedLines, d.Model, d.PromptVersion, d.Error);
+    }
     public sealed record SubjectMatch(string Found, Guid JobId, string JobCode, string Title, JobStatus Status, JobMatch Match);
 
     // ---- validation ------------------------------------------------------------------------------
@@ -228,6 +285,19 @@ public static class JobEndpoints
     public sealed class AccessRequestValidator : AbstractValidator<AccessRequest>
     {
         public AccessRequestValidator() => RuleFor(x => x.UserIds).NotNull().Must(u => u.Count <= 100).WithMessage("At most 100 people.");
+    }
+
+    public sealed class TextDraftRequestValidator : AbstractValidator<TextDraftRequest>
+    {
+        public TextDraftRequestValidator()
+        {
+            RuleFor(x => x.Title).NotEmpty().MaximumLength(200).Must(NoControl).WithMessage("Remove line breaks from the title.");
+            RuleFor(x => x.Department).MaximumLength(100).Must(NoControl).WithMessage("Remove line breaks.");
+            RuleFor(x => x.Location).MaximumLength(100).Must(NoControl).WithMessage("Remove line breaks.");
+            RuleFor(x => x.EmploymentType).IsInEnum();
+            RuleFor(x => x.Seniority).IsInEnum();
+            RuleFor(x => x.Language).Must(PostRules.IsLanguage).WithMessage("Choose English, Arabic or Kurdish.");
+        }
     }
 
     public sealed class SubjectRequestValidator : AbstractValidator<SubjectRequest>

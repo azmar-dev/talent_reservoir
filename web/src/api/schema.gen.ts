@@ -792,6 +792,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/text-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestJobTextDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/text-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJobTextDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/mail-sources": {
         parameters: {
             query?: never;
@@ -3027,6 +3059,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
+        /** @enum {unknown} */
+        JobTextDraftStatus: "Pending" | "Ready" | "Failed";
         JsonElement: unknown;
         LanguageRow: {
             language: string;
@@ -3696,6 +3730,26 @@ export interface components {
             environment: string;
             license: string;
             sourceUrl: string;
+        };
+        TextDraftRequest: {
+            title: string;
+            department: null | string;
+            location: null | string;
+            employmentType: null | components["schemas"]["EmploymentType"];
+            seniority: null | components["schemas"]["Seniority"];
+            language: string;
+        };
+        TextDraftView: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["JobTextDraftStatus"];
+            descriptionMd: null | string;
+            requirementsMd: null | string;
+            /** Format: int32 */
+            removedLines: number | string;
+            model: null | string;
+            promptVersion: null | string;
+            error: null | string;
         };
         TextHit: {
             /** Format: uuid */
@@ -5122,6 +5176,75 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestJobTextDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextDraftView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetJobTextDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextDraftView"];
                 };
             };
         };

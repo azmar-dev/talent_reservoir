@@ -39,7 +39,16 @@ What the role is about. You can use simple formatting (Markdown): `**bold**`, li
 
 ## Requirements {#requirements}
 
-What candidates need, in your own words, for people to read. Scoring does **not** read this text: put what should be scored in the **rubric**.
+What candidates need, in your own words, for people to read. The AI scoring sees it as background only (lines naming a protected attribute such as age or gender are removed first); what counts toward the score is the **rubric**, so put every criterion you want scored there.
+
+## Write with AI {#aiDraft}
+
+Drafts the **description** and **requirements** for you from the title, department, location, employment type and level. Choose the language to write in (English, Arabic or Kurdish), then click **Write with AI**. Fill in at least the title first; the more fields you fill, the better the draft.
+
+- It takes a few seconds. If you already wrote a description or requirements, you are asked before they are replaced.
+- It is a **draft**: read it, correct it and add what only you know (salary, benefits, how the team works). Nothing is saved until you save the job.
+- The AI writes requirements about skills, experience and qualifications only. It never asks for an age, gender, nationality, religion, marital status, health or photo; remove any such wording if you add it yourself.
+- It needs an AI provider (Administration → AI → Routing, **Job description writing**; without one, the **Job post writing** provider is used). Each person can ask for 20 drafts an hour.
 
 ## Opens on {#opensAt}
 

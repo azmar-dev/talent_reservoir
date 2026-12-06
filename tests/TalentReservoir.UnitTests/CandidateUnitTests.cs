@@ -86,6 +86,18 @@ public sealed class CandidateUnitTests
     [InlineData("Accountant, 2015 - 2019; 01.2020 – 03.2023")]
     public void Redaction_leaves_skills_degrees_and_dates_alone(string text) => Assert.Equal(text, LlmInputBuilder.Redact(text, null));
 
+    [Theory]
+    [InlineData("Apply with the Job ID JOB-2026-0014-B in the subject. #jobs", false)]
+    [InlineData("وظيفة HR-2027-0003-K #وظائف #محاسبة", false)]
+    [InlineData("Send it to jobs@example.com", true)]
+    [InlineData("See https://example.com/careers", true)]
+    [InlineData("Call 0750 123 4567", true)]
+    public void A_post_with_contact_details_is_noticed_but_its_job_id_is_not_mistaken_for_one(string text, bool contact)
+    {
+        var code = text.Contains("HR-", StringComparison.Ordinal) ? "HR-2027-0003-K" : "JOB-2026-0014-B";
+        Assert.Equal(contact, TalentReservoir.Infrastructure.Social.PostWriteStage.HasContact(text, code, "IQ"));
+    }
+
     [Fact]
     public void Extraction_input_is_capped()
     {
