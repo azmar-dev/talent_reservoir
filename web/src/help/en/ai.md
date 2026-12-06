@@ -98,7 +98,7 @@ Optional settings added to every request to this provider, written as one JSON o
 
 **Reasoning ("thinking") models**, such as NVIDIA's `…-reasoning` models, think before they answer. That costs time and tokens, and a long CV can then take longer than the 2-minute limit. Switch thinking off, or cap it:
 
-- NVIDIA Nemotron: `{ "chat_template_kwargs": { "enable_thinking": false } }`, or keep it with a cap: `{ "reasoning_budget": 4096, "max_tokens": 16384 }`.
+- NVIDIA Nemotron (`…-reasoning` models on `integrate.api.nvidia.com`): `{ "chat_template_kwargs": { "enable_thinking": false } }`. Thinking must be off here: with thinking on, the answer never closes its JSON (it fills up with blank lines until the token limit), so every call fails as "not valid JSON" or "did not answer in time". Tested December 2026.
 - Gemini 2.5 and later: `{ "thinkingConfig": { "thinkingBudget": 0 } }` (0 = off; some Pro models need at least 128).
 
 Only sampling, token-limit and reasoning settings are accepted; anything else is refused with its name shown. This keeps sample-code settings such as `stream`, `model` or `messages`, and gateway settings that would send CV text to other models or change what the provider may keep (for example OpenRouter's `provider` or `models`), out.
