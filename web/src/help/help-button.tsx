@@ -16,6 +16,7 @@ export function HelpButton({ topic, label, className }: { topic: string; label: 
     <button
       type="button"
       data-help-topic={topic}
+      data-help-trigger
       title={t("help.about", { label })}
       onClick={(e) => {
         e.preventDefault(); // inside a <label>: do not toggle or focus the control

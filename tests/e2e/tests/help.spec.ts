@@ -45,7 +45,14 @@ test("the help sidebar explains each field and links to the setup guides", async
   const section = sidebar.locator("[data-help-section=address]");
   await expect(section).toBeFocused();
   await expect(section).toContainText("Exchange Online mailbox");
-  await form.getByLabel("Mailbox address").fill("careers@example.com"); // the page stays usable beside the help
+  // Another "?" switches the topic; a click outside closes the help and leaves focus where the person clicked.
+  await form.getByRole("button", { name: "Help: App registration" }).click();
+  await expect(sidebar.locator("[data-help-section=credentials]")).toBeFocused();
+  await page.getByRole("heading", { level: 1 }).first().click({ position: { x: 5, y: 5 } }); // the page, beside the help
+  await expect(sidebar).toBeHidden();
+  await expect(sidebar.getByRole("heading")).toHaveCount(0); // focus was not pulled back to the "?"
+  await expect(form.getByRole("button", { name: "Help: App registration" })).not.toBeFocused();
+  await form.getByLabel("Mailbox address").fill("careers@example.com");
   await expect(form.getByLabel("Mailbox address")).toHaveValue("careers@example.com");
 
   // From a field to the step-by-step guide, and back.
@@ -62,6 +69,12 @@ test("the help sidebar explains each field and links to the setup guides", async
   await sidebar.getByRole("button", { name: "Close help" }).click();
   await expect(sidebar).toBeHidden();
   await expect(form.getByRole("button", { name: "Help: App registration" })).toBeFocused();
+
+  // Going to another page closes it.
+  await page.getByTestId("page-help").click();
+  await expect(sidebar).toBeVisible();
+  await page.goBack();
+  await expect(sidebar).toBeHidden();
 });
 
 /** Every visible input, select and textarea has a "?" beside it (in its own label or field) or sits in a block whose "?" explains it. */

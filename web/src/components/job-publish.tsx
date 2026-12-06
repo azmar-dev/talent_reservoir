@@ -23,6 +23,9 @@ export function JobPublish({ jobId }: { jobId: string }) {
   if (posts.isError || !data) return <Alert>{posts.error?.message}</Alert>;
   return (
     <div className="flex flex-col gap-6">
+      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+        {t("jobs.publish.intro")} <HelpButton topic="job.publish" label={t("jobs.tabs.publish")} />
+      </p>
       {!data.jobOpen && <Alert variant="info">{t("jobs.publish.notOpen")}</Alert>}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {data.channels.map((c) => (

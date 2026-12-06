@@ -79,6 +79,12 @@ The users with the **Hiring manager** role who may see this job and its applican
 
 When a hiring manager is deactivated or gets another role, their access ends automatically. A user shown as "no longer an active hiring manager" can only be removed.
 
+## Tabs {#tabs}
+
+- **Details:** the job itself (title, description, requirements, dates), its Job ID, the subject tester, hiring managers and the scoring rubric.
+- **Applicants:** everyone who applied, by stage. See [Applicants](#applicants).
+- **Publish:** posts for the company's Facebook and LinkedIn pages (Recruiters and Admins). See [Publish](#publish).
+
 ## Applicants {#applicants}
 
 Everyone who applied to this job, in columns by **stage**: New, Shortlisted, Interview, Offer, Hired, Rejected, Withdrawn. Each card shows the fit score (advice only).

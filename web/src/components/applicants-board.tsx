@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HelpButton } from "@/help/help-button";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -40,7 +41,10 @@ export function ApplicantsBoard({ jobId, staff }: { jobId: string; staff: boolea
 
   return (
     <div className="flex flex-col gap-2">
-      {!staff && <p className="text-sm text-muted-foreground">{t("board.suggestHint")}</p>}
+      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+        {!staff && t("board.suggestHint")}
+        <HelpButton topic="job.applicants" label={t("jobs.tabs.applicants")} />
+      </p>
       {move.isError && <Alert>{move.error.message}</Alert>}
       <div className="flex gap-3 overflow-x-auto pb-2" data-testid="applicants-board" data-help-scope>
         {STAGES.map((stage, i) => (

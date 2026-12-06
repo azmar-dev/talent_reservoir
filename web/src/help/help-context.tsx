@@ -8,7 +8,8 @@ type HelpState = {
   open: (target: HelpTarget, opener?: HTMLElement | null) => void;
   push: (target: HelpTarget) => void;
   back: () => void;
-  close: () => void;
+  /** Closes the help. Focus returns to the "?" that opened it, unless the person clicked elsewhere or left the page. */
+  close: (options?: { restoreFocus?: boolean }) => void;
 };
 
 const HelpContext = createContext<HelpState | null>(null);
@@ -23,11 +24,11 @@ export function HelpProvider({ children }: { children: ReactNode }) {
   }, []);
   const push = useCallback((target: HelpTarget) => setStack((s) => [...s, target]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
-  const close = useCallback(() => {
+  const close = useCallback((options?: { restoreFocus?: boolean }) => {
     setStack([]);
     const el = opener.current;
     opener.current = null;
-    if (el?.isConnected) requestAnimationFrame(() => el.focus());
+    if (options?.restoreFocus !== false && el?.isConnected) requestAnimationFrame(() => el.focus());
   }, []);
   const value = useMemo(() => ({ stack, open, push, back, close }), [stack, open, push, back, close]);
   return <HelpContext.Provider value={value}>{children}</HelpContext.Provider>;

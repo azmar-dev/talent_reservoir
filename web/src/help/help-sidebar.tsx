@@ -10,8 +10,9 @@ import { Blocks, Inline, type LinkHandler, parseBlocks } from "./markdown";
 import { helpPageFor } from "./pages";
 
 /**
- * The help sidebar (Phase 9b): at most half the page wide, narrower on large screens. It does not block the page,
- * so a person can read a step and fill the field beside it. Esc closes it; focus goes back to the "?" that opened it.
+ * The help sidebar (Phase 9b): at most half the page wide, narrower on large screens. It is not a modal: nothing
+ * dims the page. Esc or Close shuts it and focus goes back to the "?" that opened it; a click anywhere outside it,
+ * or moving to another page, shuts it and leaves focus where the person is. Another "?" switches the topic instead.
  */
 export function HelpSidebar() {
   const { t } = useTranslation();
@@ -19,7 +20,28 @@ export function HelpSidebar() {
   const target = stack.at(-1);
   const doc: HelpDoc | undefined = target ? (target.kind === "page" ? helpPages[target.id] : helpGuides[target.id]) : undefined;
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const product = t("product.name");
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  // Another page: its help is different, so the sidebar closes.
+  const openedOn = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== openedOn.current && target) close({ restoreFocus: false });
+    openedOn.current = pathname;
+  }, [pathname, target, close]);
+
+  // A click (or touch) outside closes it; a "?" or the page's Help button opens its own topic instead.
+  useEffect(() => {
+    if (!target) return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el || panel.current?.contains(el) || el.closest?.("[data-help-trigger]")) return;
+      close({ restoreFocus: false });
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [target, close]);
 
   useEffect(() => {
     if (!target) return;
@@ -51,6 +73,7 @@ export function HelpSidebar() {
   if (!target) return null;
   return (
     <aside
+      ref={panel}
       aria-labelledby="help-title"
       data-testid="help-sidebar"
       className="fixed inset-y-0 end-0 z-40 flex w-full flex-col border-s-2 border-primary/25 bg-muted shadow-2xl sm:w-[min(50vw,38rem)]"
@@ -65,7 +88,7 @@ export function HelpSidebar() {
         <h2 id="help-title" ref={heading} tabIndex={-1} className="flex-1 font-semibold outline-none">
           {doc ? withProduct(doc.title, product) : t("help.missing")}
         </h2>
-        <Button variant="ghost" size="sm" onClick={close} aria-label={t("help.close")}>
+        <Button variant="ghost" size="sm" onClick={() => close()} aria-label={t("help.close")}>
           <X className="size-4" aria-hidden />
         </Button>
       </div>
@@ -106,7 +129,7 @@ export function PageHelpButton({ className }: { className?: string }) {
   const page = helpPageFor(pathname);
   if (!page || !helpPages[page]) return null;
   return (
-    <Button variant="ghost" size="sm" className={className} data-testid="page-help" onClick={(e) => open({ kind: "page", id: page }, e.currentTarget)}>
+    <Button variant="ghost" size="sm" className={className} data-testid="page-help" data-help-trigger onClick={(e) => open({ kind: "page", id: page }, e.currentTarget)}>
       <CircleHelp className="size-4" aria-hidden /> {t("help.button")}
     </Button>
   );

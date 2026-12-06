@@ -40,7 +40,7 @@ Open points were:
    - A library such as react-markdown was not needed for this subset, and owning the renderer keeps the allow-list in one small file.
 3. **Sidebar, not a modal.**
    - The sidebar sits at the end edge of the page, `min(50vw, 38rem)` wide (full width on small screens).
-   - The page stays usable beside it, so you can read a step and fill in the field.
+   - The page stays visible beside it (nothing dims it). **Amended 2026-12-06 (user request):** a click anywhere outside the sidebar closes it, and so does moving to another page; another "?" or the Help button switches the topic instead. Focus then stays where the person clicked.
    - Focus behaviour:
      - opening moves focus to the target section, which is highlighted;
      - Esc or Close returns focus to the "?" that opened it.

@@ -96,7 +96,7 @@ TanStack Router (file-based, typed search params), TanStack Query, TanStack Tabl
 - **Where it shows:** a "?" (`HelpButton`) sits beside every field and every control that could be unclear. `Field` requires a `help` topic (`"<page>.<section>"`, or `null`). The header's **Help** button, and the one on the sign-in pages, open help for the current page.
 - **The sidebar** (`help-sidebar.tsx`):
   - sits at the end edge, at most half the page wide;
-  - is not modal, so the page stays usable beside it;
+  - is not modal (nothing dims the page), but a click anywhere outside it, or moving to another page, closes it; another "?" switches the topic instead;
   - opens at the clicked field's section and highlights it;
   - guide links open inside it, with **Back**;
   - Esc returns focus to the "?" that opened it.

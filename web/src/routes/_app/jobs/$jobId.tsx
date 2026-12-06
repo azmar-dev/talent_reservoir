@@ -82,8 +82,8 @@ function JobPage() {
             {t(`jobs.tabs.${x}`)}
           </Link>
         ))}
-        <HelpButton topic="job.applicants" label={t("jobs.tabs.applicants")} className="ms-1" />
-        {staff && <HelpButton topic="job.publish" label={t("jobs.tabs.publish")} />}
+        {/* One "?" for the whole tab bar: a "?" inside a tab would nest a button in a link. */}
+        <HelpButton topic="job.tabs" label={t("jobs.tabs.label")} className="ms-1" />
       </nav>
       {tab === "applicants" ? (
         <ApplicantsBoard jobId={j.id} staff={staff} />

@@ -1025,7 +1025,8 @@
         "facebook": "Open the post on Facebook and copy its address (https://www.facebook.com/…).",
         "linkedin": "Open the post on LinkedIn and copy its address (https://www.linkedin.com/feed/update/…)."
       },
-      "markPosted": "Mark as posted"
+      "markPosted": "Mark as posted",
+      "intro": "Make Facebook and LinkedIn posts for this job: check the text and image card, then publish."
     }
   },
   "search": {
