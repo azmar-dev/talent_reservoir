@@ -39,6 +39,7 @@ public static partial class MailSourceEndpoints
         g.MapPost("/{id:guid}/disable", (Guid id, AppDbContext db, IClock clock, AuditLog audit, CancellationToken ct) => SetEnabledAsync(id, false, db, clock, audit, ct))
             .Produces<MailSourceView>().WithName("DisableMailSource");
         g.MapPost("/{id:guid}/resync", ResyncAsync).Produces<MailSourceView>().WithName("ResyncMailSource");
+        g.MapPost("/{id:guid}/sync-now", SyncNowAsync).Produces<MailSourceView>().Produces(StatusCodes.Status409Conflict).WithName("SyncMailSourceNow");
         g.MapPost("/{id:guid}/google/connect", GoogleConnectAsync).Produces<GoogleConnectStart>().WithName("ConnectGoogleMailSource");
         g.MapPost("/{id:guid}/google/complete", GoogleCompleteAsync).Validate<GoogleCompleteRequest>().Produces<MailSourceView>(StatusCodes.Status202Accepted)
             .WithName("CompleteGoogleMailSource");
@@ -367,6 +368,20 @@ public static partial class MailSourceEndpoints
         source.ConfigVersion++; // a pass that is running now must not write its old position back
         source.NextSyncAt = clock.UtcNow;
         audit.Record(AuditActions.MailSourceResynced, "mail_source", source.Id.ToString());
+        await db.SaveChangesAsync(ct);
+        return TypedResults.Ok(await ViewAsync(db, source, ct));
+    }
+
+    /// <summary>
+    /// Checks for new mail now instead of at the next poll: the usual incremental pass from the stored position, so
+    /// nothing already read is read again. A source waiting out a failure backoff is tried now too.
+    /// </summary>
+    private static async Task<IResult> SyncNowAsync(Guid id, AppDbContext db, IClock clock, CancellationToken ct)
+    {
+        var source = await db.MailSources.SingleOrDefaultAsync(s => s.Id == id, ct);
+        if (source is null) return TypedResults.NotFound();
+        if (!source.Enabled) return Problem(StatusCodes.Status409Conflict, "source_disabled", "Enable the source first: a disabled source is never read.");
+        source.NextSyncAt = clock.UtcNow;
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(await ViewAsync(db, source, ct));
     }

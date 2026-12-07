@@ -488,7 +488,8 @@
       "trustCertificate": "Trust this certificate…",
       "hostInvalid": "Enter the server's host name, for example imap.example.com.",
       "portInvalid": "Enter a port number (usually 993).",
-      "pinInvalid": "Paste the 64-character SHA-256 fingerprint (colons are fine)."
+      "pinInvalid": "Paste the 64-character SHA-256 fingerprint (colons are fine).",
+      "syncNow": "Sync now"
     },
     "pipeline": {
       "title": "Pipeline",

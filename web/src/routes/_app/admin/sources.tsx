@@ -150,6 +150,17 @@ function SourceCard({ source: s }: { source: MailSource }) {
                   {t("admin.sources.enable")}
                 </Button>
               )}
+              {s.enabled && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={act.isPending}
+                  data-testid="source-sync-now"
+                  onClick={() => run(() => call(() => api.POST("/api/admin/mail-sources/{id}/sync-now", path)))}
+                >
+                  {t("admin.sources.syncNow")}
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
                 {t("common.edit")}
               </Button>

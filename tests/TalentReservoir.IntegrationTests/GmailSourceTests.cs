@@ -284,6 +284,19 @@ public sealed class GmailSourceTests : IAsyncDisposable
         await SyncAllAsync(org, id);
         Assert.Single(await MessagesAsync(org, id));
         Assert.Contains(_gmail.Requests, r => r.Path == "/token");
+
+        // Sync now: due at once, and a second pass stores nothing twice.
+        await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return sp.GetRequiredService<AppDbContext>().MailSources.Where(s => s.Id == id).ExecuteUpdateAsync(u => u.SetProperty(s => s.NextSyncAt, DateTimeOffset.UtcNow.AddHours(1)));
+        });
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/sync-now"), HttpStatusCode.OK);
+        Assert.True((await SourceAsync(org, id)).NextSyncAt <= DateTimeOffset.UtcNow);
+        await SyncAllAsync(org, id);
+        Assert.Single(await MessagesAsync(org, id));
+        await TestClient.EnsureAsync(await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/disable"), HttpStatusCode.OK);
+        Assert.Equal("source_disabled", await TestClient.ProblemCodeAsync(await admin.Client.PostAsync($"/api/admin/mail-sources/{id}/sync-now")));
         Assert.All(_gmail.GmailMethods(), m => Assert.Equal("GET", m));
     }
 

@@ -215,5 +215,6 @@ Any change asks for your password and authenticator code again, and disables the
 - **Test connection:** see above.
 - **Enable / Disable:** start or stop reading the mailbox. Disabling keeps everything already stored.
 - **Edit:** change the name, address, folder, *Messages to read* or the credential.
+- **Sync now** (enabled sources only): checks for new mail at once instead of waiting for the next check (about every minute). It continues from where the last check stopped, so nothing already read is read again. A source that is waiting after errors is tried at once too.
 - **Read folder again:** reads the whole folder from the start. Messages already stored are skipped, so it is safe; use it if you think a message was missed.
 - **Recent messages:** the latest messages read from this mailbox, with the job each was matched to (from the Job ID in the subject) and how many files it had.

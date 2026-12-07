@@ -2335,6 +2335,40 @@
         }
       }
     },
+    "/api/admin/mail-sources/{id}/sync-now": {
+      "post": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "SyncMailSourceNow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSourceView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/admin/mail-sources/{id}/google/connect": {
       "post": {
         "tags": [
