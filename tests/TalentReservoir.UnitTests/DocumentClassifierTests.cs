@@ -77,5 +77,79 @@ public sealed class DocumentClassifierTests
     public void A_sender_display_name_is_used_only_when_it_looks_like_a_name(string value, string? expected) =>
         Assert.Equal(expected, NameHeuristic.AsName(value));
 
+    private const string FuelSpec =
+        "SUPPLEMENTAL QUALITY ASSURANCE PROVISION (SQAP)\nDocument no: 1234.56-789\nRevision: B1\n" +
+        "(a) PRODUCT REQUIREMENTS: Product shall conform to the latest revision of commercial specification EN 590.\n" +
+        "(1) APPEARANCE: Product shall be visually free of undissolved water, sediment, and suspended matter.\n" +
+        "(b) The latest revision of the following additional tests shall be performed, and results reported.\n" +
+        "(c) WATER CONTENT: In addition to the EN 590 requirement, samples shall be taken at delivery. ";
+
+    [Fact]
+    public void A_specification_with_a_quotation_subject_is_business()
+    {
+        var text = FuelSpec + string.Concat(Enumerable.Repeat("Density, flash point and distillation are measured per batch. ", 30));
+        Assert.Equal(DocumentType.Business, DocumentClassifier.Classify(text, "SQAP.pdf", "Request for Quotation – Bulk Fuel Supply and Delivery").Type);
+        Assert.Equal(DocumentType.Business, DocumentClassifier.Classify(text, "SQAP.pdf").Type); // "shall" alone says so too
+    }
+
+    [Fact]
+    public void An_engineers_cv_that_mentions_suppliers_and_specifications_stays_a_cv()
+    {
+        var text = "Work experience\nProcurement engineer: prepared specifications for suppliers and reviewed contractor offers.\n" +
+                   "Education\nBSc Mechanical Engineering\nSkills\nAutoCAD, negotiation\n" + new string('x', 1600);
+        Assert.Equal(DocumentType.Cv, DocumentClassifier.Classify(text, "cv.pdf", "Application for the procurement position").Type);
+    }
+
+    [Fact]
+    public void The_subject_tips_a_text_with_no_headings()
+    {
+        var text = string.Concat(Enumerable.Repeat("Worked with many teams on many tasks over many years. ", 40));
+        Assert.Equal(DocumentType.Cv, DocumentClassifier.Classify(text, "scan.pdf", "C.V").Type);
+        Assert.Equal(DocumentType.Business, DocumentClassifier.Classify(text, "scan.pdf", "Price offer for office supplies").Type);
+    }
+
+    [Theory]
+    // A design CV: the name banner comes out mid-page; the CV's own email carries the surname.
+    [InlineData("CONTACT DETAILS\n+964 750 000 0000\nmail ari.nawzad.1990@example.test\nPERSONAL DETAILS\nNationality: x\nSKILLS\nExcel\nARI NAWZAD\nEDUCATION\n", "ARI NAWZAD")]
+    // OCR lower-cased the surname; the first name is in the email.
+    [InlineData("Shilan omer\nAccountant\nPersonal Information\nshilan77@example.test\nObjective\n", "Shilan Omer")]
+    public void A_name_line_that_shares_a_word_with_the_cvs_email_is_the_name(string text, string expected) =>
+        Assert.Equal(expected, NameHeuristic.Guess(text));
+
+    [Fact]
+    public void An_address_line_that_shares_a_word_with_the_email_does_not_hide_the_name()
+    {
+        const string text = "Rebaz Omar\nAccountant\nKurdistan Region\nkurdistan.eng@example.test\n";
+        Assert.Equal("Rebaz Omar", NameHeuristic.Guess(text));
+        Assert.Contains("Rebaz Omar", NameHeuristic.AllGuesses(text));
+    }
+
+    [Fact]
+    public void Every_rules_guess_is_kept_for_redaction()
+    {
+        // The email rule picks the banner name; the top-line rule's guess is kept too, so both are hidden from the AI.
+        const string text = "Dara Kamal\nSKILLS\nExcel\nLANA AZAD\nlana.azad@example.test\n";
+        Assert.Equal(["LANA AZAD", "Dara Kamal"], NameHeuristic.AllGuesses(text));
+    }
+
+    [Fact]
+    public void A_fragment_of_an_address_is_not_enough() =>
+        Assert.Null(NameHeuristic.Guess("SKILLS\nExcel\nWORK HISTORY\nDan Smithers Ltd Partner\nsheridan.k@example.test\n" + string.Concat(Enumerable.Repeat("Item\n", 12))));
+
+    [Theory]
+    // A two-column table read out as label line, then ": value" line, with the surname in its own row.
+    [InlineData("PERSONAL DETAILS\nFull Name\n: Aram Jalal\nSurname\n: Hamad\nPermanent Address\n: 12 Main Street\n", "Aram Jalal Hamad")]
+    [InlineData("PERSONAL DETAILS\nFull Name\n: Aram Jalal Hamad\nSurname\n: Hamad\n", "Aram Jalal Hamad")]
+    [InlineData("Full Name\nNationality\nAram Jalal\n", "Aram Jalal")] // no value taken from another label; the top lines give the name
+    public void A_label_on_its_own_line_takes_the_value_below(string text, string expected) =>
+        Assert.Equal(expected, NameHeuristic.Guess(text));
+
+    [Fact]
+    public void A_label_is_never_a_name() => Assert.Null(NameHeuristic.Guess("Full Name\nSurname\n"));
+
+    [Fact]
+    public void A_heading_that_shares_a_word_with_the_email_is_not_a_name() =>
+        Assert.Null(NameHeuristic.Guess("CONTACT DETAILS\ncontact.details@example.test\nWork Experience\n"));
+
     private static (DocumentType, bool) Pick(DocumentGuess g) => (g.Type, g.Confident);
 }

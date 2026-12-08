@@ -39,6 +39,7 @@ public static class DocumentClassifier
         "quotation", "quote no", "request for quotation", "rfq", "invoice", "proforma", "pro forma", "purchase order", "unit price",
         "total amount", "grand total", "vat", "company profile", "our services", "our clients", "our products", "our projects",
         "terms and conditions", "payment terms", "bank details", "iban", "price list", "catalogue", "catalog", "brochure", "tender",
+        "quality assurance provision", "technical data sheet", "safety data sheet", "bill of quantities", "contract no", "أمر شراء", "مناقصة",
         "عرض سعر", "عرض أسعار", "فاتورة", "الملف التعريفي", "خدماتنا", "عملاؤنا", "منتجاتنا", "شروط الدفع", "قائمة الأسعار",
         "نرخنامە", "پسوولە", "پرۆفایلی کۆمپانیا", "خزمەتگوزارییەکانمان",
     ];
@@ -48,11 +49,36 @@ public static class DocumentClassifier
         ["certificate", "cert", "letter", "passport", "diploma", "transcript", "recommendation", "reference", "id card", "شهادة", "بڕوانامە"];
     private static readonly string[] BusinessNameHints = ["quotation", "quote", "invoice", "profile", "catalog", "brochure", "offer", "proposal", "عرض"];
 
-    public static DocumentGuess Classify(string? text, string? fileName)
+    // The email subject says what the sender meant to send: "Request for Quotation – …", "CV – Accountant".
+    private static readonly string[] CvSubjectHints =
+        ["cv", "c.v", "c v", "resume", "résumé", "application", "applying", "apply", "job", "vacancy", "position", "candidate", "سيرة", "وظيفة", "تقديم", "ژیاننامە", "ژیاننامه", "دامەزراندن", "کار"];
+    private static readonly string[] BusinessSubjectHints =
+        ["quotation", "quote", "rfq", "rfp", "request for", "tender", "bid", "invoice", "purchase", "order", "supply", "offer", "proposal",
+         "price", "inquiry", "enquiry", "company profile", "partnership", "cooperation", "عرض", "مناقصة", "توريد", "فاتورة", "نرخ"];
+
+    /// <summary>
+    /// Words of contracts and specifications. An engineer's CV may use one or two ("prepared specifications for
+    /// suppliers"), so they count only together: 3 or more add 2 to business.
+    /// </summary>
+    private static readonly string[] ContractWords =
+    [
+        "scope of work", "statement of work", "supplier", "contractor", "subcontractor", "the buyer", "the seller", "specification",
+        "in accordance with", "delivery terms", "incoterms", "work order", "agreement", "hereinafter", "warranty", "penalty",
+        "نطاق العمل", "المواصفات", "المورد", "المقاول", "العقد", "الضمان",
+    ];
+
+    /// <summary>Shorter than this, a text with no headings is not taken for a CV.</summary>
+    private const int CvLength = 1500;
+
+    /// <summary>"Shall" is the word of contracts and specifications; a CV hardly uses it.</summary>
+    private const int ShallForBusiness = 3;
+
+    public static DocumentGuess Classify(string? text, string? fileName, string? subject = null)
     {
         var body = (text ?? "").Length > ReadChars ? text![..ReadChars] : text ?? "";
         var lower = Fold(body);
         var name = Fold(fileName ?? "");
+        var topic = Fold(subject ?? "");
         var signals = new List<string>();
         int Score(string[] words, string[] hints, string tag)
         {
@@ -65,6 +91,13 @@ public static class DocumentClassifier
         var cv = Score(CvWords, CvNameHints, "cv");
         var supporting = Score(SupportingWords, SupportingNameHints, "supporting");
         var business = Score(BusinessWords, BusinessNameHints, "business");
+        // The subject is about the whole email, not each file in it: a tiebreak (1 point), never the only reason. A "CV"
+        // subject counts only for a CV-length text, so the certificates and ID scans sent with a CV stay what they are.
+        var readable = body.Trim().Length >= 50;
+        if (body.Length >= CvLength && CvSubjectHints.Any(h => Contains(topic, Fold(h)))) { cv += 1; signals.Add("cv:subject"); }
+        if (readable && BusinessSubjectHints.Any(h => Contains(topic, Fold(h)))) { business += 1; signals.Add("business:subject"); }
+        if (CountWord(lower, "shall") >= ShallForBusiness) { business += 2; signals.Add("business:shall"); }
+        if (ContractWords.Count(w => Contains(lower, Fold(w))) >= 3) { business += 2; signals.Add("business:contract words"); }
 
         if (body.Trim().Length < 50)
         {
@@ -79,7 +112,15 @@ public static class DocumentClassifier
         if (cv >= 2 && cv >= other) return new DocumentGuess(DocumentType.Cv, false, signals);
         if (other >= 1) return new DocumentGuess(otherType, false, signals);
         // No signal either way: a longer text is more likely a CV in an unusual layout; the AI check decides.
-        return new DocumentGuess(body.Length >= 1500 ? DocumentType.Cv : DocumentType.Supporting, false, signals);
+        return new DocumentGuess(body.Length >= CvLength ? DocumentType.Cv : DocumentType.Supporting, false, signals);
+    }
+
+    private static int CountWord(string text, string word)
+    {
+        var count = 0;
+        for (var i = text.IndexOf(word, StringComparison.Ordinal); i >= 0; i = text.IndexOf(word, i + word.Length, StringComparison.Ordinal))
+            if (Contains(text.Substring(Math.Max(0, i - 1), Math.Min(text.Length - Math.Max(0, i - 1), word.Length + 2)), word)) count++;
+        return count;
     }
 
     /// <summary>

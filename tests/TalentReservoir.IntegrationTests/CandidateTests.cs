@@ -398,6 +398,8 @@ public sealed partial class CandidateTests : IDisposable
         Assert.Empty(await CandidatesAsync(org));
         var doc = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync()));
         Assert.Equal((DocumentType.Business, "ai:fake-model"), (doc.DocType, doc.DocTypeBy));
+        var check = Assert.Single(_llm.Requests, r => r.Purpose == LlmPurpose.Classification);
+        Assert.Contains("<email_subject>", check.Input, StringComparison.Ordinal); // the subject is a hint to the check too
     }
 
     [Fact]

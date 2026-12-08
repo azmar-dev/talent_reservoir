@@ -72,7 +72,7 @@ public sealed class ProfileBuilder(AppDbContext db, CandidateLocks locks, SkillC
         if (Auto(ManualField.Location)) (candidate.LocationCity, candidate.LocationCountry) = (profile.Location?.City, profile.Location?.Country);
         if (Auto(ManualField.YearsExperience)) candidate.YearsExperience = profile.TotalYearsExperience is { } y ? decimal.Round(y, 1) : null;
         if (Auto(ManualField.EducationLevel)) candidate.HighestEducationLevel = profile.HighestEducation();
-        if (Auto(ManualField.FullName)) candidate.FullName = profile.FullName ?? NameHeuristic.Guess(document.TextContent) ?? candidate.FullName;
+        if (Auto(ManualField.FullName)) candidate.FullName = profile.FullName ?? NameHeuristic.TryGuess(document.TextContent) ?? candidate.FullName;
         candidate.GeneralQualityScore = document.GeneralQualityScore;
         await db.SaveChangesAsync(ct);
         records.Outbox(candidate.Id, SearchOp.Upsert);

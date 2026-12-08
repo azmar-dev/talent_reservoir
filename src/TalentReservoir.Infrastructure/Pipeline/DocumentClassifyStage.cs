@@ -24,7 +24,7 @@ public sealed partial class DocumentClassifyStage(
     AppDbContext db, ITenantContext tenant, ILlmProviderRouter router, LlmGateway gateway, PipelineScheduler scheduler, IClock clock,
     ILogger<DocumentClassifyStage> logger) : IPipelineStage
 {
-    public const string PromptVersion = "doc_classify.v1";
+    public const string PromptVersion = "doc_classify.v2";
     public const string Schema = "doc_type.v1";
 
     /// <summary>The AI sees the start of the document only: enough to tell a CV from a letter or a quotation.</summary>
@@ -45,15 +45,15 @@ public sealed partial class DocumentClassifyStage(
             return StageOutcome.Done;
         }
 
-        var fileName = await db.Attachments.AsNoTracking().Where(a => a.DocumentId == document.Id).Select(a => a.FileName).FirstOrDefaultAsync(ct);
-        var guess = DocumentClassifier.Classify(document.TextContent, fileName);
+        var (fileName, subject) = await FirstSeenAsync(document.Id, ct);
+        var guess = DocumentClassifier.Classify(document.TextContent, fileName, subject);
         var (type, by) = (guess.Type, "rules");
         if (document.TextContent.Trim().Length >= 50
             && (await router.ProviderForAsync(LlmPurpose.Classification, ct) ?? await router.ProviderForAsync(LlmPurpose.Extraction, ct)) is { } provider)
         {
             var settings = OrgSettings.FromJson(await db.Organizations.AsNoTracking().Where(o => o.Id == tenant.OrgId).Select(o => o.SettingsJson).SingleAsync(ct));
             (LlmJsonRequest Request, string Hash)? built;
-            try { built = Request(document.TextContent, guess.Type, settings, provider.DataPolicy); }
+            try { built = Request(document.TextContent, subject, guess.Type, settings, provider.DataPolicy); }
             catch (RegexMatchTimeoutException) { built = null; Log.RulesDecided(logger, document.Id, "RedactionTimeout"); } // not fully checked: not sent
             if (built is var (request, hash))
             {
@@ -86,12 +86,21 @@ public sealed partial class DocumentClassifyStage(
         DocumentType type;
         try
         {
-            var fileName = await db.Attachments.AsNoTracking().Where(a => a.DocumentId == document.Id).Select(a => a.FileName).FirstOrDefaultAsync(ct);
-            type = DocumentClassifier.Classify(document.TextContent, fileName).Type;
+            var (fileName, subject) = await FirstSeenAsync(document.Id, ct);
+            type = DocumentClassifier.Classify(document.TextContent, fileName, subject).Type;
         }
         catch (RegexMatchTimeoutException) { type = DocumentType.Cv; } // never drop a file unseen: treat it as a CV
         await SaveAsync(document, type, "rules:fallback", PipelinePriority.Live, ct);
         Log.RulesDecided(logger, document.Id, "GaveUp");
+    }
+
+    /// <summary>The file name and email subject the document first came with.</summary>
+    private async Task<(string? FileName, string? Subject)> FirstSeenAsync(Guid documentId, CancellationToken ct)
+    {
+        var first = await db.Attachments.AsNoTracking().Where(a => a.DocumentId == documentId).OrderBy(a => a.CreatedAt)
+            .Join(db.MailMessages.AsNoTracking(), a => a.MessageId, m => m.Id, (a, m) => new { a.FileName, m.Subject })
+            .FirstOrDefaultAsync(ct);
+        return (first?.FileName, first?.Subject);
     }
 
     private async Task SaveAsync(CvDocument document, DocumentType type, string by, short priority, CancellationToken ct)
@@ -128,12 +137,14 @@ public sealed partial class DocumentClassifyStage(
     /// decide there. Contacts are removed for every provider.
     /// </summary>
     /// <exception cref="RegexMatchTimeoutException">The text could not be fully checked: do not send it.</exception>
-    public static (LlmJsonRequest Request, string Hash)? Request(string text, DocumentType localGuess, OrgSettings settings, LlmDataPolicy policy)
+    public static (LlmJsonRequest Request, string Hash)? Request(string text, string? subject, DocumentType localGuess, OrgSettings settings, LlmDataPolicy policy)
     {
         if (policy == LlmDataPolicy.TrainingAllowed) return null;
         var input = LlmInputBuilder.ForPolicy(text, settings.DefaultPhoneRegion, policy, null, settings.AiStrictRedaction, AiChars);
         var template = PromptLibrary.Get(PromptVersion);
-        var (system, user) = PromptTemplate.Render(template, new Dictionary<string, string> { ["TEXT"] = input });
+        // The subject gets the same redaction as the text (contacts out), and is kept short.
+        var topic = LlmInputBuilder.ForPolicy(subject ?? "", settings.DefaultPhoneRegion, policy, null, settings.AiStrictRedaction, 300);
+        var (system, user) = PromptTemplate.Render(template, new Dictionary<string, string> { ["TEXT"] = input, ["SUBJECT"] = topic });
         system = system.Replace("{{LOCAL_GUESS}}", Name(localGuess), StringComparison.Ordinal);
         return (new LlmJsonRequest(LlmPurpose.Classification, Schema, PromptVersion, system, user), PromptTemplate.Hash(template));
     }

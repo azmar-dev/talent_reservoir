@@ -183,7 +183,7 @@ public sealed partial class DocumentLlmExtractStage(
         string? names = null;
         if (policy == LlmDataPolicy.TrainingAllowed)
         {
-            names = string.Join(' ', new[] { NameHeuristic.Guess(text), NameHeuristic.FromEmails(ContactScanner.Emails(text).Select(e => e.Normalized)) }
+            names = string.Join(' ', NameHeuristic.AllGuesses(text).Append(NameHeuristic.FromEmails(ContactScanner.Emails(text).Select(e => e.Normalized)))
                 .Concat(knownNames ?? []).OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)));
             if (names.Length == 0) return null;
         }

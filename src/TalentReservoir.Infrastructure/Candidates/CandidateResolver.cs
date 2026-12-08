@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Candidates;
@@ -61,7 +60,7 @@ public sealed class CandidateResolver(AppDbContext db, CandidateLocks locks, Can
             document.CandidateId = candidate.Id;
             // A name now, before the AI reading (which may never send names to its provider, doc 04 §3.3): the CV's own
             // "Name:" line or top line, else the sender's display name when the email came from the CV's own address.
-            candidate.FullName ??= NameOf(document.TextContent) ?? SenderName(message, found);
+            candidate.FullName ??= NameHeuristic.TryGuess(document.TextContent) ?? SenderName(message, found); // a timeout gives no name (review L5)
         }
 
         var others = await records.ClaimIdentifiersAsync(candidate.Id, document.Id, found, ct);
@@ -192,13 +191,6 @@ public sealed class CandidateResolver(AppDbContext db, CandidateLocks locks, Can
         var emails = await db.CandidateIdentifiers.Where(i => i.CandidateId == candidate.Id && i.Kind == IdentifierKind.Email)
             .Select(i => i.ValueNormalized).ToListAsync(ct);
         return emails.Count > 0 && !found.Any(f => f.Kind == IdentifierKind.Email && emails.Contains(f.Normalized));
-    }
-
-    /// <summary>A name rule that runs too long gives no name rather than failing the CV (review L5).</summary>
-    private static string? NameOf(string text)
-    {
-        try { return NameHeuristic.Guess(text); }
-        catch (RegexMatchTimeoutException) { return null; }
     }
 
     private static string? SenderName(MailMessage message, IReadOnlyList<FoundContact> found)

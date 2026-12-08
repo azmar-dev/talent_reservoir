@@ -120,8 +120,8 @@ public sealed partial class ApplicationAttributeStage(
                 .Select(i => i.ValueNormalized).Take(5).ToListAsync(ct);
             if (message.FromAddress is { } from) emails.Add(from);
             var text = await db.CvDocuments.AsNoTracking().Where(d => d.Id == app.DocumentId).Select(d => d.TextContent).SingleOrDefaultAsync(ct);
-            names = string.Join(' ', new[] { candidate.FullName, message.FromName, NameHeuristic.FromEmails(emails), text is null ? null : NameHeuristic.Guess(text) }
-                .OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)));
+            names = string.Join(' ', new[] { candidate.FullName, message.FromName, NameHeuristic.FromEmails(emails) }
+                .Concat(text is null ? [] : NameHeuristic.AllGuesses(text)).OfType<string>().Where(n => !string.IsNullOrWhiteSpace(n)));
         }
         string Clean(string? text, int max) => text is null ? "" : LlmInputBuilder.ForPolicy(text, settings.DefaultPhoneRegion, policy, names, settings.AiStrictRedaction, max);
 
