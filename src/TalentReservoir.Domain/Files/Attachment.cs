@@ -35,6 +35,9 @@ public static class RejectReasons
     /// <summary>Set by us: a letter or certificate whose email's CV is under an identity conflict; placed again by hand (ADR 0027).</summary>
     public const string CvDisputed = "CvDisputed";
 
+    /// <summary>Set by us: the sender was blocked as a security risk while this file was on its way (ADR 0028).</summary>
+    public const string BlockedSender = "BlockedSender";
+
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
         { UnsupportedType, MacroEnabled, Encrypted, Corrupt, TooLarge, Empty };
 }

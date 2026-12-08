@@ -2324,6 +2324,67 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                     b.ToTable("user_job_access", (string)null);
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.BlockedSender", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset>("BlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_at");
+
+                    b.Property<Guid?>("BlockedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_by");
+
+                    b.Property<string>("CauseCandidateCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("cause_candidate_code");
+
+                    b.PrimitiveCollection<string[]>("CauseFiles")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("cause_files");
+
+                    b.Property<DateTimeOffset?>("CauseReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cause_received_at");
+
+                    b.Property<string>("CauseSubject")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("cause_subject");
+
+                    b.Property<DateTimeOffset?>("LastSkippedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_skipped_at");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_blocked_senders");
+
+                    b.HasIndex("OrgId")
+                        .HasDatabaseName("ix_blocked_senders_org_id");
+
+                    b.HasIndex("OrgId", "Address")
+                        .IsUnique()
+                        .HasDatabaseName("ix_blocked_senders_org_id_address");
+
+                    b.ToTable("blocked_senders", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Mail.MailMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4489,6 +4550,16 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_job_access_users_org_id_user_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Mail.BlockedSender", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_blocked_senders_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Mail.MailMessage", b =>

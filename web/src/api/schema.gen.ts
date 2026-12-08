@@ -1193,6 +1193,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/blocked-senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBlockedSenders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/blocked-senders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["UnblockSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/candidates/conflicts": {
         parameters: {
             query?: never;
@@ -1251,6 +1283,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SplitCandidateDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/erase-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EraseCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/candidates/erase-senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewBlockedSenders"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2604,6 +2668,21 @@ export interface components {
             /** Format: date-time */
             oldest: null | string;
         };
+        BlockedSenderRow: {
+            /** Format: uuid */
+            id: string;
+            address: string;
+            causeSubject: null | string;
+            /** Format: date-time */
+            causeReceivedAt: null | string;
+            causeFiles: string[];
+            causeCandidateCode: null | string;
+            /** Format: date-time */
+            blockedAt: string;
+            blockedByName: null | string;
+            /** Format: date-time */
+            lastSkippedAt: null | string;
+        };
         BrandingImageInfo: {
             /** Format: uuid */
             id: string;
@@ -3056,9 +3135,24 @@ export interface components {
         };
         /** @enum {unknown} */
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
+        EraseManyRequest: {
+            ids: string[];
+            reason: string;
+            confirm: string;
+            block?: null | string[];
+        };
+        EraseManyResult: {
+            /** Format: int32 */
+            erased: number | string;
+            /** Format: int32 */
+            notErased: number | string;
+            /** Format: int32 */
+            blockedSenders: number | string;
+        };
         EraseRequest: {
             code: string;
             reason: string;
+            block?: null | string[];
         };
         ExperienceRow: {
             title: string;
@@ -3911,6 +4005,16 @@ export interface components {
         SecondFactorRequest: {
             code: null | string;
             recoveryCode: null | string;
+        };
+        SenderCandidate: {
+            address: string;
+            subject: null | string;
+            /** Format: date-time */
+            receivedAt: string;
+            files: string[];
+        };
+        SendersRequest: {
+            ids: string[];
         };
         /** @enum {unknown} */
         Seniority: "Intern" | "Junior" | "Mid" | "Senior" | "Lead" | "Manager" | "Director" | "Executive" | null;
@@ -6253,6 +6357,46 @@ export interface operations {
             };
         };
     };
+    ListBlockedSenders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedSenderRow"][];
+                };
+            };
+        };
+    };
+    UnblockSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListCandidateConflicts: {
         parameters: {
             query?: {
@@ -6339,6 +6483,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateSummary"];
+                };
+            };
+        };
+    };
+    EraseCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseManyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EraseManyResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    PreviewBlockedSenders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SenderCandidate"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

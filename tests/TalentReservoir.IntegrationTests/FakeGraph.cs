@@ -42,7 +42,8 @@ public sealed class FakeGraph : IDisposable
             .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { displayName = "Inbox", totalItemCount = 3 }));
     }
 
-    public static object Message(string id, string subject, DateTimeOffset received, string? internetId = null, bool attachments = false) => new
+    public static object Message(string id, string subject, DateTimeOffset received, string? internetId = null, bool attachments = false,
+        string from = "applicant@example.test") => new
     {
         id,
         internetMessageId = internetId ?? $"<{id}@mail.example.test>",
@@ -50,7 +51,7 @@ public sealed class FakeGraph : IDisposable
         receivedDateTime = received.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
         hasAttachments = attachments,
         bodyPreview = "Please find my CV attached.",
-        from = new { emailAddress = new { name = "Sample Applicant", address = "applicant@example.test" } },
+        from = new { emailAddress = new { name = "Sample Applicant", address = from } },
     };
 
     /// <summary>The first delta request (no token) for the inbox.</summary>

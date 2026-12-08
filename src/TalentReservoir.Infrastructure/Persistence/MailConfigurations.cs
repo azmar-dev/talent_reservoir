@@ -92,3 +92,18 @@ internal sealed class BacklogImportConfiguration : IEntityTypeConfiguration<Doma
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
     }
 }
+
+internal sealed class BlockedSenderConfiguration : IEntityTypeConfiguration<BlockedSender>
+{
+    public void Configure(EntityTypeBuilder<BlockedSender> b)
+    {
+        b.ToTable("blocked_senders");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Address).HasMaxLength(MailMessage.MaxAddressLength);
+        b.Property(x => x.CauseSubject).HasMaxLength(MailMessage.MaxSubjectLength);
+        b.Property(x => x.CauseFiles).HasColumnType("text[]");
+        b.Property(x => x.CauseCandidateCode).HasMaxLength(20);
+        b.HasIndex(x => new { x.OrgId, x.Address }).IsUnique();
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

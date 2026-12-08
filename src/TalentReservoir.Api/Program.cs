@@ -118,6 +118,7 @@ app.MapCompanyEndpoints();
 app.MapJobEndpoints();
 app.MapMailSourceEndpoints();
 app.MapPipelineEndpoints();
+app.MapBlockedSenderEndpoints();
 app.MapCandidateAdminEndpoints();
 app.MapAiAdminEndpoints();
 app.MapScoringEndpoints();

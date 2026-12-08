@@ -171,6 +171,82 @@ public sealed class ErasureTests : IDisposable
     }
 
     [Fact]
+    public async Task Several_candidates_are_erased_at_once_and_a_security_risk_blocks_only_the_senders_chosen()
+    {
+        var (org, admin, people) = await WorldAsync();
+        var (a, b, kept, duplicate) = (people[0], people[1], people[2], people[3]);
+        // a's email came from an outside sender, who also has another email still on its way; b's came from a colleague
+        // at the org's own domain, never offered for blocking. duplicate was merged into kept.
+        var pending = Guid.CreateVersion7();
+        await InOrgAsync(org, async (db, sp) =>
+        {
+            var source = await db.MailSources.FirstAsync();
+            await db.MailMessages.Where(m => m.Id == a.Message).ExecuteUpdateAsync(u => u.SetProperty(m => m.FromAddress, "Sales@Vendor.example.test").SetProperty(m => m.Subject, "Price offer"));
+            await db.MailMessages.Where(m => m.Id == b.Message).ExecuteUpdateAsync(u => u.SetProperty(m => m.FromAddress, "colleague@" + source.Address.Split('@')[1]));
+            var later = new MailMessage
+            {
+                Id = Guid.CreateVersion7(), SourceId = source.Id, ProviderMessageId = "vendor-2", ReceivedAt = DateTimeOffset.UtcNow,
+                FromAddress = "sales@vendor.example.test", Subject = "Second offer", AttachmentCount = 1, CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.MailMessages.Add(later);
+            db.Attachments.Add(new Attachment
+            {
+                Id = pending, MessageId = later.Id, ProviderAttachmentId = "v2", FileName = "offer.pdf", DeclaredMime = "application/pdf", DeclaredSize = 10,
+                Status = AttachmentStatus.Pending, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+            await sp.GetRequiredService<PipelineScheduler>().EnqueueAsync(PipelineKinds.AttachmentFetch, pending, PipelinePriority.Live, default);
+            return 0;
+        });
+        Assert.Equal(CandidateEditError.None, await InOrgAsync(org, (_, sp) =>
+            sp.GetRequiredService<CandidateMergeService>().MergeAsync(duplicate.Candidate, kept.Candidate, admin.Id, default)));
+
+        // The preview offers the outside sender only.
+        var offered = await admin.Client.PostJsonAsync("/api/admin/candidates/erase-senders", new { ids = new[] { a.Candidate, b.Candidate } });
+        var only = Assert.Single(offered.EnumerateArray());
+        Assert.Equal("sales@vendor.example.test", only.GetProperty("address").GetString());
+
+        const string url = "/api/admin/candidates/erase-bulk";
+        var body = new { ids = new[] { a.Candidate, b.Candidate, duplicate.Candidate }, reason = "SecurityRisk", confirm = "3", block = new[] { "sales@vendor.example.test", "colleague@not-offered.example.test" } };
+        var recruiter = await _api.CreateUserAsync(org, Roles.Recruiter);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.PostAsync(url, body)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.PostAsync("/api/admin/candidates/erase-senders", new { ids = new[] { a.Candidate } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PostAsync(url, body)).StatusCode); // step-up first
+        await StepUpAsync(admin);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync(url, body with { confirm = "2" })).StatusCode);
+        var result = await admin.Client.PostJsonAsync(url, body);
+        // The merged record is refused as on its page: its survivor (kept) is never erased in its place (review H1).
+        Assert.Equal((2, 1, 1), (result.GetProperty("erased").GetInt32(), result.GetProperty("notErased").GetInt32(), result.GetProperty("blockedSenders").GetInt32()));
+        var left = await InOrgAsync(org, (db, _) => db.Candidates.AsNoTracking().Select(c => c.Id).ToListAsync());
+        Assert.Contains(kept.Candidate, left);
+        Assert.Contains(duplicate.Candidate, left);
+        Assert.DoesNotContain(a.Candidate, left);
+        Assert.DoesNotContain(b.Candidate, left);
+
+        // The sender's email still on its way is stopped, its queued work dropped.
+        var stopped = await InOrgAsync(org, (db, _) => db.Attachments.AsNoTracking().SingleAsync(x => x.Id == pending));
+        Assert.Equal((AttachmentStatus.Ignored, RejectReasons.BlockedSender), (stopped.Status, stopped.RejectReason));
+        Assert.False(await InOrgAsync(org, (db, _) => db.PipelineJobs.AnyAsync(j => j.EntityId == pending && j.Status == PipelineJobStatus.Pending)));
+
+        // The block list shows the sender and the email that caused it, with the erased person's own file only; unblock.
+        var blocked = Assert.Single((await admin.Client.GetJsonAsync("/api/admin/blocked-senders")).EnumerateArray());
+        Assert.Equal("sales@vendor.example.test", blocked.GetProperty("address").GetString());
+        Assert.Equal("Price offer", blocked.GetProperty("causeSubject").GetString());
+        Assert.Equal(a.Code, blocked.GetProperty("causeCandidateCode").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.GetAsync("/api/admin/blocked-senders")).StatusCode);
+        await TestClient.EnsureAsync(await admin.Client.DeleteAsync($"/api/admin/blocked-senders/{blocked.GetProperty("id").GetGuid()}"), HttpStatusCode.NoContent);
+        Assert.Empty((await admin.Client.GetJsonAsync("/api/admin/blocked-senders")).EnumerateArray());
+        var audit = await InOrgAsync(org, (db, _) => db.AuditLog.AsNoTracking().Where(e => e.Action.StartsWith("mail.sender_")).ToListAsync());
+        Assert.Equal(2, audit.Count);
+        Assert.DoesNotContain(audit, e => (e.DetailsJson ?? "").Contains("vendor", StringComparison.OrdinalIgnoreCase)); // no address in the audit log
+
+        // Security risk with nothing ticked, or another reason, blocks nobody.
+        await InOrgAsync(org, (db, _) => db.MailMessages.Where(m => m.Id == kept.Message).ExecuteUpdateAsync(u => u.SetProperty(m => m.FromAddress, "x@vendor.example.test")));
+        await admin.Client.PostJsonAsync(url, new { ids = new[] { kept.Candidate }, reason = "SecurityRisk", confirm = "1" });
+        Assert.Empty((await admin.Client.GetJsonAsync("/api/admin/blocked-senders")).EnumerateArray());
+    }
+
+    [Fact]
     public async Task An_erasure_is_reapplied_from_the_journal_after_a_restore_of_an_older_backup()
     {
         var (org, admin, people) = await WorldAsync();

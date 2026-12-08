@@ -1,6 +1,8 @@
+using TalentReservoir.Domain.Mail;
 using Microsoft.EntityFrameworkCore;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Domain.Candidates;
+using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Persistence;
@@ -12,7 +14,8 @@ namespace TalentReservoir.Infrastructure.Candidates;
 public enum EraseError { None, NotFound, Merged }
 
 /// <summary>Why a candidate was erased: a fixed list, so the audit log never holds free text about a person.</summary>
-public enum EraseReason { CandidateRequest, NoLongerNeeded, ReceivedInError, Other }
+/// <remarks><see cref="SecurityRisk"/> also blocks the senders of the erased emails (ADR 0028).</remarks>
+public enum EraseReason { CandidateRequest, NoLongerNeeded, ReceivedInError, Other, SecurityRisk }
 
 /// <summary>
 /// "Erase candidate" (doc 06 §8, rule 13): the only hard delete of candidate data. In one transaction it removes the
@@ -25,14 +28,16 @@ public enum EraseReason { CandidateRequest, NoLongerNeeded, ReceivedInError, Oth
 public sealed class CandidateEraser(
     AppDbContext db, CandidateLocks locks, AuditLog audit, IIdGenerator ids, IClock clock, PipelineScheduler scheduler)
 {
-    public async Task<(EraseError Error, ErasureEntry? Entry)> EraseAsync(Guid candidateId, EraseReason reason, Guid? userId, CancellationToken ct)
+    /// <param name="block">With <see cref="EraseReason.SecurityRisk"/>: the sender addresses the Admin chose to block (ADR 0028).</param>
+    public async Task<(EraseError Error, ErasureEntry? Entry, int BlockedSenders)> EraseAsync(Guid candidateId, EraseReason reason, Guid? userId, CancellationToken ct,
+        IReadOnlyCollection<string>? block = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await locks.LockOrgAsync(ct); // candidate resolution and merges take the same lock
         var candidate = await db.Candidates.AsNoTracking().Where(c => c.Id == candidateId)
             .Select(c => new { c.Id, c.MergedIntoId }).SingleOrDefaultAsync(ct);
-        if (candidate is null) return (EraseError.NotFound, null);
-        if (candidate.MergedIntoId is not null) return (EraseError.Merged, null);
+        if (candidate is null) return (EraseError.NotFound, null, 0);
+        if (candidate.MergedIntoId is not null) return (EraseError.Merged, null, 0);
 
         // Merges re-point to the surviving candidate, so one level holds every duplicate (CandidateMergeService).
         var group = await db.Candidates.AsNoTracking().Where(c => c.Id == candidateId || c.MergedIntoId == candidateId)
@@ -45,6 +50,7 @@ public sealed class CandidateEraser(
             ErasedAt = clock.UtcNow,
             ErasedBy = userId,
         };
+        var blocked = reason == EraseReason.SecurityRisk && block is { Count: > 0 } ? await BlockSendersAsync(entry.CandidateIds, group[0].Code, block, userId, ct) : 0;
         var removed = await RemoveAsync(entry, ct);
         db.ErasureLog.Add(entry);
         await scheduler.EnqueueAsync(PipelineKinds.ErasureFiles, entry.Id, PipelinePriority.Live, ct);
@@ -52,11 +58,11 @@ public sealed class CandidateEraser(
         audit.Record(AuditActions.CandidateErased, "candidate", candidateId.ToString(), new
         {
             erasure = entry.Id, codes = entry.CandidateCodes, reason = reason.ToString(),
-            removed.Documents, removed.Applications, Messages = entry.MessageIds.Length, Files = entry.FileSha256s.Length,
+            removed.Documents, removed.Applications, Messages = entry.MessageIds.Length, Files = entry.FileSha256s.Length, BlockedSenders = blocked,
         }, userId);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return (EraseError.None, entry);
+        return (EraseError.None, entry, blocked);
     }
 
     /// <summary>
@@ -98,6 +104,77 @@ public sealed class CandidateEraser(
     public sealed record Removed(int Candidates, int Documents, int Applications, int Messages, int Files)
     {
         public bool Any => Candidates + Documents + Applications + Messages + Files > 0;
+    }
+
+    /// <summary>
+    /// The addresses a security-risk erase of these candidates could block (ADR 0028): the senders of their emails,
+    /// first email of each with its subject and date, and the candidates' own file names in it. Addresses at the
+    /// domains of the org's own mailboxes are never offered (colleagues forwarding CVs, aliases).
+    /// </summary>
+    public async Task<List<SenderCandidate>> SendersAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct)
+    {
+        var cids = await db.Candidates.AsNoTracking().Where(c => candidateIds.Contains(c.Id) || (c.MergedIntoId != null && candidateIds.Contains(c.MergedIntoId.Value)))
+            .Select(c => c.Id).ToListAsync(ct);
+        var docIds = await db.CvDocuments.AsNoTracking().Where(d => d.CandidateId != null && cids.Contains(d.CandidateId.Value)).Select(d => d.Id).ToListAsync(ct);
+        var appIds = db.Applications.Where(a => cids.Contains(a.CandidateId)).Select(a => a.Id);
+        var messageIds = await db.Applications.Where(a => cids.Contains(a.CandidateId)).Select(a => a.MessageId)
+            .Concat(db.ApplicationMessages.Where(m => appIds.Contains(m.ApplicationId)).Select(m => m.MessageId))
+            .Concat(db.Attachments.Where(a => a.DocumentId != null && docIds.Contains(a.DocumentId.Value)).Select(a => a.MessageId))
+            .Distinct().ToListAsync(ct);
+        var messages = await db.MailMessages.AsNoTracking().Where(m => messageIds.Contains(m.Id) && m.FromAddress != null)
+            .OrderBy(m => m.ReceivedAt).Select(m => new { m.Id, m.FromAddress, m.Subject, m.ReceivedAt }).ToListAsync(ct);
+        var ownDomains = (await db.MailSources.AsNoTracking().Select(s => s.Address).ToListAsync(ct))
+            .Select(a => BlockedSender.Normalize(a).Split('@').Last()).Where(d => d.Length > 0).ToHashSet();
+        var result = new List<SenderCandidate>();
+        foreach (var first in messages.GroupBy(m => BlockedSender.Normalize(m.FromAddress!)).Select(g => g.First()))
+        {
+            var address = BlockedSender.Normalize(first.FromAddress!);
+            if (!address.Contains('@') || ownDomains.Contains(address.Split('@').Last())) continue;
+            // Only this person's own files: an agency email may carry other people's CVs too (review M1).
+            var files = await db.Attachments.AsNoTracking().Where(a => a.MessageId == first.Id && a.DocumentId != null && docIds.Contains(a.DocumentId.Value))
+                .OrderBy(a => a.CreatedAt).Select(a => a.FileName ?? "").Take(BlockedSender.MaxFiles).ToListAsync(ct);
+            result.Add(new SenderCandidate(address, first.Subject, first.ReceivedAt, [.. files.Where(f => f.Length > 0)]));
+        }
+        return result;
+    }
+
+    public sealed record SenderCandidate(string Address, string? Subject, DateTimeOffset ReceivedAt, string[] Files);
+
+    /// <summary>
+    /// Blocks the chosen senders among <see cref="SendersAsync"/> (an address not offered there is ignored), and stops
+    /// the email from them still on its way through the pipeline (review M3). Returns how many were newly blocked.
+    /// </summary>
+    private async Task<int> BlockSendersAsync(Guid[] candidateIds, string code, IReadOnlyCollection<string> chosen, Guid? userId, CancellationToken ct)
+    {
+        var wanted = chosen.Select(BlockedSender.Normalize).ToHashSet();
+        var offered = (await SendersAsync(candidateIds, ct)).Where(s => wanted.Contains(s.Address)).ToList();
+        var already = (await db.BlockedSenders.AsNoTracking().Select(b => b.Address).ToListAsync(ct)).ToHashSet();
+        var added = new List<string>();
+        foreach (var s in offered)
+        {
+            if (!already.Add(s.Address)) continue;
+            var block = new BlockedSender
+            {
+                Id = ids.NewId(), Address = s.Address, CauseSubject = s.Subject, CauseReceivedAt = s.ReceivedAt, CauseFiles = s.Files,
+                CauseCandidateCode = code, BlockedAt = clock.UtcNow, BlockedBy = userId,
+            };
+            db.BlockedSenders.Add(block);
+            audit.Record(AuditActions.SenderBlocked, "blocked_sender", block.Id.ToString(), new { candidate = code }, userId); // no address in the audit log
+            added.Add(s.Address);
+        }
+        if (added.Count == 0) return 0;
+        // Their other emails already stored but not finished: set aside, and their queued work dropped.
+        var messages = db.MailMessages.Where(m => m.FromAddress != null && added.Contains(m.FromAddress.ToLower())).Select(m => m.Id);
+        var open = await db.Attachments.Where(a => messages.Contains(a.MessageId)
+                && (a.Status == AttachmentStatus.Pending || a.Status == AttachmentStatus.Downloaded || a.Status == AttachmentStatus.Scanned || a.Status == AttachmentStatus.Extracted))
+            .Select(a => a.Id).ToListAsync(ct);
+        await db.Attachments.Where(a => open.Contains(a.Id)).ExecuteUpdateAsync(u => u
+            .SetProperty(a => a.Status, AttachmentStatus.Ignored).SetProperty(a => a.RejectReason, RejectReasons.BlockedSender)
+            .SetProperty(a => a.UpdatedAt, clock.UtcNow), ct);
+        var messageIds = await messages.ToListAsync(ct);
+        var entities = open.Concat(messageIds).ToList();
+        await db.PipelineJobs.Where(j => entities.Contains(j.EntityId) && j.Status == PipelineJobStatus.Pending).ExecuteDeleteAsync(ct);
+        return added.Count;
     }
 
     /// <summary>

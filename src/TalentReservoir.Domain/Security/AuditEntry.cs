@@ -128,6 +128,8 @@ public static class AuditActions
     public const string FilesLifecycleRun = "files.lifecycle_run";
     public const string FilesOrphansRemoved = "files.orphans_removed";
     public const string CandidateErased = "candidate.erased";
+    public const string SenderBlocked = "mail.sender_blocked";
+    public const string SenderUnblocked = "mail.sender_unblocked";
     public const string ErasureReapplied = "candidate.erasure_reapplied";
     public const string FileLifecycleChanged = "files.lifecycle_changed";
 }

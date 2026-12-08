@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Copy, RotateCcw, X } from "lucide-react";
 import { cloneElement, lazy, Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -114,10 +114,25 @@ function CandidatePage() {
   );
 }
 
+/**
+ * Back to where the candidate was opened from (Unassigned, a job's board, search), like the browser's Back; opened
+ * directly (a bookmark, a new tab), it goes to the candidates list.
+ */
 function BackLink() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   return (
-    <Link to="/candidates" className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground">
+    <Link
+      to="/candidates"
+      onClick={(e) => {
+        if (!canGoBack || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        router.history.back();
+      }}
+      className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
+      data-testid="candidate-back"
+    >
       <ArrowLeft className="size-4" aria-hidden /> {t("candidates.back")}
     </Link>
   );

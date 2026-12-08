@@ -166,6 +166,22 @@ You need to confirm with your password and authenticator code.
 
 Why the candidate is being erased. It goes in the audit log. The choices are a fixed list, so no personal details end up in the log.
 
+**Security risk** is the one reason that can do more: you can also **block** the senders of the erased emails (see *Block these senders*). {{product}} then skips every future email from that address while reading the mailbox (the mailbox itself is never changed). Your organization's own mailboxes are never blocked, so a colleague who forwarded CVs is not affected. Admin → **Blocked senders** lists each blocked address with the email that caused it, and lets you unblock it.
+
+## Block these senders {#erase-block}
+
+Shown when the reason is **Security risk**. Each address one of these people's emails came from is listed with that email's subject and the person's own files in it; your organization's own mail domains are left out. **Nothing is ticked at first.** Tick only real risks: if a colleague forwarded the CV, or it came through a job board's address, blocking that address would stop every CV it sends later.
+
+A ticked sender's future emails are skipped when {{product}} reads the mailbox, and its emails still being processed are stopped. Blocking is a filter, not a guarantee: a sender can write from another address. Admin → **Blocked senders** shows every block and lets you unblock.
+
+## Erase several candidates {#erase-many}
+
+Administrators only. On **Unassigned** and **Candidates**, tick the people to erase, then **Erase selected…**. Each one is erased exactly as described in *Erase candidate* above (everything about them, and their emails are never imported again). At most 100 at a time. You confirm with your password and authenticator code.
+
+## Number of candidates {#erase-count}
+
+Type how many candidates you selected, to show that you mean all of them.
+
 ## Candidate code {#erase-code}
 
 Type the code shown at the top of the page (for example C-000123) to show that you mean this candidate. Upper or lower case does not matter.

@@ -16,6 +16,7 @@ import {
 import { exportCandidates, RECRUITER_EXPORT_MAX, saveBlob } from "@/api/candidates";
 import { jobsQuery } from "@/api/jobs";
 import { FitStars, Highlighted, ShortDate, StatusBadge } from "@/components/candidate-bits";
+import { EraseCandidates } from "@/components/erase-candidate";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -167,6 +168,21 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const virtualizer = useWindowVirtualizer({ count: hits.length, estimateSize: () => 112, overscan: 8, scrollMargin: listRef.current?.offsetTop ?? 0 });
+  // Admins pick people to erase (doc 06 §8, ADR 0028); a new search starts a new selection.
+  const { data: me } = useMe();
+  const admin = me?.role === "Admin";
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [erasing, setErasing] = useState(false);
+  const [erased, setErased] = useState<{ erased: number; blockedSenders: number } | null>(null);
+  useEffect(() => setSelected(new Set()), [request]);
+  const allOnPage = hits.length > 0 && hits.every((h) => selected.has(h.id));
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   if (search.isError) {
     const unavailable = search.error instanceof ApiError && search.error.status === 503;
@@ -224,6 +240,37 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
           </Button>
         </div>
       </div>
+      {admin && hits.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="candidates-bulk" data-help-scope>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={allOnPage} onChange={() => setSelected(allOnPage ? new Set() : new Set(hits.map((h) => h.id)))} />
+            {t("search.selectPage")}
+          </label>
+          <span className="tabular-nums text-muted-foreground" aria-live="polite">
+            {t("search.selected", { count: selected.size })}
+          </span>
+          <Button size="sm" variant="outline" className="ms-auto border-danger/40 text-danger" disabled={selected.size === 0} onClick={() => setErasing(true)} data-testid="candidates-erase">
+            {t("candidates.erase.eraseSelected")}
+          </Button>
+          <HelpButton topic="candidate.erase-many" label={t("candidates.erase.eraseSelected")} />
+        </div>
+      )}
+      {erasing && selected.size > 0 && (
+        <EraseCandidates
+          ids={[...selected]}
+          onCancel={() => setErasing(false)}
+          onDone={(r) => {
+            setErasing(false);
+            setSelected(new Set());
+            setErased(r);
+          }}
+        />
+      )}
+      {erased && (
+        <Alert variant="success">
+          {t("candidates.erase.manyDone", { erased: erased.erased })} {erased.blockedSenders > 0 && t("candidates.erase.manyBlocked", { count: erased.blockedSenders })}
+        </Alert>
+      )}
       {result && hits.length === 0 && <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("search.noResults")}</p>}
       <div ref={listRef} role="list" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualizer.getVirtualItems().map((item) => {
@@ -237,17 +284,31 @@ function Results({ params, set, showFit }: { params: SearchParams; set: (p: Sear
               className="absolute inset-x-0 pb-2"
               style={{ transform: `translateY(${item.start - virtualizer.options.scrollMargin}px)` }}
             >
-              <HitRow
-                hit={hit}
-                index={item.index}
-                showFit={showFit}
-                onKey={(e) => {
-                  if (e.key === "j" || e.key === "ArrowDown") (e.preventDefault(), move(item.index, 1));
-                  if (e.key === "k" || e.key === "ArrowUp") (e.preventDefault(), move(item.index, -1));
-                  if (e.key === "Enter") void navigate({ to: "/candidates/$candidateId", params: { candidateId: hit.id } });
-                  if (e.key === "Escape") (document.querySelector("input[type=search]") as HTMLElement | null)?.focus();
-                }}
-              />
+              <div className="flex items-start gap-2">
+                {admin && (
+                  <input
+                    type="checkbox"
+                    className="mt-4"
+                    checked={selected.has(hit.id)}
+                    onChange={() => toggle(hit.id)}
+                    aria-label={t("search.selectOne", { name: hit.fullName ?? hit.code })}
+                    data-testid="search-hit-select"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <HitRow
+                    hit={hit}
+                    index={item.index}
+                    showFit={showFit}
+                    onKey={(e) => {
+                      if (e.key === "j" || e.key === "ArrowDown") (e.preventDefault(), move(item.index, 1));
+                      if (e.key === "k" || e.key === "ArrowUp") (e.preventDefault(), move(item.index, -1));
+                      if (e.key === "Enter") void navigate({ to: "/candidates/$candidateId", params: { candidateId: hit.id } });
+                      if (e.key === "Escape") (document.querySelector("input[type=search]") as HTMLElement | null)?.focus();
+                    }}
+                  />
+                </div>
+              </div>
             </div>
           );
         })}

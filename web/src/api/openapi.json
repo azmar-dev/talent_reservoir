@@ -2731,6 +2731,53 @@
         }
       }
     },
+    "/api/admin/blocked-senders": {
+      "get": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "ListBlockedSenders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BlockedSenderRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/blocked-senders/{id}": {
+      "delete": {
+        "tags": [
+          "Mail sources"
+        ],
+        "operationId": "UnblockSender",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/admin/candidates/conflicts": {
       "get": {
         "tags": [
@@ -2852,6 +2899,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CandidateSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/erase-bulk": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "EraseCandidates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseManyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EraseManyResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/candidates/erase-senders": {
+      "post": {
+        "tags": [
+          "Candidates"
+        ],
+        "operationId": "PreviewBlockedSenders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SenderCandidate"
+                  }
                 }
               }
             }
@@ -6691,6 +6821,71 @@
           }
         }
       },
+      "BlockedSenderRow": {
+        "required": [
+          "id",
+          "address",
+          "causeSubject",
+          "causeReceivedAt",
+          "causeFiles",
+          "causeCandidateCode",
+          "blockedAt",
+          "blockedByName",
+          "lastSkippedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string"
+          },
+          "causeSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "causeReceivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "causeFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "causeCandidateCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "blockedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "blockedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSkippedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "BrandingImageInfo": {
         "required": [
           "id",
@@ -8666,6 +8861,72 @@
           null
         ]
       },
+      "EraseManyRequest": {
+        "required": [
+          "ids",
+          "reason",
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "string"
+          },
+          "block": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EraseManyResult": {
+        "required": [
+          "erased",
+          "notErased",
+          "blockedSenders"
+        ],
+        "type": "object",
+        "properties": {
+          "erased": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notErased": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "blockedSenders": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "EraseRequest": {
         "required": [
           "code",
@@ -8678,6 +8939,15 @@
           },
           "reason": {
             "type": "string"
+          },
+          "block": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -12304,6 +12574,51 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SenderCandidate": {
+        "required": [
+          "address",
+          "subject",
+          "receivedAt",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SendersRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

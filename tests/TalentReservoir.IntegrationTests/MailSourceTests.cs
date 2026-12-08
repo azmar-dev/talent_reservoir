@@ -94,6 +94,39 @@ public sealed class MailSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task Emails_from_a_blocked_sender_are_skipped_and_the_mailbox_is_untouched()
+    {
+        var org = await _api.CreateOrgAsync();
+        string m1 = Id(), m2 = Id();
+        _graph.InitialDelta(new Dictionary<string, object>
+        {
+            ["value"] = new[]
+            {
+                FakeGraph.Message(m1, "Offer", Now.AddMinutes(-10), from: "Sales@Vendor.example.test"),
+                FakeGraph.Message(m2, "CV", Now.AddMinutes(-9)),
+            },
+            ["@odata.deltaLink"] = _graph.DeltaLink("d1"),
+        });
+        var source = await AddSourceAsync(org);
+        var block = Guid.CreateVersion7();
+        await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            var db = sp.GetRequiredService<AppDbContext>();
+            db.BlockedSenders.Add(new Domain.Mail.BlockedSender { Id = block, Address = "sales@vendor.example.test", BlockedAt = Now });
+            return db.SaveChangesAsync();
+        });
+
+        Assert.Equal(1, (await SyncAsync(org, source))!.Stored); // the address matches in any case
+        Assert.Equal([m2], (await MessagesAsync(org, source)).Select(m => m.ProviderMessageId));
+        Assert.NotNull(await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return sp.GetRequiredService<AppDbContext>().BlockedSenders.AsNoTracking().Where(b => b.Id == block).Select(b => b.LastSkippedAt).SingleAsync();
+        }));
+    }
+
+    [Fact]
     public async Task An_erased_email_is_not_taken_in_again_through_another_mailbox()
     {
         // The same email (Message-ID and sender) reaches a mailbox that had not synced it when the candidate was erased,

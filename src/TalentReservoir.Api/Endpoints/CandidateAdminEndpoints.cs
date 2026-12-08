@@ -25,6 +25,10 @@ public static class CandidateAdminEndpoints
         g.MapPost("/conflicts/{id:guid}/dismiss", DismissAsync).Produces(StatusCodes.Status204NoContent).WithName("DismissCandidateConflict");
         g.MapPost("/{id:guid}/merge", MergeAsync).Produces<CandidateSummary>().WithName("MergeCandidate");
         g.MapPost("/documents/{id:guid}/split", SplitAsync).Produces<CandidateSummary>().WithName("SplitCandidateDocument");
+        g.MapPost("/erase-bulk", EraseManyAsync).Validate<EraseManyRequest>().Produces<EraseManyResult>().WithName("EraseCandidates")
+            .WithMetadata(new BodySizeLimit(32 * 1024)); // 100 ids and the chosen senders
+        g.MapPost("/erase-senders", SendersAsync).Validate<SendersRequest>().Produces<List<CandidateEraser.SenderCandidate>>().WithName("PreviewBlockedSenders")
+            .WithMetadata(new BodySizeLimit(16 * 1024));
         g.MapPost("/{id:guid}/erase", EraseAsync).Validate<EraseRequest>().Produces(StatusCodes.Status204NoContent).WithName("EraseCandidate");
         g.MapGet("/{id:guid}", GetAsync).Produces<CandidateSummary>().WithName("GetCandidateSummary");
         return app;
@@ -89,7 +93,7 @@ public static class CandidateAdminEndpoints
         if (code is null) return TypedResults.NotFound();
         if (!string.Equals(code, request.Code.Trim(), StringComparison.OrdinalIgnoreCase))
             return Invalid("code", "Type the candidate's code exactly as shown.");
-        var (error, _) = await eraser.EraseAsync(id, Enum.Parse<EraseReason>(request.Reason), current.UserId, ct);
+        var (error, _, _) = await eraser.EraseAsync(id, Enum.Parse<EraseReason>(request.Reason), current.UserId, ct, request.Block);
         return error switch
         {
             EraseError.None => TypedResults.NoContent(),
@@ -97,6 +101,33 @@ public static class CandidateAdminEndpoints
             _ => Problem(StatusCodes.Status409Conflict, "merged", "This record was merged into another candidate: erase that candidate instead."),
         };
     }
+
+    /// <summary>
+    /// Erase several candidates at once (from Unassigned or the candidates list): Admin, a fresh step-up, and the number
+    /// of candidates typed back. Exactly the selected records, each on its own as one erase: a record merged into
+    /// another is refused as on its page, never swapped for its survivor (review H1). "Security risk" blocks only the
+    /// senders the Admin ticked in the preview (ADR 0028). Runs to the end once started, even if the page goes away.
+    /// </summary>
+    private static async Task<IResult> EraseManyAsync(EraseManyRequest request, HttpContext http, IClock clock, CandidateEraser eraser,
+        ICurrentRequest current, CancellationToken ct)
+    {
+        if (AdminEndpoints.StepUpMissing(http, clock) is { } stepUp) return stepUp;
+        var requested = request.Ids.Distinct().ToList();
+        if (request.Confirm.Trim() != requested.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            return Invalid("confirm", $"Type the number of candidates ({requested.Count}) to confirm.");
+        var reason = Enum.Parse<EraseReason>(request.Reason);
+        var (erased, blocked) = (0, 0);
+        foreach (var id in requested)
+        {
+            var (error, _, newlyBlocked) = await eraser.EraseAsync(id, reason, current.UserId, CancellationToken.None, request.Block);
+            if (error == EraseError.None) (erased, blocked) = (erased + 1, blocked + newlyBlocked);
+        }
+        return TypedResults.Ok(new EraseManyResult(erased, requested.Count - erased, blocked));
+    }
+
+    /// <summary>The addresses a security-risk erase of these candidates would offer to block (ADR 0028). Reads only.</summary>
+    private static async Task<IResult> SendersAsync(SendersRequest request, CandidateEraser eraser, CancellationToken ct) =>
+        TypedResults.Ok(await eraser.SendersAsync([.. request.Ids.Distinct()], ct));
 
     private static async Task<IResult> GetAsync(Guid id, AppDbContext db, CancellationToken ct) =>
         await db.Candidates.AsNoTracking().AnyAsync(c => c.Id == id, ct) ? TypedResults.Ok(await SummaryAsync(db, id, ct)) : TypedResults.NotFound();
@@ -124,13 +155,42 @@ public sealed class MergeRequestValidator : AbstractValidator<MergeRequest>
 
 /// <param name="Code">The candidate's code (C-000123), typed back to confirm.</param>
 /// <param name="Reason">CandidateRequest, NoLongerNeeded, ReceivedInError or Other.</param>
-public sealed record EraseRequest(string Code, string Reason);
+/// <param name="Block">With reason SecurityRisk: the sender addresses to block, from the preview (ADR 0028).</param>
+public sealed record EraseRequest(string Code, string Reason, List<string>? Block = null);
+
+public sealed record SendersRequest(List<Guid> Ids);
+
+public sealed class SendersRequestValidator : AbstractValidator<SendersRequest>
+{
+    public SendersRequestValidator() =>
+        RuleFor(x => x.Ids).NotEmpty().Must(i => i.Count <= EraseManyRequestValidator.MaxIds).WithMessage($"At most {EraseManyRequestValidator.MaxIds} candidates.");
+}
+
+/// <param name="Confirm">The number of candidates, typed back.</param>
+public sealed record EraseManyRequest(List<Guid> Ids, string Reason, string Confirm, List<string>? Block = null);
+
+/// <param name="NotErased">Selected rows already gone, or merged into a candidate that was erased with them.</param>
+public sealed record EraseManyResult(int Erased, int NotErased, int BlockedSenders);
+
+public sealed class EraseManyRequestValidator : AbstractValidator<EraseManyRequest>
+{
+    public const int MaxIds = 100;
+
+    public EraseManyRequestValidator()
+    {
+        RuleFor(x => x.Ids).NotEmpty().Must(i => i.Count <= MaxIds).WithMessage($"Erase at most {MaxIds} candidates at a time.");
+        RuleFor(x => x.Confirm).NotEmpty().MaximumLength(10);
+        RuleFor(x => x.Block).Must(b => b is null || (b.Count <= 200 && b.All(a => a.Length <= 320))).WithMessage("Too many addresses.");
+        RuleFor(x => x.Reason).Must(r => Enum.GetNames<EraseReason>().Contains(r)).WithMessage("Choose a reason.");
+    }
+}
 
 public sealed class EraseRequestValidator : AbstractValidator<EraseRequest>
 {
     public EraseRequestValidator()
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(20);
+        RuleFor(x => x.Block).Must(b => b is null || (b.Count <= 50 && b.All(a => a.Length <= 320))).WithMessage("Too many addresses.");
         RuleFor(x => x.Reason).Must(r => Enum.GetNames<EraseReason>().Contains(r))
             .WithMessage("Choose a reason.");
     }

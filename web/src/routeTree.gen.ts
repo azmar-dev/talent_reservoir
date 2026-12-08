@@ -23,6 +23,7 @@ import { Route as PublicSetup2faRouteImport } from './routes/_public/setup-2fa'
 import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
 import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminBacklogRouteImport } from './routes/_app/admin/backlog'
+import { Route as AppAdminBlockedSendersRouteImport } from './routes/_app/admin/blocked-senders'
 import { Route as AppAdminCompaniesRouteImport } from './routes/_app/admin/companies'
 import { Route as AppAdminOrganizationRouteImport } from './routes/_app/admin/organization'
 import { Route as AppAdminPipelineRouteImport } from './routes/_app/admin/pipeline'
@@ -107,6 +108,11 @@ const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
 const AppAdminBacklogRoute = AppAdminBacklogRouteImport.update({
   id: '/backlog',
   path: '/backlog',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminBlockedSendersRoute = AppAdminBlockedSendersRouteImport.update({
+  id: '/blocked-senders',
+  path: '/blocked-senders',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminCompaniesRoute = AppAdminCompaniesRouteImport.update({
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/backlog': typeof AppAdminBacklogRoute
+  '/admin/blocked-senders': typeof AppAdminBlockedSendersRoute
   '/admin/companies': typeof AppAdminCompaniesRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/admin/ai': typeof AppAdminAiRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/backlog': typeof AppAdminBacklogRoute
+  '/admin/blocked-senders': typeof AppAdminBlockedSendersRoute
   '/admin/companies': typeof AppAdminCompaniesRoute
   '/admin/organization': typeof AppAdminOrganizationRoute
   '/admin/pipeline': typeof AppAdminPipelineRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/_app/admin/ai': typeof AppAdminAiRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/backlog': typeof AppAdminBacklogRoute
+  '/_app/admin/blocked-senders': typeof AppAdminBlockedSendersRoute
   '/_app/admin/companies': typeof AppAdminCompaniesRoute
   '/_app/admin/organization': typeof AppAdminOrganizationRoute
   '/_app/admin/pipeline': typeof AppAdminPipelineRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/backlog'
+    | '/admin/blocked-senders'
     | '/admin/companies'
     | '/admin/organization'
     | '/admin/pipeline'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/admin/ai'
     | '/admin/audit'
     | '/admin/backlog'
+    | '/admin/blocked-senders'
     | '/admin/companies'
     | '/admin/organization'
     | '/admin/pipeline'
@@ -372,6 +383,7 @@ export interface FileRouteTypes {
     | '/_app/admin/ai'
     | '/_app/admin/audit'
     | '/_app/admin/backlog'
+    | '/_app/admin/blocked-senders'
     | '/_app/admin/companies'
     | '/_app/admin/organization'
     | '/_app/admin/pipeline'
@@ -494,6 +506,13 @@ declare module '@tanstack/react-router' {
       path: '/backlog'
       fullPath: '/admin/backlog'
       preLoaderRoute: typeof AppAdminBacklogRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/blocked-senders': {
+      id: '/_app/admin/blocked-senders'
+      path: '/blocked-senders'
+      fullPath: '/admin/blocked-senders'
+      preLoaderRoute: typeof AppAdminBlockedSendersRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/companies': {
@@ -622,6 +641,7 @@ interface AppAdminRouteChildren {
   AppAdminAiRoute: typeof AppAdminAiRoute
   AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminBacklogRoute: typeof AppAdminBacklogRoute
+  AppAdminBlockedSendersRoute: typeof AppAdminBlockedSendersRoute
   AppAdminCompaniesRoute: typeof AppAdminCompaniesRoute
   AppAdminOrganizationRoute: typeof AppAdminOrganizationRoute
   AppAdminPipelineRoute: typeof AppAdminPipelineRoute
@@ -637,6 +657,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminAiRoute: AppAdminAiRoute,
   AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminBacklogRoute: AppAdminBacklogRoute,
+  AppAdminBlockedSendersRoute: AppAdminBlockedSendersRoute,
   AppAdminCompaniesRoute: AppAdminCompaniesRoute,
   AppAdminOrganizationRoute: AppAdminOrganizationRoute,
   AppAdminPipelineRoute: AppAdminPipelineRoute,

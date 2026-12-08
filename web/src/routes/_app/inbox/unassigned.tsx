@@ -20,6 +20,8 @@ import { SortableTh } from "@/components/ui/sortable-th";
 import { nextSort, type SortDir } from "@/lib/sort";
 import { jobsQuery } from "@/api/jobs";
 import { ShortDate } from "@/components/candidate-bits";
+import { useMe } from "@/api/auth";
+import { EraseCandidates } from "@/components/erase-candidate";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +85,12 @@ function InboxPage() {
   const jobs = useMemo<JobOption[]>(() => (jobsList.data ?? []).filter((j) => j.status !== "Archived" && j.status !== "Draft"), [jobsList.data]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkJob, setBulkJob] = useState("");
+  const { data: me } = useMe();
+  const [erasing, setErasing] = useState(false);
+  const [erased, setErased] = useState<{ erased: number; blockedSenders: number } | null>(null);
   const rows = inbox.data?.rows ?? [];
+  // One person can have several rows (applications): erase each person once.
+  const selectedCandidates = [...new Set(rows.filter((r) => selected.has(r.applicationId)).map((r) => r.candidateId))];
   const total = Number(inbox.data?.total ?? 0);
   const pages = Math.max(1, Math.ceil(total / INBOX_PAGE));
 
@@ -202,7 +209,28 @@ function InboxPage() {
               </span>
             )}
             {(assignMany.isError || acceptMany.isError) && <span role="alert" className="text-danger">{(assignMany.error ?? acceptMany.error)?.message}</span>}
+            {me?.role === "Admin" && (
+              <Button size="sm" variant="outline" className="ms-auto border-danger/40 text-danger" disabled={selectedCandidates.length === 0} onClick={() => setErasing(true)} data-testid="inbox-erase">
+                {t("candidates.erase.eraseSelected")}
+              </Button>
+            )}
           </div>
+          {erasing && selectedCandidates.length > 0 && (
+            <EraseCandidates
+              ids={selectedCandidates}
+              onCancel={() => setErasing(false)}
+              onDone={(r) => {
+                setErasing(false);
+                setErased(r);
+                void refresh();
+              }}
+            />
+          )}
+          {erased && (
+            <Alert variant="success">
+              {t("candidates.erase.manyDone", { erased: erased.erased })} {erased.blockedSenders > 0 && t("candidates.erase.manyBlocked", { count: erased.blockedSenders })}
+            </Alert>
+          )}
           <div className="flex items-center gap-1 text-sm text-muted-foreground">
             <HelpButton topic="inbox.assign" label={t("inbox.assignHelp")} /> {t("inbox.assignHelp")}
           </div>

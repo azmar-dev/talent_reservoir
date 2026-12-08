@@ -130,6 +130,21 @@ public sealed partial class MailSyncer(
             if (erased.Count > 0)
                 fresh = [.. fresh.Where(m => !KeysOf(source.Id, m).Any(erased.Contains))];
         }
+        // Senders an Admin blocked as a security risk (ADR 0028): skipped here only; the mailbox is not changed (rule 6).
+        if (fresh.Count > 0)
+        {
+            var senders = fresh.Select(m => BlockedSender.Normalize(MailText.Clean(m.FromAddress, MailMessage.MaxAddressLength) ?? ""))
+                .Where(a => a.Length > 0).Distinct().ToList();
+            var blocked = await db.BlockedSenders.AsNoTracking().Where(b => senders.Contains(b.Address)).Select(b => b.Address).ToListAsync(ct);
+            if (blocked.Count > 0)
+            {
+                var set = blocked.ToHashSet();
+                fresh = [.. fresh.Where(m => !set.Contains(BlockedSender.Normalize(MailText.Clean(m.FromAddress, MailMessage.MaxAddressLength) ?? "")))];
+                // Its own statement, not the page's tracked changes: an unblock meanwhile changes nothing here (review M4).
+                var skippedAt = clock.UtcNow;
+                await db.BlockedSenders.Where(b => blocked.Contains(b.Address)).ExecuteUpdateAsync(u => u.SetProperty(b => b.LastSkippedAt, skippedAt), ct);
+            }
+        }
 
         // Copies of the same email already stored from another mailbox (doc 03 §1.4).
         // The Message-ID is chosen by the sender, so a copy must also come from the same address (review L3).

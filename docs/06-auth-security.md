@@ -76,7 +76,7 @@ Admin only, with step-up and a typed confirmation (the candidate code). It delet
 **Backups:** erased data still exists in encrypted Postgres dumps and ZFS snapshots until they age out (doc 09 §4: up to 12 months). Erasure also writes the candidate id and file hashes to an `erasure_log` (IDs and hashes only, no PII). The restore procedure re-applies every `erasure_log` entry after any restore, so erased candidates never come back. The erase confirmation dialog and `docs/runbook.md` state the backup retention period.
 
 **As built (Phase 11, ADR 0018):**
-- `POST /api/admin/candidates/{id}/erase {code, reason}`. Admin, step-up, the code typed back (case-insensitive). `reason` is a fixed list (`CandidateRequest`, `NoLongerNeeded`, `ReceivedInError`, `Other`), so the audit log never holds free text about a person. A record merged into another returns 409: erase the survivor, which takes its merged duplicates with it.
+- `POST /api/admin/candidates/{id}/erase {code, reason}`. Admin, step-up, the code typed back (case-insensitive). `reason` is a fixed list (`CandidateRequest`, `NoLongerNeeded`, `ReceivedInError`, `Other`, `SecurityRisk`), so the audit log never holds free text about a person. A record merged into another returns 409: erase the survivor, which takes its merged duplicates with it.
 - One transaction under the org lock (`CandidateEraser`) deletes:
   - the candidate and its merged duplicates, with documents and text, profile rows, applications, notes, identifiers and conflicts;
   - queued pipeline jobs and AI batch items about any of it;
@@ -84,6 +84,7 @@ Admin only, with step-up and a typed confirmation (the candidate code). It delet
   - stored-file rows nobody else uses.
   It writes `erasure_log` (candidate IDs and codes, file hashes, email IDs, email keys), search-outbox deletes and `erased_messages`.
 - `erased_messages`: SHA-256 of (mailbox, provider message id). The mail syncer skips these, because the read-only mailbox (rule 6) still holds the emails.
+- **Bulk erase and blocked senders (ADR 0028):** `POST /api/admin/candidates/erase-bulk {ids, reason, confirm, block?}` erases up to 100 selected records (Admin, step-up, the count typed back), each exactly as one erase; merged records are refused. Reason `SecurityRisk` (also on single erase) can block the outside senders the Admin ticks from `POST /api/admin/candidates/erase-senders`: their future emails are skipped by the syncer and their in-flight attachments are set aside. Admin → Blocked senders lists and unblocks them. The mailbox is never changed.
 - The Worker stage `erasure.files` deletes the bytes from every bucket, keeping a hash that was received again after the erasure (a new submission). It then appends a line to the **erasure journal**, `TALENT_RESERVOIR_ERASURE_JOURNAL` (`/journal/erasures.jsonl`): IDs and hashes only, outside the database, copied into every backup. If the stage gives up, the nightly file pass queues it again.
 - After a restore, `talent-reservoir apply-erasures --journal FILE|-` re-applies the union of the restored `erasure_log` and the journal (which can list erasures newer than the restored database), then the Worker deletes restored bytes (runbook).
 

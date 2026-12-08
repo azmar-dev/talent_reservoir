@@ -53,6 +53,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<UserJobAccess> UserJobAccess => Set<UserJobAccess>();
     public DbSet<MailSource> MailSources => Set<MailSource>();
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();
+    public DbSet<BlockedSender> BlockedSenders => Set<BlockedSender>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<CvDocument> CvDocuments => Set<CvDocument>();

@@ -9,6 +9,7 @@ const ROUTES: [RegExp, string][] = [
   [/^\/inbox\/unassigned/, "inbox"],
   [/^\/admin\/users/, "users"],
   [/^\/admin\/sources/, "sources"],
+  [/^\/admin\/blocked-senders/, "blocked"],
   [/^\/admin\/pipeline/, "pipeline"],
   [/^\/admin\/backlog/, "backlog"],
   [/^\/admin\/ai/, "ai"],

@@ -80,7 +80,8 @@
     "backlog": "Backlog",
     "social": "Social",
     "storage": "Storage",
-    "companies": "Companies"
+    "companies": "Companies",
+    "blocked": "Blocked senders"
   },
   "auth": {
     "login": {
@@ -877,6 +878,21 @@
         "accentColor": "Accent colour",
         "archived": "Archived"
       }
+    },
+    "blocked": {
+      "title": "Blocked senders",
+      "intro": "Emails from these addresses are skipped when Talent Reservoir reads the mailbox. Senders are blocked only when candidates are erased for a security risk. The mailbox itself is not changed.",
+      "empty": "No blocked senders.",
+      "sender": "Sender",
+      "cause": "Email that caused it",
+      "blocked": "Blocked",
+      "lastSkipped": "Last skipped",
+      "noSubject": "(no subject)",
+      "received": "Received {{at}}",
+      "erased": "candidate {{code}} erased",
+      "never": "Not yet",
+      "unblock": "Unblock",
+      "confirmUnblock": "Unblock this sender"
     }
   },
   "home": {
@@ -1255,7 +1271,11 @@
     "alertShort": "Daily email",
     "savedNew": "{{name}} ({{count}} new)",
     "newBadge_one": "{{count}} new",
-    "newBadge_other": "{{count}} new"
+    "newBadge_other": "{{count}} new",
+    "selectPage": "Select this page",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "selectOne": "Select {{name}}"
   },
   "candidates": {
     "notScored": "Not scored",
@@ -1280,7 +1300,7 @@
       "notes": "Notes",
       "activity": "Activity"
     },
-    "back": "All candidates",
+    "back": "Back",
     "copy": "Copy",
     "timesReceived_one": "Received once",
     "timesReceived_other": "Received {{count}} times",
@@ -1361,10 +1381,20 @@
         "CandidateRequest": "The person asked to be removed",
         "NoLongerNeeded": "The data is no longer needed",
         "ReceivedInError": "Received by mistake",
-        "Other": "Other"
+        "Other": "Other",
+        "SecurityRisk": "Security risk (you can also block the sender)"
       },
       "typeCode": "Type the candidate code {{code}} to confirm",
-      "confirm": "Erase permanently"
+      "confirm": "Erase permanently",
+      "blocksSenders": "Tick the addresses to block: Talent Reservoir will skip their future emails, and stop their emails still being processed. The mailbox itself is not changed. Leave a colleague or a job board unticked. You can unblock later under Admin → Blocked senders.",
+      "manyTitle": "Erase {{count}} candidates",
+      "typeCount": "Type the number of candidates ({{count}}) to confirm",
+      "confirmMany": "Erase {{count}} permanently",
+      "eraseSelected": "Erase selected…",
+      "manyDone": "Erased {{erased}} candidates.",
+      "manyBlocked": "Blocked {{count}} senders.",
+      "blockTitle": "Block these senders",
+      "noSenders": "No outside sender to block."
     }
   },
   "stage": {
