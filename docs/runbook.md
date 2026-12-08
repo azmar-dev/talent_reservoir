@@ -176,7 +176,9 @@ The scratch stack has new Data Protection keys. Stored third-party tokens (Graph
 
 ## Upgrade notes
 
-### To Phase 11 (this release)
+### From pre-release builds (installs made before version 0.1)
+
+New installs skip this section.
 
 New secrets: `recovery_pepper`, `postgres_bootstrap_password`, `s3_api_access_key` and `s3_api_secret_key`.
 1. Run `scripts/gen-secrets.sh`. It only adds missing files.

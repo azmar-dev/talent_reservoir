@@ -4,7 +4,7 @@
 
 - Proxmox VM on the on-premise server: Debian 13, 8 vCPU (more speeds up backlog extraction and OCR), 16 GB RAM, 100 GB system disk plus a separate ZFS-backed data disk (`compression=zstd`, native encryption on), mounted at `/srv/talent-reservoir`.
 - Docker Engine plus the Compose plugin. Unattended security upgrades on. SSH key-only, from the admin VLAN or VPN.
-- Firewall (nftables on the VM plus the network firewall): inbound 8080 only from the Caddy host.
+- Firewall (on the VM, plus your network firewall if you have one): inbound 8080 only from the reverse proxy host (Caddy in the examples; any HTTPS proxy works, see docs/getting-started.md).
 - **Docker bypasses the VM's INPUT chain for published ports.** Enforce the rules in the `DOCKER-USER` chain (Docker evaluates it first), and bind the API port to the VM's LAN IP (`TALENT_RESERVOIR_BIND_IP`), never `0.0.0.0`:
   - allow `tcp dport 8080` to the API only from the Caddy host IP; drop the rest;
   - drop all traffic from the `edge` subnet (`TALENT_RESERVOIR_EDGE_SUBNET`) to anything except the Caddy host (replies) — the API has **no internet egress**. Outbound email, LLM, mail and social calls all run in the Worker.
@@ -13,7 +13,7 @@
 
 ## 2. Compose services
 
-See `deploy/docker-compose.yml` (reference skeleton; Claude Code completes it in Phase 0). Networks:
+See `deploy/docker-compose.yml`. `deploy/docker-compose.build.yml` adds the image builds from source, and `deploy/scripts/install.sh` runs the whole install. Networks:
 - `edge`: Caddy ↔ api
 - `backend`: api, worker, postgres, meilisearch, garage
 - `sandbox-av` (`internal: true`): worker, clamd

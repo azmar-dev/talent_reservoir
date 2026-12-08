@@ -1,0 +1,18 @@
+# Builds the Talent Reservoir images from this checkout (production install, docs/getting-started.md).
+# Use it together with docker-compose.yml; scripts/install.sh does this for you:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml --profile backup build backup
+#   docker compose up -d
+# The images keep the names and tag from docker-compose.yml (TALENT_RESERVOIR_TAG, default "latest"), so once
+# built, plain `docker compose ...` commands use them. Postgres, Meilisearch, Garage and ClamAV are pulled by digest.
+services:
+  migrate:
+    build: { context: .., dockerfile: deploy/docker/api.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0}" } }
+  api:
+    build: { context: .., dockerfile: deploy/docker/api.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0}" } }
+  worker:
+    build: { context: .., dockerfile: deploy/docker/worker.Dockerfile, args: { VERSION: "${TALENT_RESERVOIR_VERSION:-0.1.0}" } }
+  backup:
+    build: { context: .., dockerfile: deploy/docker/backup.Dockerfile }
+  extractor:
+    build: { context: ../extractor }

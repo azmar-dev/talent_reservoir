@@ -1,5 +1,7 @@
 # 10 — Phased Build Plan
 
+> **History.** This is the plan the product was built by, kept as a record of scope and acceptance criteria. Phases are not releases. To install or use the product, see [getting-started.md](getting-started.md).
+
 Work strictly in order. Each phase ends with its acceptance criteria passing, a short summary of what changed, and a commit. Ask before starting the next phase if anything in the specs had to change.
 
 ---

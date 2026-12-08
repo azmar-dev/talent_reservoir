@@ -12,7 +12,7 @@ deploy/scripts/dev-cli.sh ...  # run a talent-reservoir CLI command in the API c
 Open **http://localhost:8480** (passkeys need this name; http://127.0.0.1:8480 works for everything else). First run, create an organization and its first admin (example values):
 
 ```bash
-deploy/scripts/dev-cli.sh init-org --name "Demo Organization" --slug demo --time-zone Asia/Baghdad --phone-region IQ
+deploy/scripts/dev-cli.sh init-org --name "Demo Organization" --slug demo --time-zone UTC
 deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test
 ```
 
@@ -30,12 +30,14 @@ To review the screens with data, fill the org with synthetic candidates, generat
 
 ## Production (Debian VM, docs/09)
 
-1. Copy `deploy/` to the server, `cp .env.example .env`, edit it.
+The quick way is `sudo deploy/scripts/install.sh` after editing `.env` ([docs/getting-started.md](../docs/getting-started.md#2-install-it-on-a-server)). It runs the steps below. Do them by hand if you prefer:
+
+1. Clone the repository on the server (or build the images elsewhere and `docker save`/`docker load` them), `cd deploy`, `cp .env.example .env`, edit it. Build the images: `docker compose -f docker-compose.yml -f docker-compose.build.yml build` and `docker compose -f docker-compose.yml -f docker-compose.build.yml --profile backup build backup`.
 2. As root: `scripts/gen-secrets.sh`, then `scripts/secure-secrets.sh` (per-service owners and ACLs, no world-readable files; needs the `acl` package). Back up `secrets/` with the encrypted config backup.
 3. Create `$TALENT_RESERVOIR_DATA_DIR/{postgres,meili,garage/meta,garage/data,clamav,dpkeys,journal}` and `chown 10001:10001 .../dpkeys .../journal`.
-4. Before the first `up`: set `TALENT_RESERVOIR_CADDY_IP` in `.env`, run `scripts/firewall-docker-user.sh` as root, and install `systemd/talent-reservoir-firewall.service` so the rules return after a reboot.
+4. Before the first `up`: set your reverse proxy's IP (`TALENT_RESERVOIR_KNOWN_PROXIES`; `TALENT_RESERVOIR_CADDY_IP` overrides it for the firewall only), run `scripts/firewall-docker-user.sh` as root, and install `systemd/talent-reservoir-firewall.service` so the rules return after a reboot.
 5. `docker compose up -d`. The `migrate` service applies database migrations and sets up the Garage buckets, then exits; `api` and `worker` start after it.
-6. Create the organization and first admin: `docker compose exec api dotnet TalentReservoir.Api.dll init-org --name … --slug … --time-zone …`, then `… create-admin --org <slug> --email <address>`; it prints a single-use setup link (24 h). Set `TALENT_RESERVOIR_PUBLIC_URL` and the system email transport (`TALENT_RESERVOIR_EMAIL_TRANSPORT`, Graph or SMTP) in `.env` first.
+6. Create the organization and first admin: `scripts/cli.sh init-org --name … --slug … --time-zone …`, then `scripts/cli.sh create-admin --org <slug> --email <address>`; it prints a single-use setup link (24 h). Set `TALENT_RESERVOIR_PUBLIC_URL` and the system email transport (`TALENT_RESERVOIR_EMAIL_TRANSPORT`, Graph or SMTP) in `.env` first.
 7. As root: `cp sysctl/90-talent-reservoir.conf /etc/sysctl.d/ && sysctl --system` (ptrace lockdown, ADR 0018).
 8. Run `scripts/check-exposure.sh`, and the inbound test it prints from a LAN host that is not Caddy.
 9. Backups: see `docs/runbook.md` ("Backups: first setup").

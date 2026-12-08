@@ -16,23 +16,34 @@ It runs on your own server with Docker Compose. It is built for a small HR team 
 - **Accounts:** two-factor sign-in (authenticator app or passkeys), roles, step-up confirmation for sensitive actions, and a full audit log.
 - **Company-agnostic and multi-tenant ready:** branding, languages and settings belong to each organization.
 
-## Quick start (local review)
+## Install with Docker
 
-You need Docker with Compose, the .NET 10 SDK, Node 22 with pnpm, and [uv](https://docs.astral.sh/uv/).
+Everything runs in Docker containers with Docker Compose. You only need Docker Engine with the Compose plugin and git; .NET, Node and Python are for development only. **[docs/getting-started.md](docs/getting-started.md)** is the full guide: requirements, installing Docker, a server install behind your reverse proxy, the admin's first hour, and everyday Docker commands.
+
+**Try it on your computer** (synthetic data, http://localhost:8480):
 
 ```bash
 deploy/scripts/dev-up.sh                     # build and start; creates deploy/.env and deploy/secrets on first run
 deploy/scripts/dev-cli.sh init-org --name "Demo Organization" --slug demo --time-zone UTC
-deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test
+deploy/scripts/dev-cli.sh create-admin --org demo --email admin@example.test   # prints a one-time setup link
 deploy/scripts/dev-cli.sh seed-demo --org demo --count 80   # optional: synthetic candidates
 ```
 
-Then open http://localhost:8480. Mail the app sends shows up in Mailpit at http://127.0.0.1:8025.
+Mail the app sends shows up in Mailpit at http://127.0.0.1:8025. The first start waits a few minutes for ClamAV to download its signatures.
 
-For a production install, read [deploy/README.md](deploy/README.md) and [docs/09-deployment-ops.md](docs/09-deployment-ops.md).
+**Install on a server** (Linux with Docker, behind an HTTPS reverse proxy on your network):
+
+```bash
+sudo git clone <repository-url> /opt/talent-reservoir && cd /opt/talent-reservoir
+sudo cp deploy/.env.example deploy/.env && sudo nano deploy/.env    # your address, IPs and email settings
+sudo deploy/scripts/install.sh                                      # secrets, firewall, build, start; re-run to upgrade
+```
+
+The installer builds the images with `deploy/docker-compose.build.yml` and runs `deploy/docker-compose.yml`. Then create your organization and first admin with `deploy/scripts/cli.sh` ([details](docs/getting-started.md#23-install)).
 
 ## Documentation
 
+- **[Getting started](docs/getting-started.md)**: install, first steps, Docker commands, troubleshooting
 - [Architecture](docs/01-architecture.md), [data model](docs/02-data-model.md), [ingestion](docs/03-ingestion.md), [AI pipeline](docs/04-ai-pipeline.md), [search](docs/05-search.md)
 - [Security](docs/06-auth-security.md), [threat model](docs/threat-model.md), [runbook](docs/runbook.md)
 - [Architecture decision records](docs/adr/)

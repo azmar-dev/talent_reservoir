@@ -13,7 +13,7 @@ organizations(id, name, slug unique, settings jsonb)
   --               heading_font, body_font (bundled font keys), corner_style, header_style, default_mode }  (ADR 0007)
   --   logos are media_assets rows, not settings
   --   careers_email (shown in job posts), job_code_prefix (default "JOB", 2-6 A-Z),
-  --   default_time_zone (default "UTC"; first deployment sets Asia/Baghdad), default_phone_region (e.g. "IQ"),
+  --   default_time_zone (default "UTC", e.g. "Europe/Berlin"), default_phone_region (e.g. "DE"),
   --   ui_languages ["en"], cv_languages ["en"]
 
 companies(id, org_id, name, job_code_prefix, settings jsonb, archived, created_at, updated_at)   -- ADR 0026
