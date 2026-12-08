@@ -51,7 +51,7 @@ The test fixtures are synthetic. Never commit real CVs or personal data.
 
 ## License
 
-Copyright (C) 2026 the Talent Reservoir authors.
+Copyright (C) 2026 the Talent Reservoir authors (see [AUTHORS.md](AUTHORS.md)).
 
 Talent Reservoir is free software. You can redistribute it and/or modify it under the terms of the **GNU Affero General Public License** as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 
