@@ -35,7 +35,7 @@ License (ADR 0023): the product is AGPL-3.0-or-later. Every page links to `TALEN
 ```
 cv.company.internal {
     tls internal            # or company cert
-    @allowed remote_ip 192.168.50.0/24 10.20.30.0/24 <wireguard-cidr>
+    @allowed remote_ip <office-lan-cidr> <wireguard-cidr>
     handle @allowed {
         reverse_proxy <vm-ip>:8080
     }

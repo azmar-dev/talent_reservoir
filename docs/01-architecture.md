@@ -3,7 +3,7 @@
 ## 1. Context
 
 - About 8 internal users (HR, management). Access only via LAN or WireGuard VPN, never exposed to the internet.
-- Host: on-premise server (Proxmox). Plenty of CPU and RAM, **no usable GPU**.
+- Host: an on-premise server (Proxmox VM). Plenty of CPU and RAM, **no usable GPU**.
 - Inbound CVs arrive by email to 2+ mailboxes (Exchange Online today; Gmail or IMAP later).
 - Initial backlog of a few thousand historical CV emails with **no Job IDs** in the subjects.
 - Product ambition: may become a multi-tenant SaaS later, so keep the boundaries clean and `org_id` everywhere.
