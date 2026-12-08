@@ -258,6 +258,28 @@ function Attachments({ counts }: { counts?: Record<string, number | string> }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<AttachmentStatus>("Rejected");
   const rows = useQuery(pipelineAttachmentsQuery(status));
+  const queryClient = useQueryClient();
+  // Files set aside by the document type check (ADR 0027): an Admin can overrule it, or place a held-back letter again.
+  const overrule = useMutation({
+    mutationFn: ({ id, kind }: { id: string; kind: "treat-as-cv" | "place-again" }) =>
+      kind === "treat-as-cv"
+        ? call(() => api.POST("/api/admin/pipeline/attachments/{id}/treat-as-cv", { params: { path: { id } } }))
+        : call(() => api.POST("/api/admin/pipeline/attachments/{id}/place-again", { params: { path: { id } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "pipeline"] }),
+  });
+  const action =
+    status === "Ignored"
+      ? (row: PipelineAttachmentRow) =>
+          row.rejectReason === "NotCv" ? (
+            <Button size="sm" variant="outline" disabled={overrule.isPending} onClick={() => overrule.mutate({ id: row.id, kind: "treat-as-cv" })}>
+              {t("admin.pipeline.treatAsCv")}
+            </Button>
+          ) : row.rejectReason === "CvDisputed" ? (
+            <Button size="sm" variant="outline" disabled={overrule.isPending} onClick={() => overrule.mutate({ id: row.id, kind: "place-again" })}>
+              {t("admin.pipeline.placeAgain")}
+            </Button>
+          ) : null
+      : undefined;
 
   return (
     <Card data-help-scope>
@@ -280,8 +302,9 @@ function Attachments({ counts }: { counts?: Record<string, number | string> }) {
       </CardHeader>
       <CardContent>
         {rows.isError && <Alert>{rows.error.message}</Alert>}
+        {overrule.isError && <Alert>{overrule.error.message}</Alert>}
         {rows.isSuccess && rows.data.length === 0 && <p className="text-sm text-muted-foreground">{t("admin.pipeline.noAttachments")}</p>}
-        {rows.data && rows.data.length > 0 && <AttachmentTable rows={rows.data} />}
+        {rows.data && rows.data.length > 0 && <AttachmentTable rows={rows.data} action={action} />}
       </CardContent>
     </Card>
   );

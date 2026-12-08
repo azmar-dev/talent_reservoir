@@ -16,15 +16,38 @@ namespace TalentReservoir.Infrastructure.Pipeline;
 
 /// <summary>attachment.resolve (doc 03 §5): candidate and application for an extracted attachment.</summary>
 public sealed partial class AttachmentResolveStage(
-    AppDbContext db, CandidateResolver resolver, AttachmentTransitions transitions, ILogger<AttachmentResolveStage> logger) : IPipelineStage
+    AppDbContext db, CandidateResolver resolver, AttachmentTransitions transitions, PipelineScheduler scheduler, IClock clock,
+    ILogger<AttachmentResolveStage> logger) : IPipelineStage
 {
     public string Kind => PipelineKinds.AttachmentResolve;
+
+    public static readonly TimeSpan TypeWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Waiting (for the type check or the email's other files) ends after this: the step then fails normally, so the
+    /// attachment shows as Failed on Admin → Pipeline with a retry, instead of waiting unseen (review M2).
+    /// </summary>
+    public static readonly TimeSpan MaxWait = TimeSpan.FromHours(6);
 
     public async Task<StageOutcome> RunAsync(Guid entityId, short priority, CancellationToken ct)
     {
         var attachment = await db.Attachments.SingleOrDefaultAsync(a => a.Id == entityId, ct);
-        if (attachment is null || attachment.Status != AttachmentStatus.Extracted || attachment.DocumentId is null) return StageOutcome.Done;
+        if (attachment is null || attachment.Status != AttachmentStatus.Extracted || attachment.DocumentId is not { } documentId) return StageOutcome.Done;
+        // A document's type decides what it joins (ADR 0027): wait for the classify stage (queued again if lost).
+        var waitedTooLong = clock.UtcNow - attachment.CreatedAt > MaxWait;
+        if (await db.CvDocuments.AsNoTracking().Where(d => d.Id == documentId).Select(d => d.DocType).SingleAsync(ct) == DocumentType.Unclassified)
+        {
+            if (waitedTooLong) return StageOutcome.Retry("The document type check did not finish.");
+            await scheduler.EnqueueAsync(PipelineKinds.DocumentClassify, documentId, priority, ct);
+            return StageOutcome.Later(TypeWait, "Waiting for the document type check.");
+        }
         var result = await resolver.ResolveAsync(attachment, ct);
+        if (result.By == ResolvedBy.Waiting)
+            return waitedTooLong ? StageOutcome.Retry("The other files of the email did not finish.") : StageOutcome.Later(TypeWait, "Waiting for the other files of the email.");
+        // Letters and certificates of the same email may be waiting for this CV's person: they go next (ADR 0027).
+        var siblings = await db.Attachments.AsNoTracking()
+            .Where(a => a.MessageId == attachment.MessageId && a.Id != attachment.Id && a.Status == AttachmentStatus.Extracted).Select(a => a.Id).ToListAsync(ct);
+        foreach (var sibling in siblings) await scheduler.WakeAsync(PipelineKinds.AttachmentResolve, sibling, priority, ct);
         Log.Resolved(logger, attachment.Id, result.CandidateId, result.ApplicationId, result.By);
         return StageOutcome.Done;
     }
@@ -34,7 +57,7 @@ public sealed partial class AttachmentResolveStage(
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Attachment {AttachmentId} resolved to candidate {CandidateId}, application {ApplicationId} ({By}).")]
-        public static partial void Resolved(ILogger logger, Guid attachmentId, Guid candidateId, Guid applicationId, ResolvedBy by);
+        public static partial void Resolved(ILogger logger, Guid attachmentId, Guid? candidateId, Guid? applicationId, ResolvedBy by);
     }
 }
 

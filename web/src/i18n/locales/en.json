@@ -549,7 +549,8 @@
         "Rejected": "Rejected",
         "Infected": "Infected",
         "Failed": "Failed",
-        "alerts": "Infected, not acknowledged"
+        "alerts": "Infected, not acknowledged",
+        "Ignored": "Set aside"
       },
       "rejectReason": {
         "UnsupportedType": "File type not accepted",
@@ -557,7 +558,9 @@
         "Encrypted": "Password-protected (manual review)",
         "Corrupt": "Damaged file",
         "TooLarge": "Larger than 25 MB",
-        "Empty": "Empty file"
+        "Empty": "Empty file",
+        "NotCv": "Not a CV (no CV in the same email)",
+        "CvDisputed": "Held back: the CV in this email is under an identity conflict"
       },
       "stageCol": "Stage",
       "search": {
@@ -576,7 +579,9 @@
           "catching-up": "Catching up",
           "ready": "Up to date"
         }
-      }
+      },
+      "treatAsCv": "Treat as CV",
+      "placeAgain": "Place again"
     },
     "ai": {
       "title": "AI",
@@ -644,7 +649,8 @@
         "scoring": "Job fit scoring",
         "attribution": "Job attribution",
         "post_writing": "Job post writing",
-        "job_writing": "Job description writing"
+        "job_writing": "Job description writing",
+        "classification": "Document type check"
       },
       "budgetTitle": "Budget and redaction",
       "budgetIntro": "When the month's spend reaches the cap, new mail is still processed; backlog AI work waits for the next month.",
@@ -1268,6 +1274,7 @@
       "label": "Candidate sections",
       "overview": "Overview",
       "cv": "CV",
+      "documents": "Other documents",
       "applications": "Applications",
       "emails": "Emails",
       "notes": "Notes",
@@ -1397,7 +1404,13 @@
     "none": "No CV file.",
     "version": "Version",
     "primary": "current",
-    "ocr": "Text was read with OCR, so it may contain mistakes."
+    "ocr": "Text was read with OCR, so it may contain mistakes.",
+    "otherNone": "No other documents. Certificates, letters and similar files sent with this person's CV appear here.",
+    "docType": {
+      "Cv": "CV",
+      "Supporting": "Certificate, letter or ID",
+      "Business": "Business document"
+    }
   },
   "fit": {
     "removedCriterion": "(criterion no longer in the rubric)",
@@ -1483,7 +1496,14 @@
     "pageOf": "Page {{page}} of {{pages}}",
     "bulkHelp": "Assigning several CVs at once",
     "assignHelp": "Assigning a CV and AI suggestions",
-    "suggestionConfidence": "how sure the AI suggestion is"
+    "suggestionConfidence": "how sure the AI suggestion is",
+    "search": "Search",
+    "searchPlaceholder": "Name, code, email, sender or subject",
+    "mailbox": "Mailbox",
+    "allMailboxes": "All mailboxes",
+    "from": "Received from",
+    "to": "Received to",
+    "clearNarrow": "Clear"
   },
   "settings": {
     "title": "Settings",

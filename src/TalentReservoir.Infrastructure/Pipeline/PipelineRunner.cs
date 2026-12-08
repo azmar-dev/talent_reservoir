@@ -22,6 +22,7 @@ public sealed record PipelineSettings(int ListWorkers, int FetchWorkers, int Sca
         PipelineKinds.AttachmentScan => ScanWorkers,
         PipelineKinds.AttachmentExtract => ExtractWorkers,
         PipelineKinds.AttachmentResolve => 1,   // serialized per org anyway (ADR 0011)
+        PipelineKinds.DocumentClassify => 2,
         PipelineKinds.DocumentLlmExtract => 2,  // provider rate limits decide the real pace
         PipelineKinds.CandidateProfile => 1,
         PipelineKinds.ApplicationScore => 2,

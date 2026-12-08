@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 
 const CvViewer = lazy(() => import("@/components/cv-viewer"));
 
-const TABS = ["overview", "cv", "applications", "emails", "notes", "activity"] as const;
+const TABS = ["overview", "cv", "documents", "applications", "emails", "notes", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_app/candidates/$candidateId")({
@@ -64,6 +64,7 @@ function CandidatePage() {
     );
   const c = candidate.data;
   const tabs = TABS.filter((x) => x !== "activity" || staff);
+  const otherCount = c.documents.filter((d) => d.docType !== "Cv").length;
 
   return (
     <div className="flex flex-col gap-5">
@@ -90,6 +91,7 @@ function CandidatePage() {
             className={cn("-mb-px border-b-2 border-transparent px-3 py-2 text-sm hover:text-foreground", tab === x ? "border-primary font-medium" : "text-muted-foreground")}
           >
             {t(`candidates.tabs.${x}`)}
+            {x === "documents" && otherCount > 0 && <span className="ms-1 text-xs text-muted-foreground">({otherCount})</span>}
           </Link>
         ))}
         <HelpButton topic={`candidate.tab-${tab}`} label={t(`candidates.tabs.${tab}`)} className="ms-1 self-center" />
@@ -97,6 +99,7 @@ function CandidatePage() {
       <div role="tabpanel" data-help-scope>
         {tab === "overview" && <Overview c={c} />}
         {tab === "cv" && <CvTab c={c} doc={doc} />}
+        {tab === "documents" && <OtherDocumentsTab c={c} doc={doc} />}
         {tab === "applications" && <ApplicationsTab c={c} staff={staff} />}
         {tab === "emails" && <EmailsTab id={c.id} />}
         {tab === "notes" && <NotesTab id={c.id} />}
@@ -492,12 +495,13 @@ function Skills({ c }: { c: CandidateDetail }) {
 function CvTab({ c, doc }: { c: CandidateDetail; doc?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const primary = c.documents.find((d) => d.isPrimary) ?? c.documents[0];
-  const current = c.documents.find((d) => d.id === doc) ?? primary;
+  const cvs = c.documents.filter((d) => d.docType === "Cv");
+  const primary = cvs.find((d) => d.isPrimary) ?? cvs[0];
+  const current = cvs.find((d) => d.id === doc) ?? primary;
   if (!current) return <p className="text-sm text-muted-foreground">{t("cv.none")}</p>;
   return (
     <div className="flex flex-col gap-3">
-      {c.documents.length > 1 && (
+      {cvs.length > 1 && (
         <label className="flex items-center gap-2 self-start text-sm">
           <span>{t("cv.version")}</span>
           <Select
@@ -505,7 +509,7 @@ function CvTab({ c, doc }: { c: CandidateDetail; doc?: string }) {
             value={current.id}
             onChange={(e) => void navigate({ to: "/candidates/$candidateId", params: { candidateId: c.id }, search: { tab: "cv", doc: e.target.value }, replace: true })}
           >
-            {c.documents.map((d) => (
+            {cvs.map((d) => (
               <option key={d.id} value={d.id}>
                 {new Date(d.createdAt).toLocaleDateString()} · {d.kind.toUpperCase()}
                 {d.isPrimary ? ` · ${t("cv.primary")}` : ""}
@@ -522,6 +526,42 @@ function CvTab({ c, doc }: { c: CandidateDetail; doc?: string }) {
         </Suspense>
       )}
       {current.ocrUsed && <p className="text-xs text-muted-foreground">{t("cv.ocr")}</p>}
+    </div>
+  );
+}
+
+/** Certificates, letters, IDs and other files that came with the person's CV (ADR 0027). */
+function OtherDocumentsTab({ c, doc }: { c: CandidateDetail; doc?: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const others = c.documents.filter((d) => d.docType !== "Cv");
+  const current = others.find((d) => d.id === doc) ?? others[0];
+  if (!current) return <p className="text-sm text-muted-foreground" data-testid="other-docs-none">{t("cv.otherNone")}</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-wrap gap-2" data-testid="other-docs">
+        {others.map((d) => (
+          <li key={d.id}>
+            <Button
+              size="sm"
+              variant={d.id === current.id ? "default" : "outline"}
+              onClick={() => void navigate({ to: "/candidates/$candidateId", params: { candidateId: c.id }, search: { tab: "documents", doc: d.id }, replace: true })}
+            >
+              {d.fileName ?? d.kind.toUpperCase()} · {t(`cv.docType.${d.docType}`)}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        {t(`cv.docType.${current.docType}`)} · {new Date(current.createdAt).toLocaleDateString()} · {t("cv.pages", { count: current.pageCount })}
+      </p>
+      {current.file === "Purged" ? (
+        <Alert variant="info">{t("cv.purged")}</Alert>
+      ) : (
+        <Suspense fallback={<p className="text-sm text-muted-foreground">{t("cv.loading")}</p>}>
+          <CvViewer candidateId={c.id} documentId={current.id} />
+        </Suspense>
+      )}
     </div>
   );
 }

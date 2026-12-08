@@ -13,6 +13,7 @@ public static class LlmPurpose
     public const string Attribution = "attribution";
     public const string PostWriting = "post_writing";
     public const string JobWriting = "job_writing";
+    public const string Classification = "classification";
     public const string Test = "test";
 }
 

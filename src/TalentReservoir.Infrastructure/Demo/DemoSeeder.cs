@@ -258,7 +258,7 @@ public sealed class DemoSeeder(
             Id = ids.NewId(), FileSha256 = pdfSha, SanitizedPdfSha256 = pdfSha, TextSha256 = textSha, TextNormalizedSha256 = textSha, Kind = "pdf",
             PageCount = 1, PagesProcessed = 1, Language = "en", TextContent = text, TextNormalizedLength = text.Length,
             ExtractionJson = profile.ToJson(), ExtractionModel = "synthetic", ExtractionPromptVersion = "demo", ExtractionSchemaVersion = "cv_profile.v1",
-            ExtractedAt = received, ExtractionStatus = ExtractionStatus.Done, GeneralQualityScore = (short)rng.Next(45, 95), CreatedAt = received,
+            ExtractedAt = received, ExtractionStatus = ExtractionStatus.Done, DocType = DocumentType.Cv, DocTypeBy = "demo", GeneralQualityScore = (short)rng.Next(45, 95), CreatedAt = received,
         };
         document.SetSimhash(BitConverter.ToInt64(textSha, 0));
         db.CvDocuments.Add(document);

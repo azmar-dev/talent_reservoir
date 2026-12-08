@@ -109,7 +109,7 @@ public sealed partial class CandidateTests
         Assert.Null(document.ExtractionJson);
         Assert.Equal(2, _llm.Requests.Count(r => r.Purpose == LlmPurpose.Extraction)); // the call and one repair
         Assert.Contains("<validation_errors>", _llm.Requests.Last().Input, StringComparison.Ordinal);
-        var usage = await InOrgAsync(org.Id, (db, _) => db.LlmUsage.AsNoTracking().OrderBy(u => u.Id).ToListAsync());
+        var usage = await InOrgAsync(org.Id, (db, _) => db.LlmUsage.AsNoTracking().Where(u => u.Purpose == LlmPurpose.Extraction).OrderBy(u => u.Id).ToListAsync());
         Assert.Equal([(false, false), (true, false)], usage.Select(u => (u.Repair, u.Valid)));
     }
 

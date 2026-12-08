@@ -72,6 +72,22 @@ public sealed class PipelineScheduler(AppDbContext db, ITenantContext tenant, II
             """, ct);
     }
 
+    /// <summary>
+    /// Queues the job, or brings a waiting one forward to now: for work that was told to wait for something that has
+    /// just happened (a sibling attachment settled, ADR 0027). A running job is left alone.
+    /// </summary>
+    public Task WakeAsync(string kind, Guid entityId, short priority, CancellationToken ct)
+    {
+        if (!PipelineKinds.All.Contains(kind)) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown pipeline job kind.");
+        var now = clock.UtcNow;
+        return db.Database.ExecuteSqlAsync($"""
+            INSERT INTO pipeline_jobs (id, org_id, kind, entity_id, priority, status, attempts, run_after, created_at)
+            VALUES ({ids.NewId()}, {tenant.OrgId}, {kind}, {entityId}, {priority}, 'Pending', 0, {now}, {now})
+            ON CONFLICT (kind, entity_id) WHERE status IN ('Pending', 'Running')
+            DO UPDATE SET run_after = LEAST(pipeline_jobs.run_after, EXCLUDED.run_after) WHERE pipeline_jobs.status = 'Pending'
+            """, ct);
+    }
+
     public static string WorkerId() =>
         string.Create(CultureInfo.InvariantCulture, $"{Environment.MachineName}:{Environment.ProcessId}");
 }

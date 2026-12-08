@@ -1145,6 +1145,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/pipeline/attachments/{id}/treat-as-cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TreatAttachmentAsCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pipeline/attachments/{id}/place-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlaceAttachmentAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/pipeline/attachments/{id}/acknowledge": {
         parameters: {
             query?: never;
@@ -2994,6 +3026,8 @@ export interface components {
             isPrimary: boolean;
             file: string;
             extractionStatus: string;
+            docType: string;
+            fileName: null | string;
         };
         EditPostRequest: {
             content: string;
@@ -3165,6 +3199,7 @@ export interface components {
             rows: components["schemas"]["InboxRow"][];
             /** Format: int32 */
             total: number | string;
+            sources: components["schemas"]["InboxSource"][];
         };
         InboxRow: {
             /** Format: uuid */
@@ -3190,6 +3225,11 @@ export interface components {
         };
         /** @enum {unknown} */
         InboxSort: "Received" | "Candidate" | "Subject" | "Confidence" | null;
+        InboxSource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         InviteCreated: {
             /** Format: uuid */
             id: string;
@@ -6147,6 +6187,50 @@ export interface operations {
             };
         };
     };
+    TreatAttachmentAsCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAttachmentRow"];
+                };
+            };
+        };
+    };
+    PlaceAttachmentAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineAttachmentRow"];
+                };
+            };
+        };
+    };
     AcknowledgeInfectedAttachment: {
         parameters: {
             query?: never;
@@ -7285,6 +7369,10 @@ export interface operations {
                 offset?: number | string;
                 sort?: components["schemas"]["InboxSort"];
                 dir?: components["schemas"]["SortDirection"];
+                q?: string;
+                source?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

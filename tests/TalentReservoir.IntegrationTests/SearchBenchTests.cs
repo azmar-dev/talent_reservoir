@@ -147,7 +147,7 @@ public sealed class SearchBenchTests : IClassFixture<MeiliFixture>, IDisposable
                     var document = new CvDocument
                     {
                         Id = Guid.CreateVersion7(), FileSha256 = sha, SanitizedPdfSha256 = sha, TextSha256 = RandomNumberGenerator.GetBytes(32),
-                        TextNormalizedSha256 = RandomNumberGenerator.GetBytes(32), Kind = "pdf", PageCount = 2, PagesProcessed = 2, TextContent = text, CreatedAt = now,
+                        TextNormalizedSha256 = RandomNumberGenerator.GetBytes(32), Kind = "pdf", PageCount = 2, PagesProcessed = 2, TextContent = text, CreatedAt = now, DocType = DocumentType.Cv,
                     };
                     db.CvDocuments.Add(document);
                     var seen = now.AddDays(-r.Next(0, 2000));

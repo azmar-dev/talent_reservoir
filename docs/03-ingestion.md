@@ -107,7 +107,7 @@ As built (ADR 0011):
 - Text matching needs at least 300 normalized characters.
 - Identity uses only the top 2,500 characters of the CV, with at most 2 values per kind, so referees are not matched.
 - The strongest identifier wins (email, LinkedIn, phone, GitHub), and the rest become conflicts.
-- A document with no other match joins the candidate of another attachment of the same email.
+- ~~A document with no other match joins the candidate of another attachment of the same email.~~ Replaced by ADR 0027: each document is first typed (CV, supporting, business) by local rules and a quick AI check; only CVs make candidates, other documents join the CV's person in the same email, and an email with no CV makes none.
 
 Manual tools for admins: **Merge candidates** (moves documents, applications and identifiers; keeps `merged_into_id`; audited) and **Split document** into a new candidate.
 

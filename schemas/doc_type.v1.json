@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talent-reservoir/doc_type.v1.json",
+  "title": "Document type check v1",
+  "description": "Is an email attachment a CV, a supporting document of an applicant, or a business document (ADR 0027).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type"],
+  "properties": {
+    "type": { "type": "string", "enum": ["cv", "supporting", "business"] }
+  }
+}

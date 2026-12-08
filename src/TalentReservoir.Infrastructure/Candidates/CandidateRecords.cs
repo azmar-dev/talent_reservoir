@@ -32,7 +32,8 @@ public sealed class CandidateRecords(AppDbContext db, IClock clock, Pipeline.Pip
         }
         candidate.JobIds = [.. deliveries.Where(d => d.JobId is not null).Select(d => d.JobId!.Value).Distinct().Order()];
 
-        var documents = await db.CvDocuments.Where(d => d.CandidateId == candidate.Id).Select(d => d.Id).ToListAsync(ct);
+        // Only CVs: certificates and letters (ADR 0027) are the person's other documents, never the CV people see first.
+        var documents = await db.CvDocuments.Where(d => d.CandidateId == candidate.Id && d.DocType == DocumentType.Cv).Select(d => d.Id).ToListAsync(ct);
         // A document under an open identity conflict never becomes the CV people see first (it may not be this person's).
         var disputed = await db.CandidateConflicts.Where(c => c.Status == ConflictStatus.Open && documents.Contains(c.DocumentId))
             .Select(c => c.DocumentId).Distinct().ToListAsync(ct);

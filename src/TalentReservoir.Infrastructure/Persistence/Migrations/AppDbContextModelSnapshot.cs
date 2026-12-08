@@ -1686,6 +1686,17 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DocType")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("doc_type");
+
+                    b.Property<string>("DocTypeBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("doc_type_by");
+
                     b.PrimitiveCollection<string[]>("ExtractWarnings")
                         .IsRequired()
                         .HasColumnType("text[]")

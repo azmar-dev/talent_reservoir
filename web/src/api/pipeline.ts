@@ -6,7 +6,7 @@ export type PipelineAttachmentRow = Schemas["PipelineAttachmentRow"];
 export type FailedJobRow = Schemas["FailedJobRow"];
 
 /** Attachment states shown on Admin → Pipeline, in pipeline order (doc 01 §3). */
-export const ATTACHMENT_STATUSES = ["Pending", "Downloaded", "Scanned", "Extracted", "Resolved", "Rejected", "Infected", "Failed"] as const;
+export const ATTACHMENT_STATUSES = ["Pending", "Downloaded", "Scanned", "Extracted", "Resolved", "Ignored", "Rejected", "Infected", "Failed"] as const;
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
 export const PIPELINE_STAGES = [

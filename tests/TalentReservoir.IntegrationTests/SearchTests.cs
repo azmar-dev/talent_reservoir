@@ -93,7 +93,7 @@ public sealed class SearchTests : IClassFixture<MeiliFixture>, IDisposable
         var document = new CvDocument
         {
             Id = Guid.CreateVersion7(), FileSha256 = sha, SanitizedPdfSha256 = sha, TextSha256 = RandomNumberGenerator.GetBytes(32),
-            TextNormalizedSha256 = RandomNumberGenerator.GetBytes(32), Kind = "pdf", PageCount = 1, PagesProcessed = 1, TextContent = p.Text, CreatedAt = now,
+            TextNormalizedSha256 = RandomNumberGenerator.GetBytes(32), Kind = "pdf", PageCount = 1, PagesProcessed = 1, TextContent = p.Text, CreatedAt = now, DocType = DocumentType.Cv,
         };
         db.CvDocuments.Add(document);
         await db.SaveChangesAsync();

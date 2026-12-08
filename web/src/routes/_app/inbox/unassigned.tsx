@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   acceptSuggestions,
@@ -23,7 +23,7 @@ import { ShortDate } from "@/components/candidate-bits";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { HelpButton } from "@/help/help-button";
 import { Table, Td, Th } from "@/components/ui/table";
 
@@ -33,12 +33,20 @@ type JobOption = { id: string; title: string; code: string };
  * Doc 08 /inbox/unassigned: CVs whose email named no job. A Recruiter or Admin assigns them one by one or in bulk,
  * and accepts the backlog AI's suggestions (doc 03 §7). Historical mail is marked and can be filtered.
  */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 export const Route = createFileRoute("/_app/inbox/unassigned")({
-  validateSearch: (s: Record<string, unknown>): { filter?: InboxFilter; page?: number; sort?: InboxSort; dir?: SortDir } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { filter?: InboxFilter; page?: number; sort?: InboxSort; dir?: SortDir; q?: string; source?: string; from?: string; to?: string } => ({
     filter: INBOX_FILTERS.includes(s.filter as InboxFilter) && s.filter !== "All" ? (s.filter as InboxFilter) : undefined,
     page: typeof s.page === "number" && Number.isInteger(s.page) && s.page > 1 && s.page < 10_000 ? s.page : undefined,
     sort: INBOX_SORTS.includes(s.sort as InboxSort) ? (s.sort as InboxSort) : undefined,
     dir: s.dir === "asc" || s.dir === "desc" ? s.dir : undefined,
+    q: typeof s.q === "string" && s.q.trim() && s.q.length <= 200 ? s.q : undefined,
+    source: typeof s.source === "string" && /^[0-9a-f-]{36}$/i.test(s.source) ? s.source : undefined,
+    from: typeof s.from === "string" && ISO_DAY.test(s.from) ? s.from : undefined,
+    to: typeof s.to === "string" && ISO_DAY.test(s.to) ? s.to : undefined,
   }),
   beforeLoad: ({ context }) => {
     if (context.me.role !== "Admin" && context.me.role !== "Recruiter") throw redirect({ to: "/" });
@@ -48,7 +56,18 @@ export const Route = createFileRoute("/_app/inbox/unassigned")({
 
 function InboxPage() {
   const { t } = useTranslation();
-  const { filter = "All", page = 1, sort: sortBy, dir } = Route.useSearch();
+  const { filter = "All", page = 1, sort: sortBy, dir, q, source, from, to } = Route.useSearch();
+  const [text, setText] = useState(q ?? "");
+  // Typing narrows the list after a short pause; the address keeps it, so paging and reloading keep it too.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if ((q ?? "") !== text.trim()) void navigate({ search: (s) => ({ ...s, q: text.trim() || undefined, page: undefined }), replace: true });
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const narrowed = Boolean(q || source || from || to);
+  const setNarrow = (patch: { source?: string; from?: string; to?: string }) =>
+    void navigate({ search: (s) => ({ ...s, ...patch, page: undefined }), replace: true });
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
   // In the address, so paging and reloading keep it; a new tab starts from that tab's own order.
@@ -58,7 +77,7 @@ function InboxPage() {
     void navigate({ search: (s) => ({ ...s, sort: next.by, dir: next.dir, page: undefined }) });
   };
   const header = (column: InboxSort, label: string, hint?: string) => <SortableTh column={column} label={label} hint={hint} sort={sort} onSort={onSort} />;
-  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE, sort));
+  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE, sort, { q, source, from, to }));
   const jobsList = useQuery(jobsQuery(undefined, ""));
   // Open, closed and legacy jobs can take a CV; drafts and archived jobs cannot.
   const jobs = useMemo<JobOption[]>(() => (jobsList.data ?? []).filter((j) => j.status !== "Archived" && j.status !== "Draft"), [jobsList.data]);
@@ -110,6 +129,52 @@ function InboxPage() {
         ))}
         <HelpButton topic="inbox.filters" label={t("inbox.filterLabel")} className="ms-1" />
       </nav>
+      <div className="flex flex-wrap items-end gap-2" data-testid="inbox-narrow">
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("inbox.search")}
+          <Input
+            type="search"
+            className="h-8 w-64"
+            value={text}
+            maxLength={200}
+            placeholder={t("inbox.searchPlaceholder")}
+            onChange={(e) => setText(e.target.value)}
+            data-testid="inbox-search"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("inbox.mailbox")}
+          <Select className="h-8 w-52" value={source ?? ""} onChange={(e) => setNarrow({ source: e.target.value || undefined })} data-testid="inbox-source">
+            <option value="">{t("inbox.allMailboxes")}</option>
+            {(inbox.data?.sources ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("inbox.from")}
+          <Input type="date" className="h-8 w-40" value={from ?? ""} max={to} onChange={(e) => setNarrow({ from: e.target.value || undefined })} data-testid="inbox-from" />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("inbox.to")}
+          <Input type="date" className="h-8 w-40" value={to ?? ""} min={from} onChange={(e) => setNarrow({ to: e.target.value || undefined })} data-testid="inbox-to" />
+        </label>
+        {narrowed && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setText("");
+              void navigate({ search: (s) => ({ ...s, q: undefined, source: undefined, from: undefined, to: undefined, page: undefined }), replace: true });
+            }}
+          >
+            {t("inbox.clearNarrow")}
+          </Button>
+        )}
+        <HelpButton topic="inbox.search" label={t("inbox.search")} className="mb-1" />
+      </div>
       {inbox.isError && <Alert>{t("common.error")}</Alert>}
       {inbox.data && rows.length === 0 && (
         <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("inbox.empty")}</p>

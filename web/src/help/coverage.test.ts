@@ -20,7 +20,7 @@ function sourceFiles(dir: string): string[] {
 
 /** Topics built from a template literal, with every value the template can take. */
 const TEMPLATES: Record<string, string[]> = {
-  "candidate.tab-${tab}": ["overview", "cv", "applications", "emails", "notes", "activity"].map((x) => `candidate.tab-${x}`),
+  "candidate.tab-${tab}": ["overview", "cv", "documents", "applications", "emails", "notes", "activity"].map((x) => `candidate.tab-${x}`),
   'job.criterion-${name === "value" ? kind : name}': ["kind", "skill", "certification", "language", "min", "minLevel", "fields", "text", "importance", "weight"].map(
     (x) => `job.criterion-${x}`,
   ),

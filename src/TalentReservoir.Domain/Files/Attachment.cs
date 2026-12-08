@@ -13,6 +13,7 @@ public enum AttachmentStatus
     Rejected,    // a definite refusal: see RejectReason (terminal)
     Infected,    // ClamAV found malware; bytes stay in quarantine, never served (terminal)
     Failed,      // retries exhausted; an admin can retry
+    Ignored,     // not a CV, and the email has no CV to attach it to (ADR 0027; terminal)
 }
 
 /// <summary>Stable codes for <see cref="Attachment.RejectReason"/> (doc 03 §2), shared with the extractor.</summary>
@@ -27,6 +28,12 @@ public static class RejectReasons
 
     /// <summary>ClamAV signature recorded on a file that could not be scanned because it needs a password (ADR 0010).</summary>
     public const string NotScannableSignature = "NotScannable.Encrypted";
+
+    /// <summary>Set by us, not the extractor: a document that is not a CV, in an email with no CV (ADR 0027).</summary>
+    public const string NotCv = "NotCv";
+
+    /// <summary>Set by us: a letter or certificate whose email's CV is under an identity conflict; placed again by hand (ADR 0027).</summary>
+    public const string CvDisputed = "CvDisputed";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
         { UnsupportedType, MacroEnabled, Encrypted, Corrupt, TooLarge, Empty };

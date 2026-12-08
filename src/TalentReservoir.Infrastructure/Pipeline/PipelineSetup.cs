@@ -37,6 +37,7 @@ public static class PipelineSetup
         services.AddScoped<IPipelineStage, AttachmentScanStage>();
         services.AddScoped<IPipelineStage, AttachmentExtractStage>();
         services.AddScoped<IPipelineStage, AttachmentResolveStage>();
+        services.AddScoped<IPipelineStage, DocumentClassifyStage>();
         services.AddScoped<IPipelineStage, DocumentLlmExtractStage>();
         services.AddCandidates();
         services.AddScoped<IPipelineStage, CandidateProfileStage>();

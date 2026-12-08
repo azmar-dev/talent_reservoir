@@ -15,6 +15,18 @@ To sort the list, click a column heading (Candidate, Subject, Received, or Assig
 | **New mail** | CVs that arrived after the mailbox was connected. |
 | **AI suggestions** | CVs for which the AI suggested a job that you have not accepted yet. |
 
+## Search and filters {#search}
+
+Narrow the list with any of these; they combine with the tabs above, and the page address keeps them, so you can bookmark or share a view.
+
+| Filter | Finds |
+|---|---|
+| **Search** | Text in the candidate's name or code (C-000123), headline, email, the sender's name or address, or the email subject. Typing filters as you go. |
+| **Mailbox** | CVs received through one mailbox. |
+| **Received from / to** | CVs received on or between these days (UTC). |
+
+**Clear** removes all of them.
+
 ## Assigning a CV and AI suggestions {#assign}
 
 For one CV: choose the job in its row and click **Assign**. Only open, closed and legacy jobs are offered.

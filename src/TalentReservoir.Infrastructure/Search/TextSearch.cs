@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TalentReservoir.Domain.Files;
 using NpgsqlTypes;
 using TalentReservoir.Infrastructure.Persistence;
 
@@ -72,7 +73,7 @@ public sealed class TextSearch(AppDbContext db)
         if (contains)
         {
             var pattern = "%" + Like(text) + "%";
-            var docs = db.CvDocuments.AsNoTracking().Where(d => d.CandidateId != null && EF.Functions.ILike(d.TextContent, pattern, "\\"));
+            var docs = db.CvDocuments.AsNoTracking().Where(d => d.CandidateId != null && d.DocType != DocumentType.Business && EF.Functions.ILike(d.TextContent, pattern, "\\"));
             page = (await candidates.Where(c => docs.Any(d => d.CandidateId == c.Id))
                     .OrderByDescending(c => c.LastSeenAt).ThenBy(c => c.Id).Skip(skip).Take(take)
                     .Select(c => new { c.Id, c.Code, c.FullName, c.Headline }).ToListAsync(ct))
@@ -81,7 +82,7 @@ public sealed class TextSearch(AppDbContext db)
         else
         {
             var ranked = from d in db.CvDocuments.AsNoTracking()
-                         where d.CandidateId != null && EF.Property<NpgsqlTsVector>(d, SearchVectorProperty).Matches(EF.Functions.PhraseToTsQuery("english", text))
+                         where d.CandidateId != null && d.DocType != DocumentType.Business && EF.Property<NpgsqlTsVector>(d, SearchVectorProperty).Matches(EF.Functions.PhraseToTsQuery("english", text))
                          group d by d.CandidateId into g
                          select new { CandidateId = g.Key!.Value, Rank = g.Max(d => EF.Property<NpgsqlTsVector>(d, SearchVectorProperty).Rank(EF.Functions.PhraseToTsQuery("english", text))) };
             page = (await (from r in ranked
@@ -101,14 +102,14 @@ public sealed class TextSearch(AppDbContext db)
             {
                 var pattern = "%" + Like(text) + "%";
                 var rows = await db.CvDocuments.AsNoTracking()
-                    .Where(d => d.CandidateId != null && ids.Contains(d.CandidateId.Value) && EF.Functions.ILike(d.TextContent, pattern, "\\"))
+                    .Where(d => d.CandidateId != null && d.DocType != DocumentType.Business && ids.Contains(d.CandidateId.Value) && EF.Functions.ILike(d.TextContent, pattern, "\\"))
                     .Select(d => new { CandidateId = d.CandidateId!.Value, Text = d.TextContent.Substring(0, MaxTextChars) }).ToListAsync(ct);
                 foreach (var row in rows) snippets.TryAdd(row.CandidateId, Around(CandidateSearch.WithoutMarkers(row.Text), text));
             }
             else
             {
                 var rows = await db.CvDocuments.AsNoTracking()
-                    .Where(d => d.CandidateId != null && ids.Contains(d.CandidateId.Value)
+                    .Where(d => d.CandidateId != null && d.DocType != DocumentType.Business && ids.Contains(d.CandidateId.Value)
                         && EF.Property<NpgsqlTsVector>(d, SearchVectorProperty).Matches(EF.Functions.PhraseToTsQuery("english", text)))
                     .Select(d => new
                     {

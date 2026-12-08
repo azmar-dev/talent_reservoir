@@ -154,6 +154,7 @@ cv_document_files                       -- extra files whose normalized text equ
   unique (org_id, file_sha256)
 
 cv_documents                            -- one per distinct CV file that passed scanning
+  -- as built (ADR 0027): doc_type varchar(12) (Unclassified|Cv|Supporting|Business), doc_type_by varchar(120) ('rules' | 'ai:<model>'); extraction_status adds Skipped (non-CVs); attachments.status adds Ignored (reject_reason NotCv)
   id, org_id, candidate_id null, file_sha256 unique per org,
   sanitized_pdf_sha256, text_sha256, text_normalized_sha256,
   page_count, language, ocr_used bool,

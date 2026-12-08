@@ -67,6 +67,7 @@ Every attachment and where it is. Choose a state in **Show**:
 | **Scanned clean** | Passed the scan, waiting for text extraction. |
 | **Extracted** | Text and safe PDF made, waiting to be matched to a candidate. |
 | **Added to the reservoir** | Done: part of a candidate's profile. |
+| **Set aside** | Read, but not a CV and not placed on anyone; see below. |
 | **Rejected** | Not processed, with the reason below. |
 | **Infected** / **Infected, not acknowledged** | Flagged by the virus scanner. |
 | **Failed** | A step failed 6 times; see *Failed steps*. |
@@ -81,3 +82,10 @@ Reasons a file is rejected:
 | **Damaged file** | The file is broken or incomplete. |
 | **Larger than 25 MB** | Ask for a smaller file. |
 | **Empty file** | The attachment has no content. |
+
+Files **set aside** (Help → Candidate → *Other documents* explains the document type check):
+
+| Reason | What to do |
+|---|---|
+| **Not a CV (no CV in the same email)** | A quotation, company profile or letter sent on its own. If it is in fact a CV, choose **Treat as CV**: it is read in full and becomes a candidate. Your choice is recorded in the audit log. |
+| **Held back: the CV in this email is under an identity conflict** | A certificate or letter whose email's CV matched someone else's contact details. Settle the conflict first (Candidates → Conflicts), then choose **Place again**. |

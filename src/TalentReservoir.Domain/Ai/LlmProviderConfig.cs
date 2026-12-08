@@ -107,5 +107,8 @@ public static class LlmPurposes
     /// <summary>"Write with AI" on the job form. Without its own route, the post writing route serves it.</summary>
     public const string JobWriting = "job_writing";
 
-    public static readonly IReadOnlyList<string> All = [Extraction, Scoring, Attribution, PostWriting, JobWriting];
+    /// <summary>"Is this a CV?" for each attachment (ADR 0027). Without its own route, the extraction route serves it.</summary>
+    public const string Classification = "classification";
+
+    public static readonly IReadOnlyList<string> All = [Extraction, Classification, Scoring, Attribution, PostWriting, JobWriting];
 }

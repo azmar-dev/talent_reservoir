@@ -2638,6 +2638,68 @@
         }
       }
     },
+    "/api/admin/pipeline/attachments/{id}/treat-as-cv": {
+      "post": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "TreatAttachmentAsCv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineAttachmentRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/pipeline/attachments/{id}/place-again": {
+      "post": {
+        "tags": [
+          "Pipeline"
+        ],
+        "operationId": "PlaceAttachmentAgain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineAttachmentRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/pipeline/attachments/{id}/acknowledge": {
       "post": {
         "tags": [
@@ -4250,6 +4312,37 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/SortDirection"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -8408,7 +8501,9 @@
           "ocrUsed",
           "isPrimary",
           "file",
-          "extractionStatus"
+          "extractionStatus",
+          "docType",
+          "fileName"
         ],
         "type": "object",
         "properties": {
@@ -8442,6 +8537,15 @@
           },
           "extractionStatus": {
             "type": "string"
+          },
+          "docType": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9181,7 +9285,8 @@
       "InboxPage": {
         "required": [
           "rows",
-          "total"
+          "total",
+          "sources"
         ],
         "type": "object",
         "properties": {
@@ -9198,6 +9303,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxSource"
+            }
           }
         }
       },
@@ -9305,6 +9416,22 @@
           "Confidence",
           null
         ]
+      },
+      "InboxSource": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "InviteCreated": {
         "required": [

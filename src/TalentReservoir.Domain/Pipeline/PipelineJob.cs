@@ -22,6 +22,9 @@ public static class PipelineKinds
     /// <summary>Dedup and candidate resolution, then the application (entity: attachment, doc 03 §5).</summary>
     public const string AttachmentResolve = "attachment.resolve";
 
+    /// <summary>CV, supporting or business document: local rules, then a quick AI check (ADR 0027).</summary>
+    public const string DocumentClassify = "document.classify";
+
     /// <summary>LLM extraction of a new document (entity: cv document, doc 04 §4). Waits while no provider is configured.</summary>
     public const string DocumentLlmExtract = "document.llm_extract";
 
@@ -70,7 +73,7 @@ public static class PipelineKinds
 
     public static readonly IReadOnlyList<string> All =
     [
-        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract,
+        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, DocumentClassify, AttachmentResolve, DocumentLlmExtract,
         CandidateProfile, ApplicationScore, JobRescore, LlmProviderTest, SearchReindex, SearchRebuildAll, ApplicationAttribute,
         SocialConnect, SocialCheck, PostWrite, PostRender, PostPublish, ErasureFiles, JobTextDraft, CardPreview,
     ];
@@ -81,7 +84,7 @@ public static class PipelineKinds
     /// </summary>
     public static readonly IReadOnlySet<string> BacklogHeld = new HashSet<string>(StringComparer.Ordinal)
     {
-        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentLlmExtract, ApplicationAttribute,
+        MessageAttachments, AttachmentFetch, AttachmentScan, AttachmentExtract, AttachmentResolve, DocumentClassify, DocumentLlmExtract, ApplicationAttribute,
     };
 }
 

@@ -164,6 +164,7 @@ Which provider does each job. Work for a purpose with no provider waits (nothing
 | Purpose | What it does |
 |---|---|
 | **CV extraction** | Reads each CV once into a structured profile. Most of the cost. |
+| **Document type check** | A short check on the start of each attachment: is it a CV, a supporting document (certificate, letter, ID) or a business document (quotation, company profile)? Only CVs make candidates. Contact details are removed first. Without its own route, the CV extraction provider is used; without any provider, local rules decide. Very cheap. |
 | **Job fit scoring** | Scores an application against the job's rubric, with evidence per criterion. |
 | **Job attribution** | Suggests which job a historical email was for (Backlog page). |
 | **Job post writing** | Drafts Facebook and LinkedIn posts from the job's fields on the job's Publish tab. It never sees the careers email; without a provider, a fixed template is used. |

@@ -20,7 +20,9 @@ public sealed record EducationRow(string Level, string? Degree, string? Field, s
 public sealed record LanguageRow(string Language, string Proficiency, string Source);
 public sealed record CertificationRow(string Name, string? Issuer, int? Year, string Source);
 /// <summary>A CV version. <c>File</c> is Available, Archived or Purged (doc 03 §8: purged files keep their data).</summary>
-public sealed record DocumentRow(Guid Id, DateTimeOffset CreatedAt, string Kind, int PageCount, bool OcrUsed, bool IsPrimary, string File, string ExtractionStatus);
+/// <summary>DocType: Cv, Supporting or Business (ADR 0027); the candidate page shows non-CVs under Other documents.</summary>
+public sealed record DocumentRow(Guid Id, DateTimeOffset CreatedAt, string Kind, int PageCount, bool OcrUsed, bool IsPrimary, string File, string ExtractionStatus,
+    string DocType, string? FileName);
 
 public sealed record CandidateDetail(
     Guid Id, string Code, string? FullName, string? Headline, string? LocationCity, string? LocationCountry, decimal? YearsExperience,
@@ -49,7 +51,16 @@ public enum InboxFilter { All, Backlog, Live, Suggested }
 /// <summary>What the unassigned inbox can be sorted by. Default: Received, or Confidence on the Suggested tab.</summary>
 public enum InboxSort { Received, Candidate, Subject, Confidence }
 
-public sealed record InboxPage(List<InboxRow> Rows, int Total);
+/// <summary>Sources: the mailboxes (id and name only), for the mailbox filter.</summary>
+public sealed record InboxPage(List<InboxRow> Rows, int Total, List<InboxSource> Sources);
+
+public sealed record InboxSource(Guid Id, string Name);
+
+/// <summary>Narrows the unassigned inbox: text in the name, code, headline, email, sender or subject; one mailbox; a received-date range.</summary>
+public sealed record InboxQuery(string? Text = null, Guid? SourceId = null, DateOnly? From = null, DateOnly? To = null)
+{
+    public const int MaxText = 200;
+}
 
 public sealed record BulkResult(int Assigned, int Skipped);
 
@@ -113,7 +124,11 @@ public sealed class CandidateWorkspace(
             : await VisibleApplications(id, scope).Select(a => a.DocumentId).Distinct().ToListAsync(ct);
         var documents = await db.CvDocuments.AsNoTracking().Where(d => documentIds.Contains(d.Id))
             .GroupJoin(db.StoredFiles, d => d.SanitizedPdfSha256, f => f.Sha256, (d, f) => new { d, f })
-            .SelectMany(x => x.f.DefaultIfEmpty(), (x, f) => new { x.d.Id, x.d.CreatedAt, x.d.Kind, x.d.PageCount, x.d.OcrUsed, x.d.ExtractionStatus, Tier = f == null ? (StorageTier?)null : f.Tier })
+            .SelectMany(x => x.f.DefaultIfEmpty(), (x, f) => new
+            {
+                x.d.Id, x.d.CreatedAt, x.d.Kind, x.d.PageCount, x.d.OcrUsed, x.d.ExtractionStatus, x.d.DocType, Tier = f == null ? (StorageTier?)null : f.Tier,
+                FileName = db.Attachments.Where(a => a.DocumentId == x.d.Id).OrderBy(a => a.CreatedAt).Select(a => a.FileName).FirstOrDefault(),
+            })
             .OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
 
         // A HiringManager sees how often the person applied to their jobs only, and no staff tags (ADR 0014).
@@ -130,7 +145,8 @@ public sealed class CandidateWorkspace(
             c.HighestEducationLevel?.ToString(), c.Status.ToString(), tags, times, firstSeen, lastSeen,
             scope is null ? c.GeneralQualityScore : null, c.MergedIntoId, c.ManualFields, CanEdit: scope is null && c.MergedIntoId is null,
             contacts, [.. skillRows.Select(s => new CandidateSkillRow(s.SkillId, s.Name, s.Years, s.Source.ToString()))], experience, education, languages, certifications,
-            [.. documents.Select(d => new DocumentRow(d.Id, d.CreatedAt, d.Kind, d.PageCount, d.OcrUsed, d.Id == c.PrimaryDocumentId, FileState(d.Tier), d.ExtractionStatus.ToString()))]);
+            [.. documents.Select(d => new DocumentRow(d.Id, d.CreatedAt, d.Kind, d.PageCount, d.OcrUsed, d.Id == c.PrimaryDocumentId, FileState(d.Tier), d.ExtractionStatus.ToString(),
+                d.DocType == DocumentType.Unclassified ? nameof(DocumentType.Cv) : d.DocType.ToString(), d.FileName))]);
     }
 
     public static string FileState(StorageTier? tier) => tier switch
@@ -482,11 +498,26 @@ public sealed class CandidateWorkspace(
     }
 
     public async Task<InboxPage> InboxAsync(InboxFilter filter, int offset, CancellationToken ct,
-        InboxSort? sort = null, SortDirection direction = SortDirection.Desc)
+        InboxSort? sort = null, SortDirection direction = SortDirection.Desc, InboxQuery? narrow = null)
     {
         var query = db.Applications.AsNoTracking().Where(a => a.JobId == null)
             .Join(db.Candidates.Where(c => c.MergedIntoId == null), a => a.CandidateId, c => c.Id, (a, c) => new { a, c })
-            .Join(db.MailMessages, x => x.a.MessageId, m => m.Id, (x, m) => new { x.a, x.c, m.Subject, m.IsBacklog });
+            .Join(db.MailMessages, x => x.a.MessageId, m => m.Id, (x, m) => new { x.a, x.c, m.Subject, m.IsBacklog, m.FromAddress, m.FromName });
+        if (narrow is not null)
+        {
+            if (narrow.SourceId is { } source) query = query.Where(x => x.a.SourceId == source);
+            var tz = TimeSpan.Zero; // dates are UTC days, as the list shows received times
+            if (narrow.From is { } from) { var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), tz); query = query.Where(x => x.a.ReceivedAt >= start); }
+            if (narrow.To is { } to) { var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), tz); query = query.Where(x => x.a.ReceivedAt < end); }
+            if (!string.IsNullOrWhiteSpace(narrow.Text))
+            {
+                var pattern = "%" + Search.TextSearch.Like(narrow.Text.Trim()) + "%";
+                query = query.Where(x => EF.Functions.ILike(x.c.FullName ?? "", pattern, "\\") || EF.Functions.ILike(x.c.Code, pattern, "\\")
+                    || EF.Functions.ILike(x.c.Headline ?? "", pattern, "\\") || EF.Functions.ILike(x.c.PrimaryEmail ?? "", pattern, "\\")
+                    || EF.Functions.ILike(x.Subject ?? "", pattern, "\\") || EF.Functions.ILike(x.FromAddress ?? "", pattern, "\\")
+                    || EF.Functions.ILike(x.FromName ?? "", pattern, "\\"));
+            }
+        }
         query = filter switch
         {
             InboxFilter.Backlog => query.Where(x => x.IsBacklog),
@@ -513,7 +544,8 @@ public sealed class CandidateWorkspace(
                 y.x.Source, y.x.Subject, db.ApplicationMessages.Count(m => m.ApplicationId == y.x.a.Id), y.x.IsBacklog,
                 y.x.a.SuggestedJobId, j == null ? null : j.Title, y.x.a.SuggestedJobId == null ? null : y.x.a.AttributionConfidence, y.x.a.AttributionReason))
             .ToListAsync(ct);
-        return new InboxPage(rows, total);
+        var sources = await db.MailSources.AsNoTracking().OrderBy(s => s.Name).Select(s => new InboxSource(s.Id, s.Name)).ToListAsync(ct);
+        return new InboxPage(rows, total, sources);
     }
 
     public const int MaxBulk = 500;

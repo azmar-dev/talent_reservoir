@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TalentReservoir.Application.Abstractions;
 using TalentReservoir.Application.Llm;
 using TalentReservoir.Application.Mail;
+using TalentReservoir.Domain.Ai;
 using TalentReservoir.Domain.Candidates;
 using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Jobs;
@@ -235,7 +236,7 @@ public sealed partial class CandidateTests : IDisposable
         var documents = await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().OrderBy(d => d.CreatedAt).ToListAsync());
         Assert.Equal(2, documents.Count);
         Assert.Equal(documents[1].Id, candidate.PrimaryDocumentId); // the newer version
-        Assert.Equal(2, _llm.Requests.Count); // changed content: extracted again
+        Assert.Equal(2, _llm.Requests.Count(r => r.Purpose == LlmPurpose.Extraction)); // changed content: extracted again
         Assert.Equal(2, candidate.TimesReceived);
     }
 
@@ -253,7 +254,8 @@ public sealed partial class CandidateTests : IDisposable
         var document = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync()));
         Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocumentFiles.AsNoTracking().Where(f => f.DocumentId == document.Id).ToListAsync()));
         Assert.Equal(2, _extractor.Calls);
-        Assert.Single(_llm.Requests);
+        Assert.Single(_llm.Requests, r => r.Purpose == LlmPurpose.Extraction);
+        Assert.Single(_llm.Requests, r => r.Purpose == LlmPurpose.Classification); // the type belongs to the document, checked once
         // A third copy of the second file is an exact-file match through cv_document_files: no extraction at all.
         await ReceiveAsync(org, Pdf(text, "exported by tool B"));
         await DrainAsync();
@@ -323,25 +325,175 @@ public sealed partial class CandidateTests : IDisposable
     }
 
     [Fact]
-    public async Task Short_texts_are_never_matched_by_text_so_images_without_text_stay_apart()
+    public async Task Short_texts_are_never_matched_by_text_and_images_without_text_make_no_candidate()
     {
         var org = await OrgAsync();
         await ReceiveAsync(org, Pdf("scan one"));
         await ReceiveAsync(org, Pdf("scan one", "another file"));
         await DrainAsync();
-        Assert.Equal(2, (await CandidatesAsync(org)).Count);
-        Assert.Equal(2, await InOrgAsync(org.Id, (db, _) => db.CvDocuments.CountAsync()));
+        Assert.Empty(await CandidatesAsync(org)); // nothing readable: not taken for a CV (ADR 0027)
+        Assert.Equal(2, await InOrgAsync(org.Id, (db, _) => db.CvDocuments.CountAsync())); // and not matched to each other by text
+        Assert.Equal(0, _llm.Requests.Count(r => r.Purpose == LlmPurpose.Classification)); // no text to check
     }
 
+    // ---- document types (ADR 0027) ---------------------------------------------------------------------
+
+    private const string Certificate = "CERTIFICATE OF ATTENDANCE\nThis is to certify that the bearer has successfully completed the training course on site safety. ";
+    private const string Recommendation = "To whom it may concern\nThis letter of recommendation confirms our former accountant. Contact the referee: referee@example.test +964 750 111 2233\n";
+    private const string Quotation = "QUOTATION\nQuote No: 1042\nItem Qty Unit Price Total\nPumps 4 1200 4800\nGrand total 4800\nPayment terms: 30 days\nBank details: IBAN\n";
+
+    /// <summary>The fake AI agrees with the words in the text, as a real check would.</summary>
+    private static string TypeOf(LlmJsonRequest r) =>
+        r.Input.Contains("QUOTATION", StringComparison.Ordinal) || r.Input.Contains("COMPANY PROFILE", StringComparison.Ordinal) ? "business"
+        : r.Input.Contains("CERTIFICATE", StringComparison.Ordinal) || r.Input.Contains("To whom it may concern", StringComparison.Ordinal) ? "supporting" : "cv";
+
     [Fact]
-    public async Task Two_attachments_of_one_email_belong_to_one_candidate()
+    public async Task A_cv_with_its_certificates_and_letters_is_one_person_with_other_documents()
     {
         var org = await OrgAsync();
-        var message = await ReceiveAsync(org, Pdf(CvText(40, "Jo Sender\njo.sender@example.test\n")), more: [Pdf(CvText(41, "Cover letter\n"))]);
+        _llm.Type = TypeOf;
+        var message = await ReceiveAsync(org, Pdf(CvText(40, "Jo Sender\njo.sender@example.test\nWork experience\nEducation\nSkills\n")),
+            more: [Pdf(Certificate + CvText(41)), Pdf(Recommendation + CvText(42)), Pdf(Certificate + CvText(43))]);
         await DrainAsync();
         var candidate = Assert.Single(await CandidatesAsync(org));
         Assert.Equal(1, candidate.TimesReceived);
-        Assert.Equal(2, await InOrgAsync(org.Id, (db, _) => db.Applications.CountAsync(a => a.MessageId == message)));
+        var documents = await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().Where(d => d.CandidateId == candidate.Id).ToListAsync());
+        Assert.Equal(4, documents.Count);
+        var cv = Assert.Single(documents, d => d.DocType == DocumentType.Cv);
+        Assert.Equal(cv.Id, candidate.PrimaryDocumentId);
+        Assert.Equal(3, documents.Count(d => d.DocType == DocumentType.Supporting));
+        Assert.All(documents.Where(d => d.DocType != DocumentType.Cv), d => Assert.Equal(ExtractionStatus.Skipped, d.ExtractionStatus)); // no full AI reading
+        // Only the CV makes an application; the referee's contacts in the letter are nobody's identity.
+        Assert.Equal(1, await InOrgAsync(org.Id, (db, _) => db.Applications.CountAsync(a => a.MessageId == message)));
+        var identifiers = await InOrgAsync(org.Id, (db, _) => db.CandidateIdentifiers.AsNoTracking().Select(i => i.ValueNormalized).ToListAsync());
+        Assert.DoesNotContain("referee@example.test", identifiers);
+        Assert.Equal(4, _llm.Requests.Count(r => r.SchemaName == "doc_type.v1")); // one quick check per document
+        Assert.Equal(1, _llm.Requests.Count(r => r.SchemaName == "cv_extraction.v1"));
+
+        // The candidate page lists them; the CV tab shows the CV, the others go to Other documents.
+        var detail = await InOrgAsync(org.Id, (_, sp) => sp.GetRequiredService<Infrastructure.Candidates.CandidateWorkspace>().GetAsync(candidate.Id, null, default));
+        Assert.Equal(3, detail!.Documents.Count(d => d.DocType == "Supporting"));
+    }
+
+    [Fact]
+    public async Task An_email_with_no_cv_makes_no_candidate()
+    {
+        var org = await OrgAsync();
+        _llm.Type = TypeOf;
+        var message = await ReceiveAsync(org, Pdf(Quotation + CvText(44)), more: [Pdf("COMPANY PROFILE\nOur services\nOur clients\n" + CvText(45))]);
+        await DrainAsync();
+        Assert.Empty(await CandidatesAsync(org));
+        var attachments = await InOrgAsync(org.Id, (db, _) => db.Attachments.AsNoTracking().Where(a => a.MessageId == message).ToListAsync());
+        Assert.All(attachments, a => Assert.Equal((AttachmentStatus.Ignored, RejectReasons.NotCv), (a.Status, a.RejectReason)));
+        Assert.Equal(0, _llm.Requests.Count(r => r.SchemaName == "cv_extraction.v1"));
+    }
+
+    [Fact]
+    public async Task The_ai_check_overrules_the_local_rules()
+    {
+        var org = await OrgAsync();
+        _llm.Type = _ => "business"; // the rules see a long text with no signal and guess CV
+        await ReceiveAsync(org, Pdf(CvText(46)));
+        await DrainAsync();
+        Assert.Empty(await CandidatesAsync(org));
+        var doc = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync()));
+        Assert.Equal((DocumentType.Business, "ai:fake-model"), (doc.DocType, doc.DocTypeBy));
+    }
+
+    [Fact]
+    public async Task Without_an_ai_provider_the_local_rules_decide()
+    {
+        var org = await OrgAsync();
+        _router.Off = true;
+        await ReceiveAsync(org, Pdf(CvText(47, "Work experience\nEducation\nSkills\nLanguages\n")), more: [Pdf(Quotation + CvText(48))]);
+        await DrainAsync();
+        var candidate = Assert.Single(await CandidatesAsync(org));
+        var docs = await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync());
+        Assert.Equal([(DocumentType.Business, "rules"), (DocumentType.Cv, "rules")], docs.Select(d => (d.DocType, d.DocTypeBy!)).OrderBy(x => x.DocType.ToString()).ToList());
+        Assert.All(docs, d => Assert.Equal(candidate.Id, d.CandidateId)); // the quotation came with a CV: it is one of the person's other documents
+    }
+
+    [Fact]
+    public async Task A_provider_that_may_train_is_never_asked_the_type()
+    {
+        var org = await OrgAsync();
+        _llm.DataPolicy = LlmDataPolicy.TrainingAllowed;
+        _llm.Type = TypeOf;
+        await ReceiveAsync(org, Pdf(Recommendation + "Mr Karwan Omer worked with us. " + CvText(53)));
+        await DrainAsync();
+        Assert.Equal(0, _llm.Requests.Count(r => r.Purpose == LlmPurpose.Classification)); // letters are full of names (review M1)
+        var doc = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync()));
+        Assert.Equal((DocumentType.Supporting, "rules"), (doc.DocType, doc.DocTypeBy));
+    }
+
+    [Fact]
+    public async Task An_admin_overrules_the_check_and_a_set_aside_file_becomes_a_candidate()
+    {
+        var org = await OrgAsync();
+        _llm.Type = _ => "business"; // a wrong answer
+        var message = await ReceiveAsync(org, Pdf(CvText(54, "Dana Four\ndana.four@example.test\n")));
+        await DrainAsync();
+        Assert.Empty(await CandidatesAsync(org));
+        var attachment = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.Attachments.AsNoTracking().Where(a => a.MessageId == message).ToListAsync()));
+
+        var recruiter = await _api.CreateUserAsync(org.Id, Roles.Recruiter);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.Client.PostAsync($"/api/admin/pipeline/attachments/{attachment.Id}/treat-as-cv", new { })).StatusCode);
+        var admin = await _api.CreateUserAsync(org.Id, Roles.Admin);
+        var row = await admin.Client.PostJsonAsync($"/api/admin/pipeline/attachments/{attachment.Id}/treat-as-cv", new { });
+        Assert.Equal("Extracted", row.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.Client.PostAsync($"/api/admin/pipeline/attachments/{attachment.Id}/treat-as-cv", new { })).StatusCode);
+        await DrainAsync();
+
+        var candidate = Assert.Single(await CandidatesAsync(org));
+        Assert.Equal("dana.four@example.test", candidate.PrimaryEmail);
+        var doc = Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().ToListAsync()));
+        Assert.Equal(DocumentType.Cv, doc.DocType);
+        Assert.StartsWith("user:", doc.DocTypeBy, StringComparison.Ordinal);
+        Assert.Equal(ExtractionStatus.Done, doc.ExtractionStatus);
+        Assert.Equal(1, await InOrgAsync(org.Id, (db, _) => db.AuditLog.CountAsync(e => e.Action == AuditActions.DocumentTreatedAsCv)));
+    }
+
+    [Fact]
+    public async Task Letters_with_a_disputed_cv_are_held_back_until_placed_again()
+    {
+        var org = await OrgAsync(phoneRegion: "GB");
+        _llm.Type = TypeOf;
+        await ReceiveAsync(org, Pdf(CvText(55, "Alex One\nalex.one@example.test\n")));
+        await ReceiveAsync(org, Pdf(CvText(56, "Blair Two\n+44 161 496 0123\n")));
+        await DrainAsync();
+        // A CV with one person's email and another's phone, plus a letter: the letter is not slipped onto either.
+        var mixed = await ReceiveAsync(org, Pdf(CvText(57, "Alex One\nalex.one@example.test\n+44 161 496 0123\n")), more: [Pdf(Recommendation + CvText(58))]);
+        await DrainAsync();
+        Assert.Single(await InOrgAsync(org.Id, (db, _) => db.CandidateConflicts.AsNoTracking().ToListAsync()));
+        var letter = await InOrgAsync(org.Id, (db, _) => db.Attachments.AsNoTracking()
+            .Join(db.CvDocuments, a => a.DocumentId, d => d.Id, (a, d) => new { a, d }).Where(x => x.a.MessageId == mixed && x.d.DocType == DocumentType.Supporting)
+            .Select(x => new { x.a.Id, x.a.Status, x.a.RejectReason, x.d.CandidateId }).SingleAsync());
+        Assert.Equal((AttachmentStatus.Ignored, RejectReasons.CvDisputed, (Guid?)null), (letter.Status, letter.RejectReason, letter.CandidateId));
+
+        // Settled by an Admin, then placed again.
+        await InOrgAsync(org.Id, (db, _) => db.CandidateConflicts.ExecuteUpdateAsync(u => u.SetProperty(c => c.Status, ConflictStatus.Dismissed)));
+        var admin = await _api.CreateUserAsync(org.Id, Roles.Admin);
+        await admin.Client.PostJsonAsync($"/api/admin/pipeline/attachments/{letter.Id}/place-again", new { });
+        await DrainAsync();
+        var placed = await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().Where(d => d.DocType == DocumentType.Supporting).Select(d => d.CandidateId).SingleAsync());
+        Assert.Equal(await CandidateOfAsync(org, mixed), placed);
+    }
+
+    [Fact]
+    public async Task With_several_cvs_a_certificate_joins_the_person_its_contacts_name()
+    {
+        var org = await OrgAsync();
+        _llm.Type = TypeOf;
+        await ReceiveAsync(org, Pdf(CvText(49, "Ann One\nann.one@example.test\n")),
+            more: [Pdf(CvText(50, "Bo Two\nbo.two@example.test\n")), Pdf(Certificate + "Holder: bo.two@example.test\n" + CvText(51)), Pdf(Certificate + CvText(52))]);
+        await DrainAsync();
+        var people = await CandidatesAsync(org);
+        Assert.Equal(2, people.Count);
+        var bo = people.Single(p => p.PrimaryEmail == "bo.two@example.test");
+        var docs = await InOrgAsync(org.Id, (db, _) => db.CvDocuments.AsNoTracking().Where(d => d.DocType == DocumentType.Supporting).ToListAsync());
+        Assert.Equal(2, docs.Count);
+        Assert.Single(docs, d => d.CandidateId == bo.Id);
+        Assert.Single(docs, d => d.CandidateId == null); // contacts name nobody of the two: not guessed
     }
 
     // ---- LLM data policy -------------------------------------------------------------------------------
@@ -627,6 +779,9 @@ public sealed partial class CandidateTests : IDisposable
         public const string DefaultFit = """{"criteria":[],"summary":"Relevant experience.","strengths":["C#"],"gaps":[],"interview_questions":[]}""";
 
         public Func<LlmJsonRequest, string?>? Answer { get; set; }
+
+        /// <summary>The document type check (ADR 0027): "cv" unless a test decides otherwise.</summary>
+        public Func<LlmJsonRequest, string>? Type { get; set; }
         public string Id => "fake";
         public LlmDataPolicy DataPolicy { get; set; } = LlmDataPolicy.NoTraining;
 
@@ -635,7 +790,9 @@ public sealed partial class CandidateTests : IDisposable
             Requests.Enqueue(request);
             foreach (System.Text.RegularExpressions.Match m in Contact().Matches(request.Input))
                 if (!YearRange().IsMatch(m.Value)) Violations.Enqueue(m.Value); // "2015 - 2019" is a date, not a phone
-            var json = Answer?.Invoke(request) ?? (request.SchemaName == "fit_assessment.v1" ? DefaultFit : DefaultExtraction);
+            var json = request.SchemaName == "doc_type.v1"
+                ? $$"""{"type":"{{Type?.Invoke(request) ?? "cv"}}"}"""
+                : Answer?.Invoke(request) ?? (request.SchemaName == "fit_assessment.v1" ? DefaultFit : DefaultExtraction);
             var value = (T)(object)JsonDocument.Parse(json).RootElement.Clone();
             return Task.FromResult(new LlmResult<T>(value, "fake-model", request.Input.Length / 4, 10));
         }

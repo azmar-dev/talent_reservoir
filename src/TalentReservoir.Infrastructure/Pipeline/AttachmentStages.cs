@@ -397,8 +397,9 @@ public sealed partial class AttachmentExtractStage(
         }
         attachment.DocumentId = document.Id;
         await transitions.MoveAsync(attachment, AttachmentStatus.Extracted, ct);
-        await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, attachment.Id, priority, ct);
-        await scheduler.EnqueueAsync(PipelineKinds.DocumentLlmExtract, document.Id, priority, ct); // a new document: the only LLM call
+        // A new document: its type first (ADR 0027); the classify stage queues the full AI reading for CVs only.
+        await scheduler.EnqueueAsync(PipelineKinds.DocumentClassify, document.Id, priority, ct);
+        await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, attachment.Id, priority, ct); // waits for the type
         await tx.CommitAsync(ct);
         Log.Extracted(logger, attachment.Id, document.Id, result.Pages, result.OcrUsed);
         return StageOutcome.Done;

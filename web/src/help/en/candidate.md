@@ -126,6 +126,14 @@ The score is advice only; people decide. If a judgement is wrong, click **Overri
 
 *Rubric changed since scoring* means the job's rubric was edited; re-scoring runs in the background. *Some criteria need AI (no provider)* means no AI provider is routed for scoring, so those criteria stay unknown.
 
+## Other documents {#tab-documents}
+
+Files that came in the same email as this person's CV but are not a CV: certificates, diplomas, recommendation or experience letters, cover letters, ID cards, and sometimes a company document. Each is shown as a safe PDF copy, like the CV.
+
+{{product}} decides what each attachment is: local rules first (headings such as *Work experience*, *Education*, or phrases such as *To whom it may concern*, *This is to certify*, *Quotation*, in English, Arabic and Kurdish), then a quick AI check when an AI provider is set up (Admin → AI, *Document type check*). These files never become the person's CV, their contact details are not taken as the person's, and they are not read in full by the AI.
+
+An email that contains no CV at all (a quotation or a company profile sent to your mailbox) creates no candidate.
+
 ## Emails {#tab-emails}
 
 Every email that brought this candidate's CVs: date, mailbox, subject and job. **Sent by someone else** marks an email whose sender is not one of the candidate's own addresses, for example an agency, a colleague forwarding a CV, or a resend from another account.

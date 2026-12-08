@@ -6,6 +6,7 @@ using TalentReservoir.Domain.Files;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Persistence;
+using TalentReservoir.Infrastructure.Pipeline;
 using TalentReservoir.Infrastructure.Security;
 using static TalentReservoir.Api.Endpoints.EndpointHelpers;
 
@@ -30,6 +31,8 @@ public static class PipelineEndpoints
         g.MapGet("/jobs/failed", ListFailedJobsAsync).Produces<List<FailedJobRow>>().WithName("ListFailedPipelineJobs");
         g.MapPost("/jobs/{id:guid}/retry", RetryJobAsync).Produces<RetryResult>().WithName("RetryPipelineJob");
         g.MapPost("/jobs/retry-failed", RetryAllAsync).Produces<RetryResult>().WithName("RetryFailedPipelineJobs");
+        g.MapPost("/attachments/{id:guid}/treat-as-cv", TreatAsCvAsync).Produces<PipelineAttachmentRow>().WithName("TreatAttachmentAsCv");
+        g.MapPost("/attachments/{id:guid}/place-again", PlaceAgainAsync).Produces<PipelineAttachmentRow>().WithName("PlaceAttachmentAgain");
         g.MapPost("/attachments/{id:guid}/acknowledge", AcknowledgeAsync).Produces<PipelineAttachmentRow>().WithName("AcknowledgeInfectedAttachment");
         return app;
     }
@@ -109,6 +112,52 @@ public static class PipelineEndpoints
         audit.Record(AuditActions.PipelineRetried, "pipeline_job", null, new { count = requeued, bulk = true });
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new RetryResult(requeued));
+    }
+
+    /// <summary>
+    /// The type check said "not a CV" and the email had no CV, so the file was set aside (ADR 0027). An Admin who sees a
+    /// CV there overrules it: the document becomes a CV (recorded as theirs), gets the full AI reading, and every file
+    /// of it that was set aside is resolved again. AI output stays advisory (rule 5).
+    /// </summary>
+    private static async Task<IResult> TreatAsCvAsync(Guid id, AppDbContext db, PipelineScheduler scheduler, IClock clock, ICurrentRequest current,
+        AuditLog audit, CancellationToken ct)
+    {
+        var attachment = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (attachment is null) return TypedResults.NotFound();
+        if (attachment.Status != AttachmentStatus.Ignored || attachment.RejectReason != RejectReasons.NotCv || attachment.DocumentId is not { } documentId)
+            return Problem(StatusCodes.Status409Conflict, "not_set_aside", "Only files set aside as not a CV can be treated as a CV.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var document = await db.CvDocuments.SingleAsync(d => d.Id == documentId, ct);
+        var previous = document.DocType;
+        document.DocType = DocumentType.Cv;
+        document.DocTypeBy = "user:" + current.UserId;
+        if (document.ExtractionStatus == ExtractionStatus.Skipped) document.ExtractionStatus = ExtractionStatus.Pending;
+        var now = clock.UtcNow;
+        var setAside = await db.Attachments.Where(a => a.DocumentId == documentId && a.Status == AttachmentStatus.Ignored && a.RejectReason == RejectReasons.NotCv).ToListAsync(ct);
+        foreach (var a in setAside) (a.Status, a.RejectReason, a.UpdatedAt) = (AttachmentStatus.Extracted, null, now);
+        audit.Record(AuditActions.DocumentTreatedAsCv, "cv_document", document.Id.ToString(), new { attachmentId = id, previous = previous.ToString(), files = setAside.Count });
+        await db.SaveChangesAsync(ct);
+        if (document.ExtractionStatus == ExtractionStatus.Pending)
+            await scheduler.EnqueueAsync(PipelineKinds.DocumentLlmExtract, document.Id, PipelinePriority.Live, ct);
+        foreach (var a in setAside) await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, a.Id, PipelinePriority.Live, ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok((await RowsAsync(db, db.Attachments.AsNoTracking().Where(a => a.Id == id), ct)).Single());
+    }
+
+    /// <summary>A letter or certificate held back while its email's CV was disputed: resolved again (after the conflict is settled).</summary>
+    private static async Task<IResult> PlaceAgainAsync(Guid id, AppDbContext db, PipelineScheduler scheduler, IClock clock, AuditLog audit, CancellationToken ct)
+    {
+        var attachment = await db.Attachments.SingleOrDefaultAsync(a => a.Id == id, ct);
+        if (attachment is null) return TypedResults.NotFound();
+        if (attachment.Status != AttachmentStatus.Ignored || attachment.RejectReason != RejectReasons.CvDisputed)
+            return Problem(StatusCodes.Status409Conflict, "not_held", "Only files held back for a disputed CV can be placed again.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        (attachment.Status, attachment.RejectReason, attachment.UpdatedAt) = (AttachmentStatus.Extracted, null, clock.UtcNow);
+        audit.Record(AuditActions.AttachmentPlacedAgain, "attachment", attachment.Id.ToString());
+        await db.SaveChangesAsync(ct);
+        await scheduler.EnqueueAsync(PipelineKinds.AttachmentResolve, attachment.Id, PipelinePriority.Live, ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok((await RowsAsync(db, db.Attachments.AsNoTracking().Where(a => a.Id == id), ct)).Single());
     }
 
     private static async Task<IResult> AcknowledgeAsync(Guid id, AppDbContext db, IClock clock, ICurrentRequest current, AuditLog audit, CancellationToken ct)

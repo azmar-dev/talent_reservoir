@@ -6,7 +6,15 @@ namespace TalentReservoir.Domain.Files;
 /// One per distinct CV file that passed scanning and extraction (doc 02 §Files). The candidate link and the LLM
 /// extraction columns arrive in Phases 5 and 6. Candidate data is never auto-deleted (rule 13).
 /// </summary>
-public enum ExtractionStatus { Pending, Done, Failed }
+/// <summary>Skipped: not a CV, so no full AI extraction (ADR 0027).</summary>
+public enum ExtractionStatus { Pending, Done, Failed, Skipped }
+
+/// <summary>
+/// What a document is (ADR 0027). Only a <see cref="Cv"/> makes or updates a candidate and gets the full AI extraction.
+/// Supporting documents (certificates, letters, IDs) and business documents (quotations, company profiles) join the
+/// person whose CV came in the same email, or are ignored when the email has no CV.
+/// </summary>
+public enum DocumentType { Unclassified, Cv, Supporting, Business }
 
 public sealed class CvDocument : IOrgScoped
 {
@@ -53,6 +61,13 @@ public sealed class CvDocument : IOrgScoped
     /// <summary>Pending until the AI extraction ran; Failed when the answer stayed invalid after the repair (doc 04 §4).</summary>
     public ExtractionStatus ExtractionStatus { get; set; } = ExtractionStatus.Pending;
     public string? ExtractionError { get; set; }
+
+    /// <summary>What the document is; Unclassified until the classify stage ran (ADR 0027).</summary>
+    public DocumentType DocType { get; set; } = DocumentType.Unclassified;
+
+    /// <summary>Who decided: "rules", or "ai:" and the model name.</summary>
+    public string? DocTypeBy { get; set; }
+    public const int MaxDocTypeByLength = 120;
 
     /// <summary>Job-independent profile score 0–100 (doc 04 §5), from this document's extraction.</summary>
     public short? GeneralQualityScore { get; set; }
