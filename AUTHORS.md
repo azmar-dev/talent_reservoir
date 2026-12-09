@@ -2,7 +2,7 @@
 
 "The Talent Reservoir authors" in the copyright notice are:
 
-- **azmar-dev** (https://github.com/azmar-dev): project owner. Product design, requirements, review and testing.
+- **azmar-dev** (https://github.com/azmar-dev, https://azmar.dev): project owner. Product design, requirements, review and testing.
 
 ## Contributors
 
