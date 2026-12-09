@@ -21,7 +21,7 @@ RUN dotnet publish src/TalentReservoir.Worker/TalentReservoir.Worker.csproj -c R
 # aspnet runtime (not runtime): Infrastructure uses ASP.NET Data Protection and health check types.
 FROM ${RUNTIME_IMAGE}
 # The base image is pinned by digest; its OS packages still get the security fixes published since (CI: Trivy).
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+RUN (for i in 1 2 3 4 5; do apt-get update && break; echo 'apt mirror not ready, retrying'; sleep 20; done) && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Free software (ADR 0023): the license and third-party notices travel with the image.
 LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.title="talent-reservoir-worker"

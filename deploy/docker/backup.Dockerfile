@@ -3,7 +3,7 @@
 ARG PG_IMAGE=postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 FROM ${PG_IMAGE}
 # Pinned base image plus the OS security fixes published since (CI: Trivy).
-RUN apt-get update \
+RUN (for i in 1 2 3 4 5; do apt-get update && break; echo 'apt mirror not ready, retrying'; sleep 20; done) \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends age rclone ca-certificates \
  && rm -rf /var/lib/apt/lists/*

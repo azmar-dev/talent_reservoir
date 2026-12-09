@@ -13,7 +13,7 @@ RUN uv sync --frozen --no-dev
 
 FROM ${PYTHON_IMAGE} AS runtime
 # Pinned base image plus the OS security fixes published since (CI: Trivy).
-RUN apt-get update \
+RUN (for i in 1 2 3 4 5; do apt-get update && break; echo 'apt mirror not ready, retrying'; sleep 20; done) \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui \
