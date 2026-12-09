@@ -13,5 +13,7 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later" \
 COPY LICENSE THIRD_PARTY_NOTICES.md /licenses/
 COPY deploy/backup/ /usr/local/lib/talent-reservoir-backup/
 RUN chmod 0555 /usr/local/lib/talent-reservoir-backup/*.sh
+# gosu is the Postgres entrypoint's user switcher; this image runs as 10001 with its own entrypoint and never uses it.
+RUN rm -f /usr/local/bin/gosu
 USER 10001:10001
 ENTRYPOINT ["/usr/local/lib/talent-reservoir-backup/entrypoint.sh"]
