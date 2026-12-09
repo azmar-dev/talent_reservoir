@@ -34,7 +34,7 @@ Mail the app sends shows up in Mailpit at http://127.0.0.1:8025. The first start
 **Install on a server** (Linux with Docker, behind an HTTPS reverse proxy on your network):
 
 ```bash
-sudo git clone <repository-url> /opt/talent-reservoir && cd /opt/talent-reservoir
+sudo git clone https://github.com/azmar-dev/talent_reservoir.git /opt/talent-reservoir && cd /opt/talent-reservoir
 sudo cp deploy/.env.example deploy/.env && sudo nano deploy/.env    # your address, IPs and email settings
 sudo deploy/scripts/install.sh                                      # secrets, firewall, build, start; re-run to upgrade
 ```

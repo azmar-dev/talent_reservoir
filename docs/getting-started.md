@@ -57,7 +57,7 @@ To try it locally as your own user, add yourself to the `docker` group (`sudo us
 ## 1. Try it on your own computer
 
 ```bash
-git clone <repository-url> talent-reservoir && cd talent-reservoir
+git clone https://github.com/azmar-dev/talent_reservoir.git talent-reservoir && cd talent-reservoir
 deploy/scripts/dev-up.sh
 ```
 
@@ -89,7 +89,7 @@ Three steps: get the code, fill in one settings file, run the installer.
 ### 2.1 Get the code
 
 ```bash
-sudo git clone <repository-url> /opt/talent-reservoir
+sudo git clone https://github.com/azmar-dev/talent_reservoir.git /opt/talent-reservoir
 cd /opt/talent-reservoir
 ```
 
