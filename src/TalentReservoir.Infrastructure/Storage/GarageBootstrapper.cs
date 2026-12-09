@@ -113,7 +113,7 @@ public sealed partial class GarageBootstrapper(HttpClient http, TalentReservoirS
         using var resp = await http.PostAsJsonAsync(new Uri(path, UriKind.Relative), body, ct);
         await EnsureSuccessAsync(resp, path, ct);
         var text = await resp.Content.ReadAsStringAsync(ct);
-        return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
+        return string.IsNullOrWhiteSpace(text) ? default : JsonElement.Parse(text);
     }
 
 #pragma warning disable IDE0060 // ct kept for symmetry with the async call sites

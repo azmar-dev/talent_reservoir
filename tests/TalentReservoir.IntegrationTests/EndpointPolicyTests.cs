@@ -37,7 +37,7 @@ public sealed class EndpointPolicyTests(PostgresFixture pg) : IDisposable
             var key = $"{(methods is { Count: > 0 } ? string.Join(',', methods) : "*")} {e.RoutePattern.RawText}";
             var anonymous = e.Metadata.GetMetadata<IAllowAnonymous>() is not null;
             var hasPolicy = e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => !string.IsNullOrEmpty(a.Policy) || !string.IsNullOrEmpty(a.Roles))
-                            || e.Metadata.GetOrderedMetadata<AuthorizationPolicy>().Any();
+                            || e.Metadata.GetOrderedMetadata<AuthorizationPolicy>().Count > 0;
             if (anonymous && !AnonymousAllowed.Contains(key)) problems.Add($"{key} allows anonymous access but is not on the allow-list");
             if (!anonymous && !hasPolicy) problems.Add($"{key} declares no policy");
         }

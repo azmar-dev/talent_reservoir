@@ -795,7 +795,7 @@ public sealed partial class CandidateTests : IDisposable
             var json = request.SchemaName == "doc_type.v1"
                 ? $$"""{"type":"{{Type?.Invoke(request) ?? "cv"}}"}"""
                 : Answer?.Invoke(request) ?? (request.SchemaName == "fit_assessment.v1" ? DefaultFit : DefaultExtraction);
-            var value = (T)(object)JsonDocument.Parse(json).RootElement.Clone();
+            var value = (T)(object)JsonElement.Parse(json);
             return Task.FromResult(new LlmResult<T>(value, "fake-model", request.Input.Length / 4, 10));
         }
 

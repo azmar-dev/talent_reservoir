@@ -12,7 +12,9 @@ COPY src ./src
 RUN uv sync --frozen --no-dev
 
 FROM ${PYTHON_IMAGE} AS runtime
+# Pinned base image plus the OS security fixes published since (CI: Trivy).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui \
       tesseract-ocr tesseract-ocr-eng \

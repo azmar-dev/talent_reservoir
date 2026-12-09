@@ -1,0 +1,22 @@
+# gitleaks config (CI job "secrets", ADR 0023): the default rules, plus reviewed false positives matched by content,
+# so they survive history rewrites. Keep each entry narrow; a real secret must still fail the build.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic passwords of test accounts (word-word-word-digits), in tests only"
+condition = "AND"
+paths = ['''^tests/''']
+regexTarget = "line"
+regexes = ['''(?i)password\s*=\s*"(?:[A-Z][a-z]+-){2,3}\d{2,3}"''']
+
+[[allowlists]]
+description = "Public identifiers, parameter names and help text that look like keys"
+regexTarget = "line"
+regexes = [
+  '''SearchKeyUid = "6e7f2a3c-5b1d-4c8e-9a0f-3d2b1c4e5f60"''',  # Meilisearch search-key UID: public, the key is derived from the master key
+  '''MEILI_SEARCH_KEY_UID="6e7f2a3c-5b1d-4c8e-9a0f-3d2b1c4e5f60"''',
+  '''appSecret = LinkedInSecret''',                              # test constant name
+  '''LinkedInClient linkedIn,''',                                # constructor parameter
+  '''LinkedIn refuses it,''',                                    # help text
+]

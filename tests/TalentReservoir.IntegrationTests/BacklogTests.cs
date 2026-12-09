@@ -375,7 +375,7 @@ public sealed class BacklogTests : IDisposable
         public Task<LlmResult<T>> CompleteJsonAsync<T>(LlmJsonRequest request, CancellationToken ct)
         {
             Requests.Enqueue(request);
-            var value = (T)(object)JsonDocument.Parse(Answer(request)).RootElement.Clone();
+            var value = (T)(object)JsonElement.Parse(Answer(request));
             return Task.FromResult(new LlmResult<T>(value, "fake-model", request.Input.Length / 4, 20));
         }
 
@@ -423,7 +423,7 @@ public sealed class BacklogTests : IDisposable
         public Task<BatchStatus> PollBatchAsync(BatchHandle handle, CancellationToken ct) => Task.FromResult(!Finished
             ? new BatchStatus(BatchState.Running, [])
             : new BatchStatus(BatchState.Succeeded, [.. Submitted.Skip(1).Select(r => new BatchItemResult(r.Key,
-                new LlmResult<JsonElement>(JsonDocument.Parse(FakeLlm.Answer(r.Request)).RootElement.Clone(), "fake-batch-model", 1_000_000, 0,
+                new LlmResult<JsonElement>(JsonElement.Parse(FakeLlm.Answer(r.Request)), "fake-batch-model", 1_000_000, 0,
                     "gemini-batch", null, CostUsd: 0.15m), null))]));
     }
 

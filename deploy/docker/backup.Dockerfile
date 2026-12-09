@@ -2,7 +2,9 @@
 # Same Postgres image as the database (pg_dump/pg_restore match the server), plus age (BSD-3-Clause) and rclone (MIT).
 ARG PG_IMAGE=postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 FROM ${PG_IMAGE}
+# Pinned base image plus the OS security fixes published since (CI: Trivy).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends age rclone ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 # Free software (ADR 0023): the license and third-party notices travel with the image.

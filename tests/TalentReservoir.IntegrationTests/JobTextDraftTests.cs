@@ -21,6 +21,9 @@ namespace TalentReservoir.IntegrationTests;
 [Collection(PostgresGroup.Name)]
 public sealed class JobTextDraftTests : IDisposable
 {
+    private static readonly string[] SampleResponsibilities = ["- Close the month<br>", "Close the month"];
+    private static readonly string[] SampleNiceToHave = ["SAP", "IFRS"];
+
     private readonly FakeLlm _llm = new();
     private readonly TestApi _api;
     private readonly List<Guid> _orgs = [];
@@ -197,8 +200,8 @@ public sealed class JobTextDraftTests : IDisposable
             Requests.Enqueue(request);
             var value = (T)(object)JsonSerializer.SerializeToElement(new
             {
-                summary = "Keeps the books.", responsibilitiesHeading = "Responsibilities", responsibilities = new[] { "- Close the month<br>", "Close the month" },
-                requirements = Requirements, niceToHave = new[] { "SAP", "IFRS" }, niceToHaveLabel = "nice to have",
+                summary = "Keeps the books.", responsibilitiesHeading = "Responsibilities", responsibilities = SampleResponsibilities,
+                requirements = Requirements, niceToHave = SampleNiceToHave, niceToHaveLabel = "nice to have",
             });
             return Task.FromResult(new LlmResult<T>(value, "fake-model", 100, 50));
         }

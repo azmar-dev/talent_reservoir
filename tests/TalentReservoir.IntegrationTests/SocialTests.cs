@@ -251,7 +251,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         var overview = await admin.Client.GetAsync("/api/admin/social");
         var body = await overview.Content.ReadAsStringAsync();
         foreach (var secret in new[] { AppSecret, UserToken, LongUserToken, PageToken }) Assert.DoesNotContain(secret, body, StringComparison.Ordinal);
-        var fb = JsonDocument.Parse(body).RootElement.GetProperty("channels").EnumerateArray().Single(c => c.GetProperty("channel").GetString() == "facebook");
+        var fb = JsonElement.Parse(body).GetProperty("channels").EnumerateArray().Single(c => c.GetProperty("channel").GetString() == "facebook");
         Assert.Equal("ChoosingPage", fb.GetProperty("connectState").GetString());
         Assert.Equal(["555", "777"], fb.GetProperty("pageChoices").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
 
@@ -482,7 +482,7 @@ public sealed class SocialTests : IClassFixture<SandboxFixture>, IDisposable
         string Header(string name) => create.Headers!.Single(h => string.Equals(h.Key, name, StringComparison.OrdinalIgnoreCase)).Value.Single();
         Assert.Equal("2.0.0", Header("X-Restli-Protocol-Version"));
         Assert.Equal("202510", Header("LinkedIn-Version"));
-        var json = JsonDocument.Parse(create.Body!).RootElement;
+        var json = JsonElement.Parse(create.Body!);
         Assert.Equal("urn:li:organization:424242", json.GetProperty("author").GetString());
         Assert.Equal("urn:li:image:C4E", json.GetProperty("content").GetProperty("media").GetProperty("id").GetString());
         Assert.Equal($"Join us \\(Erbil\\) {{hashtag|\\#|hiring}} {{hashtag|\\#|C_sharp}}\n\nApply with {code}.", json.GetProperty("commentary").GetString()!.Replace("\\_", "_", StringComparison.Ordinal));

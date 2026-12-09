@@ -164,7 +164,7 @@ public sealed class CandidateEraser(
         }
         if (added.Count == 0) return 0;
         // Their other emails already stored but not finished: set aside, and their queued work dropped.
-        var messages = db.MailMessages.Where(m => m.FromAddress != null && added.Contains(m.FromAddress.ToLower())).Select(m => m.Id);
+        var messages = db.MailMessages.Where(m => m.FromAddress != null && added.Contains(m.FromAddress.ToLowerInvariant())).Select(m => m.Id);
         var open = await db.Attachments.Where(a => messages.Contains(a.MessageId)
                 && (a.Status == AttachmentStatus.Pending || a.Status == AttachmentStatus.Downloaded || a.Status == AttachmentStatus.Scanned || a.Status == AttachmentStatus.Extracted))
             .Select(a => a.Id).ToListAsync(ct);

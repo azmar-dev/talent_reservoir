@@ -85,7 +85,7 @@ public static class PasskeyEndpoints
         var entity = new PasskeyUserEntity { Id = user.Id.ToString(), Name = user.Email!, DisplayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email! : user.DisplayName };
         var options = await handler.MakeCreationOptionsAsync(entity, http);
         ceremony.Start(http, PasskeyCeremony.Register, user.Id, options.AttestationState);
-        return TypedResults.Ok(JsonDocument.Parse(options.CreationOptionsJson).RootElement.Clone());
+        return TypedResults.Ok(JsonElement.Parse(options.CreationOptionsJson));
     }
 
     private static async Task<IResult> RegisterAsync(RegisterRequest req, HttpContext http, UserManager<AppUser> users, IPasskeyHandler<AppUser> handler,
@@ -166,7 +166,7 @@ public static class PasskeyEndpoints
         if (!PasskeyCeremony.Available(settings)) return Unavailable();
         var options = await handler.MakeRequestOptionsAsync(null, http); // discoverable: the authenticator names the account
         ceremony.Start(http, PasskeyCeremony.SignIn, null, options.AssertionState);
-        return TypedResults.Ok(JsonDocument.Parse(options.RequestOptionsJson).RootElement.Clone());
+        return TypedResults.Ok(JsonElement.Parse(options.RequestOptionsJson));
     }
 
     /// <summary>Passwordless: the passkey (with user verification) is both factors.</summary>
@@ -203,7 +203,7 @@ public static class PasskeyEndpoints
         if (user is null) return Problem(StatusCodes.Status401Unauthorized, "two_factor_expired", "Sign in again.");
         var options = await handler.MakeRequestOptionsAsync(user, http);
         ceremony.Start(http, PasskeyCeremony.SecondStep, user.Id, options.AssertionState);
-        return TypedResults.Ok(JsonDocument.Parse(options.RequestOptionsJson).RootElement.Clone());
+        return TypedResults.Ok(JsonElement.Parse(options.RequestOptionsJson));
     }
 
     /// <summary>After the password: the user's own passkey instead of the authenticator code (TOTP stays available).</summary>

@@ -42,7 +42,7 @@ public sealed class ApiTests(PostgresFixture pg) : IDisposable
         Assert.DoesNotContain("Exception", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Password", text, StringComparison.OrdinalIgnoreCase);
 
-        var deps = JsonDocument.Parse(text).RootElement.GetProperty("dependencies").EnumerateArray()
+        var deps = JsonElement.Parse(text).GetProperty("dependencies").EnumerateArray()
             .ToDictionary(d => d.GetProperty("name").GetString()!, d => d.GetProperty("status").GetString()!);
         string[] expected = [DependencyNames.Postgres, DependencyNames.Meilisearch, DependencyNames.ObjectStorage, .. DependencyNames.WorkerReported];
         Assert.Equal(expected.Order(), deps.Keys.Order());

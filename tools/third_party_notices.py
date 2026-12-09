@@ -168,17 +168,38 @@ def main() -> int:
         "## Base image and system packages\n\nBuilt on `python:3.12-slim` (Python: PSF-2.0; Debian). It adds"
         + CONTAINERS.split("The extractor image adds", 1)[1],
     ])
-    stale = []
+    stale, versions_only = [], []
     for path, text in [(ROOT / "THIRD_PARTY_NOTICES.md", root), (ROOT / "extractor" / "THIRD_PARTY_NOTICES.md", extractor)]:
         if check:
-            if not path.exists() or path.read_text(encoding="utf-8") != text:
+            current = path.read_text(encoding="utf-8") if path.exists() else None
+            if current == text:
+                continue
+            # A package added or removed, or a license changed, fails the check. A version bump alone (Dependabot)
+            # only asks for a refresh: the licenses shipped are still the ones listed.
+            if current is not None and without_versions(current) == without_versions(text):
+                versions_only.append(str(path.relative_to(ROOT)))
+            else:
                 stale.append(str(path.relative_to(ROOT)))
         else:
             path.write_text(text, encoding="utf-8")
+    if versions_only:
+        print("Versions changed (licenses unchanged): " + ", ".join(versions_only)
+              + ". Refresh with: python3 tools/third_party_notices.py", file=sys.stderr)
     if stale:
         print("Out of date: " + ", ".join(stale) + ". Run: python3 tools/third_party_notices.py", file=sys.stderr)
         return 1
     return 0
+
+
+def without_versions(text: str) -> str:
+    """The notices with the Version column blanked: what the license check compares."""
+    out = []
+    for line in text.splitlines():
+        cells = line.split(" | ")
+        if line.startswith("| ") and line.endswith(" |") and len(cells) == 4 and cells[1] not in ("Version", "---"):
+            cells[1] = ""
+        out.append(" | ".join(cells))
+    return "\n".join(out)
 
 
 if __name__ == "__main__":

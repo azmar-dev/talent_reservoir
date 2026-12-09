@@ -151,13 +151,13 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
         using var http = new HttpClient();
         var openAi = Endpoint() with { ExtraRequestJson = """{"max_tokens":8192,"chat_template_kwargs":{"enable_thinking":false},"temperature":0.2}""" };
         await new OpenAiCompatibleProvider(http, openAi, new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
-        var sent = JsonNode.Parse(_server.LogEntries.Last().RequestMessage!.Body!)!;
+        var sent = JsonNode.Parse(_server.LogEntries[^1].RequestMessage!.Body!)!;
         Assert.Equal((8192, false, 0.2), (sent["max_tokens"]!.GetValue<int>(), sent["chat_template_kwargs"]!["enable_thinking"]!.GetValue<bool>(), sent["temperature"]!.GetValue<double>()));
         Assert.Equal("json_schema", sent["response_format"]!["type"]!.GetValue<string>()); // ours stays
 
         var gemini = Endpoint() with { ExtraRequestJson = """{"thinkingConfig":{"thinkingBudget":0}}""" };
         await new GeminiProvider(http, gemini, new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
-        var config = JsonNode.Parse(_server.LogEntries.Last().RequestMessage!.Body!)!["generationConfig"]!;
+        var config = JsonNode.Parse(_server.LogEntries[^1].RequestMessage!.Body!)!["generationConfig"]!;
         Assert.Equal(0, config["thinkingConfig"]!["thinkingBudget"]!.GetValue<int>());
         Assert.Equal("application/json", config["responseMimeType"]!.GetValue<string>());
     }
@@ -335,7 +335,7 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
         await TestClient.EnsureAsync(created, HttpStatusCode.Created);
         var text = await created.Content.ReadAsStringAsync();
         Assert.DoesNotContain("AIza-secret-value", text, StringComparison.Ordinal);
-        var id = JsonDocument.Parse(text).RootElement.GetProperty("id").GetGuid();
+        var id = JsonElement.Parse(text).GetProperty("id").GetGuid();
         var stored = await InOrgAsync(org, (db, _) => db.LlmProviders.AsNoTracking().SingleAsync());
         Assert.DoesNotContain("AIza", System.Text.Encoding.UTF8.GetString(stored.ApiKeyEncrypted!), StringComparison.Ordinal);
 

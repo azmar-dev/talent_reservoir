@@ -19,9 +19,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json   # the SDK the code is checked with (new SDKs add analyzer rules)
       - run: dotnet restore TalentReservoir.sln
       - run: dotnet build TalentReservoir.sln --no-restore -c Release -warnaserror
+      - name: ClamAV signatures for the integration tests (the dev stack keeps them in deploy/.data/clamav)
+        run: |
+          mkdir -p deploy/.data/clamav && chmod 0777 deploy/.data/clamav
+          for attempt in 1 2 3; do
+            docker run --rm --entrypoint freshclam -v "$PWD/deploy/.data/clamav:/var/lib/clamav" \
+              clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56 \
+              --stdout --datadir=/var/lib/clamav && break
+            sleep 30
+          done
+          ls deploy/.data/clamav/main.cvd
       - name: Test (unit + integration; Testcontainers uses the runner's Docker)
         run: dotnet test TalentReservoir.sln --no-build -c Release
       - name: Vulnerable packages
@@ -37,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: web/package.json   # pnpm version from "packageManager"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -71,8 +83,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json   # the SDK the code is checked with (new SDKs add analyzer rules)
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: web/package.json   # pnpm version from "packageManager"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -90,7 +104,7 @@ jobs:
         run: python3 tools/third_party_notices.py --check
 
   secrets:
-    # The whole history is public (ADR 0023): no secret may ever be committed. Reviewed false positives: .gitleaksignore.
+    # The whole history is public (ADR 0023): no secret may ever be committed. Reviewed false positives: .gitleaks.toml.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

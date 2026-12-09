@@ -1,26 +1,34 @@
 # Keeps pinned dependencies current (doc 06 §9). Actions are pinned by commit SHA; Dependabot updates SHA and comment.
+# One grouped pull request per ecosystem and week for minor and patch updates. Major versions (a new Postgres,
+# TypeScript or test-tool generation) are not proposed: they need a deliberate upgrade with code and doc changes.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: nuget
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
+    groups: { nuget: { patterns: ["*"], update-types: [minor, patch] } }
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
+    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
   - package-ecosystem: uv
     directory: /extractor
     schedule: { interval: weekly }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
+    groups: { python: { patterns: ["*"], update-types: [minor, patch] } }
   - package-ecosystem: docker
-    directory: /deploy/docker
+    directories: [/deploy/docker, /extractor]
     schedule: { interval: weekly }
-  - package-ecosystem: docker
-    directory: /extractor
-    schedule: { interval: weekly }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major", "version-update:semver-minor"] }]
+    groups: { docker-images: { patterns: ["*"] } }
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule: { interval: weekly }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major", "version-update:semver-minor"] }]
+    groups: { compose-images: { patterns: ["*"] } }

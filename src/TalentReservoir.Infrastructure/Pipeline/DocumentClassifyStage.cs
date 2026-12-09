@@ -68,7 +68,8 @@ public sealed partial class DocumentClassifyStage(
                 }
                 catch (Exception e) when (e is LlmUnavailableException or LlmBudgetExceededException or LlmAnswerRejectedException or LlmProviderException)
                 {
-                    Log.RulesDecided(logger, document.Id, e.GetType().Name); // the rules' guess stands
+                    var reason = e.GetType().Name;
+                    Log.RulesDecided(logger, document.Id, reason); // the rules' guess stands
                 }
             }
         }
