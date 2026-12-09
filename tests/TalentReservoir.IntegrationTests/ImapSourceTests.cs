@@ -21,7 +21,12 @@ public sealed class ImapSourceTests : IClassFixture<GreenMailFixture>, IDisposab
 {
     private readonly GreenMailFixture _mail;
     private readonly TestApi _api;
-    private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
+    // GreenMail (the test server) reads an APPEND date with a 12-hour clock, so 12:xx UTC is stored as 00:xx. The
+    // messages here span Now-5h..Now: when that window touches the 12 o'clock hour, the test runs as of 12:00 UTC.
+    private static readonly DateTimeOffset Now = TestClock(DateTimeOffset.UtcNow);
+
+    private static DateTimeOffset TestClock(DateTimeOffset utcNow) =>
+        utcNow.Hour is >= 12 and < 18 ? new DateTimeOffset(utcNow.UtcDateTime.Date.AddHours(12), TimeSpan.Zero) : utcNow;
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n% synthetic CV\n%%EOF\n");
 
     public ImapSourceTests(PostgresFixture pg, GreenMailFixture mail)

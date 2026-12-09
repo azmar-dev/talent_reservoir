@@ -1,0 +1,53 @@
+name: dependabot-notices
+
+# Dependabot updates change the packages that ship, so THIRD_PARTY_NOTICES.md must be regenerated (ADR 0023).
+# On a Dependabot pull request this regenerates it, commits it to the PR branch and runs CI again on that commit
+# (pushes made with GITHUB_TOKEN do not start workflows by themselves). The licenses job in ci.yml still decides:
+# it fails if a package's license changed. Runs only for Dependabot, only on its own branch.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write   # commit the refreshed notices to the Dependabot branch
+  actions: write    # start ci.yml on the new commit
+
+jobs:
+  notices:
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.12"
+      - run: dotnet restore TalentReservoir.sln
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: uv sync --frozen --no-dev
+        working-directory: extractor
+      - name: Regenerate the notices; commit and rerun CI if they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          python3 tools/third_party_notices.py
+          if git diff --quiet -- THIRD_PARTY_NOTICES.md extractor/THIRD_PARTY_NOTICES.md; then
+            echo "Notices already up to date."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh third-party notices" -- THIRD_PARTY_NOTICES.md extractor/THIRD_PARTY_NOTICES.md
+          git push origin "HEAD:$BRANCH"
+          gh workflow run ci.yml --ref "$BRANCH"
