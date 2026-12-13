@@ -17,7 +17,7 @@ Runtime dependencies of the document-extraction sidecar.
 | annotated-types | 0.8.0 | MIT | https://github.com/annotated-types/annotated-types |
 | anyio | 4.16.0 | MIT | https://anyio.readthedocs.io/en/latest/ |
 | click | 8.5.1 | BSD-3-Clause | https://click.palletsprojects.com/page/changes/ |
-| fastapi | 0.165.0 | MIT | https://github.com/fastapi/fastapi |
+| fastapi | 0.165.2 | MIT | https://github.com/fastapi/fastapi |
 | h11 | 0.16.0 | MIT License | https://github.com/python-hyper/h11 |
 | idna | 3.20 | BSD-3-Clause | https://github.com/kjd/idna/blob/master/HISTORY.md |
 | olefile | 0.47 | BSD License | https://www.decalage.info/python/olefileio |
