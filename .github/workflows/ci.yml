@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:   # started by dependabot-notices.yml after it commits refreshed notices
 
 permissions:
   contents: read
@@ -78,7 +77,8 @@ jobs:
         run: uv export --frozen --no-dev --no-hashes > requirements.txt && uvx pip-audit==2.10.1 -r requirements.txt
 
   licenses:
-    # THIRD_PARTY_NOTICES.md must list what actually ships (ADR 0023).
+    # Fails on a changed license or a new non-permissive one (ADR 0023). The file itself is refreshed on main
+    # after each merge by refresh-notices.yml, so dependency updates pass without a commit of their own.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -101,7 +101,7 @@ jobs:
         working-directory: web
       - run: uv sync --frozen --no-dev
         working-directory: extractor
-      - name: Third-party notices are up to date
+      - name: Third-party licenses are acceptable
         run: python3 tools/third_party_notices.py --check
 
   secrets:

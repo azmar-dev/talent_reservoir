@@ -15,7 +15,7 @@ The owner will publish the product as free, open-source software (2026-12-06). U
    - AGPL matches PyMuPDF and Garage, so no part of the product needs a separate license story. It also keeps hosted modified versions open.
 2. **Third-party notices are generated, not hand-written.**
    - `tools/third_party_notices.py` reads what actually ships: the NuGet runtime closure of Api and Worker, the web app's production npm packages, and the extractor's non-dev Python packages. It adds a fixed table of the container images and the extractor's Debian packages.
-   - It writes `THIRD_PARTY_NOTICES.md` and `extractor/THIRD_PARTY_NOTICES.md`. CI fails when they are out of date (`--check`).
+   - It writes `THIRD_PARTY_NOTICES.md` and `extractor/THIRD_PARTY_NOTICES.md`. On every pull request CI runs `--check`, which fails when a listed package's license changed or a new package has a license outside the permissive list (`PERMISSIVE` in the script); copyleft or unknown licenses need a person. After each merge to `main`, `.github/workflows/refresh-notices.yml` regenerates both files and commits them (2026-12-13: replaces an exact-match check, so dependency updates need no extra commit or approval).
 3. **The license travels with each image.**
    - Every image the project builds (api, worker, backup, extractor) copies `LICENSE` and the notices to `/licenses/`, and carries `org.opencontainers.image.licenses="AGPL-3.0-or-later"`.
    - Debian copyright files stay in `/usr/share/doc`, and Debian sources are at sources.debian.org.

@@ -168,39 +168,52 @@ def main() -> int:
         "## Base image and system packages\n\nBuilt on `python:3.12-slim` (Python: PSF-2.0; Debian). It adds"
         + CONTAINERS.split("The extractor image adds", 1)[1],
     ])
-    stale, versions_only = [], []
-    for path, text in [(ROOT / "THIRD_PARTY_NOTICES.md", root), (ROOT / "extractor" / "THIRD_PARTY_NOTICES.md", extractor)]:
-        if check:
-            current = path.read_text(encoding="utf-8") if path.exists() else None
-            if current == text:
-                continue
-            # A package added or removed, or a license changed, fails the check. A version bump alone (Dependabot)
-            # only asks for a refresh: the licenses shipped are still the ones listed.
-            if current is not None and without_versions(current) == without_versions(text):
-                versions_only.append(str(path.relative_to(ROOT)))
-            else:
-                stale.append(str(path.relative_to(ROOT)))
-        else:
+    if not check:
+        for path, text in [(ROOT / "THIRD_PARTY_NOTICES.md", root), (ROOT / "extractor" / "THIRD_PARTY_NOTICES.md", extractor)]:
             path.write_text(text, encoding="utf-8")
-    if versions_only:
-        print("Versions changed (licenses unchanged): " + ", ".join(versions_only)
-              + ". Refresh with: python3 tools/third_party_notices.py", file=sys.stderr)
-    if stale:
-        print("Out of date: " + ", ".join(stale) + ". Run: python3 tools/third_party_notices.py", file=sys.stderr)
+        return 0
+
+    # --check (CI, every pull request): fail only on what needs a person. The file itself is refreshed on main after
+    # each merge (.github/workflows/refresh-notices.yml), so a version bump or a new permissive package passes here.
+    problems, refresh = [], []
+    for path, text in [(ROOT / "THIRD_PARTY_NOTICES.md", root), (ROOT / "extractor" / "THIRD_PARTY_NOTICES.md", extractor)]:
+        current = path.read_text(encoding="utf-8") if path.exists() else ""
+        if current == text:
+            continue
+        refresh.append(str(path.relative_to(ROOT)))
+        listed, now = licenses(current), licenses(text)
+        for name, lic in sorted(now.items()):
+            if name in listed and listed[name] != lic:
+                problems.append(f"{name}: license changed from '{listed[name]}' to '{lic}'")
+            elif name not in listed and lic not in PERMISSIVE:
+                problems.append(f"{name}: new package under '{lic}', which needs a review (not on the permissive list)")
+    if refresh:
+        print("Not current (refreshed on main after merge): " + ", ".join(refresh), file=sys.stderr)
+    if problems:
+        print("License review needed:\n  " + "\n  ".join(sorted(set(problems))), file=sys.stderr)
+        print("If acceptable: add the license to PERMISSIVE in tools/third_party_notices.py (or record the decision"
+              " in an ADR) and run: python3 tools/third_party_notices.py", file=sys.stderr)
         return 1
     return 0
 
 
-def without_versions(text: str) -> str:
-    """The notices with the Version column blanked: what the license check compares."""
-    out = []
+# Licenses a new dependency may have without a review (ADR 0023: AGPL-compatible and permissive). Copyleft or unknown
+# licenses fail the check; packages already listed keep the license they were reviewed with.
+PERMISSIVE = {
+    "MIT", "MIT License", "MIT-CMU", "MIT-0", "Apache-2.0", "Apache Software License", "Apache License 2.0",
+    "BSD-2-Clause", "BSD-3-Clause", "BSD License", "0BSD", "ISC", "Unlicense", "CC0-1.0", "Zlib",
+    "PSF-2.0", "Python-2.0", "PostgreSQL", "PostgreSQL License", "OFL-1.1", "BlueOak-1.0.0",
+}
+
+
+def licenses(text: str) -> dict[str, str]:
+    """Package name to license, from the notices tables (the package names of every section)."""
+    out = {}
     for line in text.splitlines():
         cells = line.split(" | ")
-        if line.startswith("| ") and line.endswith(" |") and len(cells) == 4 and cells[1] not in ("Version", "---"):
-            cells[1] = ""
-        out.append(" | ".join(cells))
-    return "\n".join(out)
-
+        if line.startswith("| ") and line.endswith(" |") and len(cells) == 4 and cells[2] not in ("License", "---"):
+            out[cells[0][2:].strip()] = cells[2].strip()
+    return out
 
 if __name__ == "__main__":
     sys.exit(main())

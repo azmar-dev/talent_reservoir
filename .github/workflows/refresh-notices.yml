@@ -1,25 +1,25 @@
-name: dependabot-notices
+name: refresh-notices
 
-# Dependabot updates change the packages that ship, so THIRD_PARTY_NOTICES.md must be regenerated (ADR 0023).
-# On a Dependabot pull request this regenerates it, commits it to the PR branch and runs CI again on that commit
-# (pushes made with GITHUB_TOKEN do not start workflows by themselves). The licenses job in ci.yml still decides:
-# it fails if a package's license changed. Runs only for Dependabot, only on its own branch.
+# THIRD_PARTY_NOTICES.md lists what ships (ADR 0023). After a merge to main (usually a Dependabot update), this
+# regenerates it and commits the result to main. The commit is marked [skip ci]: it only changes the notices, which
+# the merged change already passed the license check for. Nothing runs on pull requests, so nothing waits for approval.
 on:
-  pull_request:
+  push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write   # commit the refreshed notices to the Dependabot branch
-  actions: write    # start ci.yml on the new commit
+  contents: write
+
+concurrency:
+  group: refresh-notices
+  cancel-in-progress: false
 
 jobs:
-  notices:
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+  refresh:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.head_ref }}
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
@@ -37,17 +37,14 @@ jobs:
         working-directory: web
       - run: uv sync --frozen --no-dev
         working-directory: extractor
-      - name: Regenerate the notices; commit and rerun CI if they changed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
+      - name: Regenerate and commit if changed
         run: |
           python3 tools/third_party_notices.py
           if git diff --quiet -- THIRD_PARTY_NOTICES.md extractor/THIRD_PARTY_NOTICES.md; then
-            echo "Notices already up to date."; exit 0
+            echo "Notices are current."; exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Refresh third-party notices" -- THIRD_PARTY_NOTICES.md extractor/THIRD_PARTY_NOTICES.md
-          git push origin "HEAD:$BRANCH"
-          gh workflow run ci.yml --ref "$BRANCH"
+          git commit -m "Refresh third-party notices [skip ci]" -- THIRD_PARTY_NOTICES.md extractor/THIRD_PARTY_NOTICES.md
+          git pull --rebase origin main
+          git push origin HEAD:main
