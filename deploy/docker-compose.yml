@@ -231,6 +231,9 @@ services:
     <<: *hardening
     image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
     secrets: [garage_rpc_secret, garage_admin_token, garage_metrics_token]
+    environment:
+      # garage_admin_token is 0640 + ACL so migrate can read it (secure-secrets.sh); group-only, not world-readable
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
     volumes:
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/meta:/var/lib/garage/meta"
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/garage/data:/var/lib/garage/data"
