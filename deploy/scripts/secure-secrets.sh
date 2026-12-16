@@ -26,6 +26,8 @@ own s3_api_secret_key       "$APP_GID" 0640
 own dp-cert.pfx             "$APP_GID" 0640
 own dp_cert_password        "$APP_GID" 0640
 own recovery_pepper         "$APP_GID" 0640
+own graph_mail_client_secret "$APP_GID" 0640   # worker (system email via Graph)
+own smtp_password           "$APP_GID" 0640   # worker (system email via SMTP)
 own postgres_bootstrap_password "$PG_UID" 0600
 own postgres_owner_password "$PG_UID"  0640; setfacl -m "g:${APP_GID}:r" secrets/postgres_owner_password  # + migrate
 own postgres_app_password   "$APP_GID" 0640; setfacl -m "u:${PG_UID}:r" secrets/postgres_app_password     # + postgres init

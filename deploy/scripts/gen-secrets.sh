@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates deploy/secrets/* with random values. Never overwrites an existing file.
-# Production: run once on the server as root, then `chown -R root:10001 deploy/secrets && chmod 0640 deploy/secrets/*`.
+# Production: run as root, then scripts/secure-secrets.sh (install.sh runs both; re-run them after an upgrade adds a secret).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
@@ -32,6 +32,11 @@ put garage_admin_token      "$(rand_hex 32)"
 put garage_metrics_token    "$(rand_hex 32)"
 put dp_cert_password        "$(rand_hex 24)"
 put recovery_pepper         "$(rand_hex 32)"       # HMAC key for recovery-code hashes (API only)
+# System email credentials (Worker only): created empty, filled by the operator for the chosen transport
+# (deploy/.env.example). An empty file counts as "not set".
+for f in graph_mail_client_secret smtp_password; do
+  if [[ -e "secrets/$f" ]]; then echo "  keep   $f"; else : > "secrets/$f"; echo "  create $f (empty: fill in if you use it)"; fi
+done
 
 if [[ ! -s secrets/dp-cert.pfx ]]; then
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT

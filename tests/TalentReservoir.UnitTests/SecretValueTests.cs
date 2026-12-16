@@ -15,6 +15,15 @@ public sealed class SecretValueTests : IDisposable
     }
 
     [Fact]
+    public void Empty_file_counts_as_not_set()
+    {
+        File.WriteAllText(_file, " \n");
+        var cfg = new Dictionary<string, string?> { ["X_FILE"] = _file };
+        Assert.Null(SecretValue.Read(k => cfg.GetValueOrDefault(k), "X"));
+        Assert.Throws<InvalidOperationException>(() => SecretValue.Require(k => cfg.GetValueOrDefault(k), "X"));
+    }
+
+    [Fact]
     public void Falls_back_to_plain_value()
     {
         var cfg = new Dictionary<string, string?> { ["X"] = "plain" };

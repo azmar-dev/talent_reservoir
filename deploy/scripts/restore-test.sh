@@ -46,7 +46,7 @@ cp -R docker-compose.yml garage.toml postgres-init "$work/deploy/"
 [[ -f docker-compose.dev.yml ]] && cp docker-compose.dev.yml "$work/deploy/"
 [[ -d clamav ]] && cp -R clamav "$work/deploy/"
 mkdir -p "$work/deploy/scripts" && cp scripts/gen-secrets.sh "$work/deploy/scripts/"
-grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR|EMAIL_TRANSPORT|SMTP_[A-Z_]*|PUBLIC_URL)=' .env > "$work/deploy/.env"
+grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR|EMAIL_TRANSPORT|SMTP_[A-Z_]*|GRAPH_MAIL_[A-Z_]*|PUBLIC_URL)=' .env > "$work/deploy/.env"
 cat >> "$work/deploy/.env" <<ENV
 TALENT_RESERVOIR_DATA_DIR=$work/data
 TALENT_RESERVOIR_API_PORT=8490
