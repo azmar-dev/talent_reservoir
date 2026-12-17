@@ -28,6 +28,14 @@ Credentials are stored encrypted with Data Protection, never in files or logs.
 - Timeouts: check the Worker's egress (`scripts/check-exposure.sh`) and the egress allow-list (doc 09 §1).
 - The source retries by itself with back-off. Nothing in the source mailbox is ever changed (rule 6).
 
+## System email
+
+**Set up or change** on Admin → **System email** (ADR 0029): Microsoft 365 (follow the in-app guide *Send system email with Microsoft 365*) or SMTP. Save (password and authenticator code), then *Send test email*. Credentials are stored encrypted in the database; none belong in `.env` or `deploy/secrets/`.
+
+**Renew the Microsoft 365 client secret** (at most every 24 months): create a new secret on the app registration, paste it on Admin → System email, save, *Send test email*, then delete the old secret.
+
+**Invitations do not arrive.** *Send test email* shows what the server answered. A 403 from Graph means the Exchange scope (`Application Mail.Send` for the sending mailbox) is missing or not yet applied (up to an hour). The Worker log names each failed message by id; `system_emails.last_error` holds the reason. Unsent messages expire after 24 hours: invite again once email works.
+
 ## AI provider
 
 **Rotate the LLM key.** Admin → **AI** → edit the provider, paste the new key and save, then click *Test*. When the test passes, revoke the old key at the vendor.

@@ -2491,6 +2491,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetEmailSettings"];
+        put: operations["UpdateEmailSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TestEmailSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3133,6 +3165,45 @@ export interface components {
             fromCandidate: boolean;
             jobCode: null | string;
         };
+        EmailSettingsRequest: {
+            transport: components["schemas"]["EmailTransport"];
+            fromAddress: null | string;
+            graphTenantId: null | string;
+            graphClientId: null | string;
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: null | number | string;
+            smtpSecurity: null | components["schemas"]["SmtpSecurity"];
+            smtpUsername: null | string;
+            secret: null | string;
+        };
+        EmailSettingsView: {
+            transport: components["schemas"]["EmailTransport"];
+            fromAddress: null | string;
+            graphTenantId: null | string;
+            graphClientId: null | string;
+            smtpHost: null | string;
+            /** Format: int32 */
+            smtpPort: null | number | string;
+            smtpSecurity: components["schemas"]["SmtpSecurity"];
+            smtpUsername: null | string;
+            secretSet: boolean;
+            /** Format: date-time */
+            secretUpdatedAt: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            testStatus: components["schemas"]["EmailTestStatus"];
+            testMessage: null | string;
+            /** Format: date-time */
+            testRequestedAt: null | string;
+            /** Format: date-time */
+            testCompletedAt: null | string;
+            insecureSmtpAllowed: boolean;
+        };
+        /** @enum {unknown} */
+        EmailTestStatus: "None" | "Pending" | "Succeeded" | "Failed";
+        /** @enum {unknown} */
+        EmailTransport: "ServerDefault" | "Graph" | "Smtp";
         /** @enum {unknown} */
         EmploymentType: "FullTime" | "PartTime" | "Contract" | "Temporary" | "Internship" | null;
         EraseManyRequest: {
@@ -3746,6 +3817,14 @@ export interface components {
         };
         /** @enum {unknown} */
         PostWorkStatus: "None" | "Pending" | "Ready" | "Failed";
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
+        };
         ProfileRequest: {
             displayName: string;
             phone: null | string;
@@ -4048,6 +4127,8 @@ export interface components {
             /** Format: int32 */
             candidates: number | string;
         };
+        /** @enum {unknown} */
+        SmtpSecurity: "StartTls" | "SslOnConnect" | "None";
         SocialAccountView: {
             channel: string;
             capability: components["schemas"]["SocialCapability"];
@@ -8788,6 +8869,88 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    GetEmailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsView"];
+                };
+            };
+        };
+    };
+    UpdateEmailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    TestEmailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsView"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

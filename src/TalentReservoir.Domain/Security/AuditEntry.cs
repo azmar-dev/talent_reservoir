@@ -132,4 +132,6 @@ public static class AuditActions
     public const string SenderUnblocked = "mail.sender_unblocked";
     public const string ErasureReapplied = "candidate.erasure_reapplied";
     public const string FileLifecycleChanged = "files.lifecycle_changed";
+    public const string EmailSettingsChanged = "email_settings.changed";
+    public const string EmailTestRequested = "email_settings.test_requested";
 }

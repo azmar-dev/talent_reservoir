@@ -24,8 +24,6 @@ x-app-env: &app-env
   TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: /run/secrets/dp_cert_password
 
 x-app-secrets: &app-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password]
-# System email credentials (Worker only, ADR 0003). gen-secrets.sh creates them empty; fill the one your transport uses.
-x-worker-secrets: &worker-secrets [postgres_app_password, meili_master_key, s3_access_key, s3_secret_key, dp_cert, dp_cert_password, graph_mail_client_secret, smtp_password]
 # The API holds only a search-only Meilisearch key (doc 05 §2, ADR 0013); the master key stays with the worker.
 # The API also has its own narrower storage key (read cv-clean/cv-archive/media, write-only cv-quarantine; ADR 0018).
 x-api-secrets: &api-secrets [postgres_app_password, meili_search_key, s3_api_access_key, s3_api_secret_key, dp_cert, dp_cert_password, recovery_pepper]
@@ -50,11 +48,6 @@ services:
       TALENT_RESERVOIR_DP_KEYS_PATH: ""            # migrate does not use Data Protection
       TALENT_RESERVOIR_DP_CERT_PATH: ""
       TALENT_RESERVOIR_DP_CERT_PASSWORD_FILE: ""
-      # System email is the Worker's alone (ADR 0003): it holds those secrets, so ignore the .env email settings here.
-      TALENT_RESERVOIR_GRAPH_MAIL_TENANT_ID: ""
-      TALENT_RESERVOIR_GRAPH_MAIL_CLIENT_SECRET_FILE: ""
-      TALENT_RESERVOIR_SMTP_HOST: ""
-      TALENT_RESERVOIR_SMTP_PASSWORD_FILE: ""
     secrets: [postgres_app_password, postgres_owner_password, s3_access_key, s3_secret_key, s3_api_access_key, s3_api_secret_key, garage_admin_token]
     networks: [backend]
     depends_on:
@@ -76,11 +69,6 @@ services:
       TALENT_RESERVOIR_RECOVERY_PEPPER_FILE: /run/secrets/recovery_pepper    # API only (recovery codes)
       TALENT_RESERVOIR_S3_ACCESS_KEY_FILE: /run/secrets/s3_api_access_key     # cannot read original attachments (rule 2)
       TALENT_RESERVOIR_S3_SECRET_KEY_FILE: /run/secrets/s3_api_secret_key
-      # System email is the Worker's alone (ADR 0003): it holds those secrets, so ignore the .env email settings here.
-      TALENT_RESERVOIR_GRAPH_MAIL_TENANT_ID: ""
-      TALENT_RESERVOIR_GRAPH_MAIL_CLIENT_SECRET_FILE: ""
-      TALENT_RESERVOIR_SMTP_HOST: ""
-      TALENT_RESERVOIR_SMTP_PASSWORD_FILE: ""
     secrets: *api-secrets
     # Bound to one host IP. Docker-published ports bypass normal nftables INPUT rules, so access is
     # restricted to the Caddy host in the DOCKER-USER chain (docs/09 §1). Never use 0.0.0.0 here.
@@ -102,7 +90,7 @@ services:
     environment:
       <<: *app-env
       TALENT_RESERVOIR_ERASURE_JOURNAL: /journal/erasures.jsonl   # erasures, IDs and hashes only; copied into every backup (doc 06 §8)
-    secrets: *worker-secrets
+    secrets: *app-secrets
     volumes:
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/dpkeys:/dpkeys"
       - "${TALENT_RESERVOIR_DATA_DIR:-/srv/talent-reservoir}/journal:/journal"
@@ -286,5 +274,3 @@ secrets:
   dp_cert:                 { file: ./secrets/dp-cert.pfx }
   dp_cert_password:        { file: ./secrets/dp_cert_password }
   recovery_pepper:         { file: ./secrets/recovery_pepper }
-  graph_mail_client_secret: { file: ./secrets/graph_mail_client_secret }
-  smtp_password:           { file: ./secrets/smtp_password }

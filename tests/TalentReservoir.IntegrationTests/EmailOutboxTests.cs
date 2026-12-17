@@ -34,7 +34,7 @@ public sealed class EmailOutboxTests(PostgresFixture pg)
         for (var i = 0; i < 2; i++)
         {
             await using var db = PostgresFixture.CreateContext(pg.AppConnectionString);
-            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
         }
         Assert.Single(sender.Sent, to => to == good); // sent once, not again
         Assert.Equal(SystemEmailStatus.Sent, (await LoadAsync(goodId)).Status);
@@ -51,12 +51,53 @@ public sealed class EmailOutboxTests(PostgresFixture pg)
         await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
         {
             await db.SystemEmails.Where(e => e.Id == id).ExecuteUpdateAsync(u => u.SetProperty(e => e.CreatedAt, DateTimeOffset.UtcNow.AddHours(-25)));
-            await new OutboxEmailDispatcher(db, new DisabledEmailSender(), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(new DisabledEmailSender()), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
         }
         var row = await LoadAsync(id);
         Assert.Equal(SystemEmailStatus.Failed, row.Status);
         Assert.Null(row.TextBody);
         Assert.Null(row.HtmlBody);
+    }
+
+    private sealed class DownSender : IEmailSender
+    {
+        public int Attempts { get; private set; }
+        public string Transport => "smtp";
+        public Task SendAsync(OutgoingEmail email, CancellationToken cancellationToken)
+        {
+            Attempts++;
+            throw new EmailSendException("The SMTP server did not answer.", serverDown: true);
+        }
+    }
+
+    [Fact]
+    public async Task When_the_server_is_down_the_rest_of_the_pass_does_not_try_it_again()
+    {
+        var first = await EnqueueAsync($"down1-{Guid.NewGuid():N}@example.test");
+        var second = await EnqueueAsync($"down2-{Guid.NewGuid():N}@example.test");
+        var sender = new DownSender();
+        await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System),
+                NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+        Assert.Equal(1, sender.Attempts);
+        var rows = new[] { await LoadAsync(first), await LoadAsync(second) };
+        Assert.True(rows.Sum(r => r.Attempts) <= 1); // after the first failure, the rest wait without using up an attempt
+        Assert.All(rows, r => Assert.Equal(SystemEmailStatus.Pending, r.Status));
+    }
+
+    [Fact]
+    public async Task Without_a_configured_transport_messages_wait_without_using_up_attempts()
+    {
+        var to = $"wait-{Guid.NewGuid():N}@example.test";
+        var id = await EnqueueAsync(to);
+        await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(new DisabledEmailSender()), new SystemClock(TimeProvider.System),
+                NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+        var row = await LoadAsync(id);
+        Assert.Equal(SystemEmailStatus.Pending, row.Status);
+        Assert.Equal(0, row.Attempts);
+        Assert.NotNull(row.TextBody);
+        Assert.True(row.NextAttemptAt > DateTimeOffset.UtcNow.AddSeconds(30));
     }
 
     private sealed class FakeSender(Func<OutgoingEmail, bool> succeed) : IEmailSender
@@ -97,9 +138,9 @@ public sealed class EmailOutboxTests(PostgresFixture pg)
         var id = await EnqueueAsync(to);
         var sender = new FakeSender(_ => true);
         await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
-            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
         await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
-            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
 
         Assert.Single(sender.Sent, e => e.To == to);
         var row = await LoadAsync(id);
@@ -115,7 +156,7 @@ public sealed class EmailOutboxTests(PostgresFixture pg)
         var id = await EnqueueAsync(to);
         var sender = new FakeSender(e => e.To != to);
         await using (var db = PostgresFixture.CreateContext(pg.AppConnectionString))
-            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
         var row = await LoadAsync(id);
         Assert.Equal(SystemEmailStatus.Pending, row.Status);
         Assert.Equal(1, row.Attempts);
@@ -127,7 +168,7 @@ public sealed class EmailOutboxTests(PostgresFixture pg)
             await db.SystemEmails.Where(e => e.Id == id).ExecuteUpdateAsync(u => u
                 .SetProperty(e => e.Attempts, SystemEmail.MaxAttempts - 1)
                 .SetProperty(e => e.NextAttemptAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
-            await new OutboxEmailDispatcher(db, sender, new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
+            await new OutboxEmailDispatcher(db, new FixedEmailSenderResolver(sender), new SystemClock(TimeProvider.System), NullLogger<OutboxEmailDispatcher>.Instance).DispatchDueAsync(default);
         }
         row = await LoadAsync(id);
         Assert.Equal(SystemEmailStatus.Failed, row.Status);

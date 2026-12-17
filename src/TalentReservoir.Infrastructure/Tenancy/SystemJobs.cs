@@ -15,6 +15,7 @@ public static class SystemJobs
         "src/TalentReservoir.Infrastructure/Llm/LlmBatchOrgs.cs", // org ids with batch work only; each org is then processed under its tenant (ADR 0015)
         "src/TalentReservoir.Infrastructure/Social/SocialDue.cs", // org ids with due scheduled posts or channel checks only; each org is then handled under its tenant (ADR 0017)
         "src/TalentReservoir.Infrastructure/Search/SavedSearchDigestDue.cs", // org ids with alerting saved searches only; each org's digest runs under its tenant (ADR 0020)
+        "src/TalentReservoir.Infrastructure/Messaging/EmailTestDue.cs", // org ids with a pending "Send test email" only; each test runs under its tenant (ADR 0029)
     };
 
     /// <summary>

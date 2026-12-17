@@ -21,33 +21,24 @@ public class SettingsTests
         }).Build());
 
     [Fact]
-    public void Api_and_migrate_ignore_system_email_settings_from_env_file()
+    public void Server_default_email_never_takes_credentials_from_env()
     {
-        // .env holds the Worker's email settings; compose blanks them in api/migrate, where the secret file is not mounted.
-        var config = new ConfigurationBuilder()
+        // Credentials are entered on Admin → System email (ADR 0029); .env only names an unauthenticated SMTP default.
+        var s = TalentReservoirSettings.From(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["TALENT_RESERVOIR_DB_APP"] = "Host=db;Username=app",
-                ["TALENT_RESERVOIR_EMAIL_TRANSPORT"] = "graph",
-                ["TALENT_RESERVOIR_GRAPH_MAIL_TENANT_ID"] = "tenant",
-                ["TALENT_RESERVOIR_GRAPH_MAIL_CLIENT_ID"] = "client",
-                ["TALENT_RESERVOIR_GRAPH_MAIL_CLIENT_SECRET_FILE"] = "/run/secrets/graph_mail_client_secret",
-                ["TALENT_RESERVOIR_GRAPH_MAIL_SENDER"] = "no-reply@example.test",
-                ["TALENT_RESERVOIR_SMTP_HOST"] = "smtp.example.test",
-                ["TALENT_RESERVOIR_SMTP_PASSWORD_FILE"] = "/run/secrets/smtp_password",
+                ["TALENT_RESERVOIR_EMAIL_TRANSPORT"] = "smtp",
+                ["TALENT_RESERVOIR_SMTP_HOST"] = "mailpit",
+                ["TALENT_RESERVOIR_SMTP_USER"] = "someone",
+                ["TALENT_RESERVOIR_SMTP_PASSWORD"] = Secret,
                 ["TALENT_RESERVOIR_SMTP_FROM"] = "no-reply@example.test",
-            })
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["TALENT_RESERVOIR_GRAPH_MAIL_TENANT_ID"] = "",
-                ["TALENT_RESERVOIR_GRAPH_MAIL_CLIENT_SECRET_FILE"] = "",
-                ["TALENT_RESERVOIR_SMTP_HOST"] = "",
-                ["TALENT_RESERVOIR_SMTP_PASSWORD_FILE"] = "",
-            })
-            .Build();
-        var s = TalentReservoirSettings.From(config, allowPlainSecrets: false);
-        Assert.Null(s.GraphMail);
-        Assert.Null(s.Smtp);
+                ["TALENT_RESERVOIR_SMTP_PRIVATE_HOSTS"] = "relay.lan, 10.0.0.5:2525",
+            }).Build());
+        Assert.Equal("mailpit", s.Smtp!.Host);
+        Assert.Null(s.Smtp.User);
+        Assert.Null(s.Smtp.Password);
+        Assert.Equal(2, s.SmtpPrivateHosts.Count);
     }
 
     [Fact]

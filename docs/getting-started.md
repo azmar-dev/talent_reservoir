@@ -108,10 +108,9 @@ The values you must set:
 | `TALENT_RESERVOIR_BIND_IP` | This server's LAN IP. The API port is published only on it, never on `0.0.0.0` |
 | `TALENT_RESERVOIR_KNOWN_PROXIES` | Your reverse proxy's IP. Only it may reach the API port, and only its `X-Forwarded-*` headers are trusted |
 | `TALENT_RESERVOIR_ALLOWED_NETWORKS` | Your office LAN and VPN ranges (CIDR, comma-separated). Requests from anywhere else are refused |
-| `TALENT_RESERVOIR_EMAIL_TRANSPORT` and the `SMTP_*` or `GRAPH_MAIL_*` values | How system email is sent. Passwords go in files under `deploy/secrets/`, not in `.env` |
 | `TALENT_RESERVOIR_DATA_DIR` | Where data lives (default `/srv/talent-reservoir`); ideally a separate, backed-up disk |
 
-The rest have working defaults; `.env.example` explains each. Keys for your mailbox, AI provider and social pages are **not** set here: you enter them in the app, which stores them encrypted.
+The rest have working defaults; `.env.example` explains each. Keys for system email, your mailbox, AI provider and social pages are **not** set here: you enter them in the app, which stores them encrypted.
 
 ### 2.3 Install
 
@@ -191,14 +190,15 @@ Set up backups before real CVs arrive. [docs/runbook.md](runbook.md), section *B
 Everything below is in the app. Every field has a **?** button that explains it, and the help panel has step-by-step guides for each mail provider and AI provider.
 
 1. **Sign in** with the setup link: choose a password, enrol an authenticator app (or a passkey later under *Profile & security*), and store the recovery codes.
-2. **Admin → Organization:** legal and display name, careers email, job code prefix (Job IDs start with it), time zone, phone region, logo and colours. If you hire for several companies, add them under **Admin → Companies**.
-3. **Admin → AI:** add a provider: Google Gemini, or any OpenAI-compatible endpoint. Choose its **data policy** honestly. Providers that may train on your data only ever get redacted text, and contact details are never sent to any provider.
-4. **Admin → Mail sources:** add the mailbox CVs arrive in: Microsoft 365, Gmail / Google Workspace, or IMAP. Access is read-only: nothing in the mailbox is ever moved, deleted or marked as read. Choose whether to read only new mail or older mail too.
-5. **Admin → Users:** invite recruiters and hiring managers. Each gets an email with a setup link. See *Roles* in the help for who can see what.
-6. **Jobs → New job:** each job gets a Job ID: your prefix, the year, a number and a check character. Ask applicants to put it in their email subject: then CVs land on the job automatically. Write or generate the rubric that applications are scored against. Optionally publish the job to Facebook or LinkedIn (**Admin → Social**).
-7. **Watch the first CVs arrive.** The home page shows the health of every service. Each attachment is virus-scanned, converted to a safe PDF in a sandbox with no network, read by the AI and scored. CVs without a Job ID wait in **Unassigned**, and everyone ends up searchable under **Candidates**.
-8. **Old mail:** if the mailbox holds years of CVs, **Admin → Backlog** imports them and helps attribute each to the job it was for.
-9. **Admin → Storage:** choose what happens to old files: compress them (default), or remove the file bytes after a number of months. Candidate data itself is never deleted automatically.
+2. **Admin → System email:** choose Microsoft 365 or SMTP so invitations and password resets can be sent, then click **Send test email**. For Microsoft 365, the help's guide walks through the shared mailbox and the app permission.
+3. **Admin → Organization:** legal and display name, careers email, job code prefix (Job IDs start with it), time zone, phone region, logo and colours. If you hire for several companies, add them under **Admin → Companies**.
+4. **Admin → AI:** add a provider: Google Gemini, or any OpenAI-compatible endpoint. Choose its **data policy** honestly. Providers that may train on your data only ever get redacted text, and contact details are never sent to any provider.
+5. **Admin → Mail sources:** add the mailbox CVs arrive in: Microsoft 365, Gmail / Google Workspace, or IMAP. Access is read-only: nothing in the mailbox is ever moved, deleted or marked as read. Choose whether to read only new mail or older mail too.
+6. **Admin → Users:** invite recruiters and hiring managers. Each gets an email with a setup link. See *Roles* in the help for who can see what.
+7. **Jobs → New job:** each job gets a Job ID: your prefix, the year, a number and a check character. Ask applicants to put it in their email subject: then CVs land on the job automatically. Write or generate the rubric that applications are scored against. Optionally publish the job to Facebook or LinkedIn (**Admin → Social**).
+8. **Watch the first CVs arrive.** The home page shows the health of every service. Each attachment is virus-scanned, converted to a safe PDF in a sandbox with no network, read by the AI and scored. CVs without a Job ID wait in **Unassigned**, and everyone ends up searchable under **Candidates**.
+9. **Old mail:** if the mailbox holds years of CVs, **Admin → Backlog** imports them and helps attribute each to the job it was for.
+10. **Admin → Storage:** choose what happens to old files: compress them (default), or remove the file bytes after a number of months. Candidate data itself is never deleted automatically.
 
 AI scores are advice for people, never decisions: no candidate is rejected automatically, and protected attributes (age, gender, religion, nationality, photo, health…) never feed a score.
 
@@ -252,7 +252,7 @@ Read the *Upgrade notes* in [docs/runbook.md](runbook.md) before upgrading: a re
 | The page does not load through the proxy | The firewall allows only the proxy's IP: test from the proxy machine. Check that the host in `TALENT_RESERVOIR_PUBLIC_URL` matches the one users type |
 | Sign-in loops or cookies are refused | The app must be opened over `https://` at the `PUBLIC_URL` address, and the proxy must send `X-Forwarded-Proto` |
 | Passkeys are unavailable | They need a host name, not an IP address, in `PUBLIC_URL` |
-| No invitation emails | Check the system email settings, then `docker compose logs worker` |
+| No invitation emails | Admin → System email → **Send test email**; the result says what to check |
 | A mailbox stopped syncing, or the AI fails | The admin home page shows each service's status, and Admin → Mail sources and Admin → AI show the last error. [docs/runbook.md](runbook.md) has the fixes |
 
 More: [deploy/README.md](../deploy/README.md) (every deploy file and secret), [docs/09-deployment-ops.md](09-deployment-ops.md) (network design and monitoring), [docs/runbook.md](runbook.md) (operations, backups, restore), [docs/threat-model.md](threat-model.md) (security design).

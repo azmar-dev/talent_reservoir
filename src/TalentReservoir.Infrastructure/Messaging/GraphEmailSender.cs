@@ -9,8 +9,12 @@ namespace TalentReservoir.Infrastructure.Messaging;
 /// Microsoft Graph sendMail from a dedicated no-reply mailbox (doc 06 §1), with client credentials.
 /// The app registration's Mail.Send must be limited to that one mailbox (RBAC for Applications).
 /// </summary>
-public sealed class GraphEmailSender(GraphMailSettings settings, HttpClient http, TimeProvider time) : IEmailSender, IDisposable
+public sealed class GraphEmailSender(GraphMailSettings settings, HttpClient http, TimeProvider time, Uri? graphApi = null, Uri? login = null)
+    : IEmailSender, IDisposable
 {
+    private readonly Uri _graphApi = graphApi ?? new Uri("https://graph.microsoft.com/v1.0/");
+    private readonly Uri _login = login ?? new Uri("https://login.microsoftonline.com/");
+
     private string? _token;
     private DateTimeOffset _tokenExpires;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
@@ -33,7 +37,7 @@ public sealed class GraphEmailSender(GraphMailSettings settings, HttpClient http
             saveToSentItems = false,
         };
         using var req = new HttpRequestMessage(HttpMethod.Post,
-            new Uri($"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(settings.Sender)}/sendMail"))
+            new Uri(_graphApi, $"users/{Uri.EscapeDataString(settings.Sender)}/sendMail"))
         {
             Content = JsonContent.Create(payload),
         };
@@ -42,11 +46,12 @@ public sealed class GraphEmailSender(GraphMailSettings settings, HttpClient http
         {
             using var resp = await http.SendAsync(req, cancellationToken);
             if (!resp.IsSuccessStatusCode)
-                throw new EmailSendException($"Graph sendMail returned {(int)resp.StatusCode}");
+                throw new EmailSendException($"Graph sendMail returned {(int)resp.StatusCode}{SendHint((int)resp.StatusCode)}",
+                    serverDown: (int)resp.StatusCode is 401 or 403 or 404 or 429 or >= 500);
         }
         catch (HttpRequestException e)
         {
-            throw new EmailSendException("Graph sendMail: network error", e);
+            throw new EmailSendException("Graph sendMail: network error", e, serverDown: true);
         }
     }
 
@@ -64,23 +69,32 @@ public sealed class GraphEmailSender(GraphMailSettings settings, HttpClient http
                 ["grant_type"] = "client_credentials",
             });
             using var resp = await http.PostAsync(
-                new Uri($"https://login.microsoftonline.com/{Uri.EscapeDataString(settings.TenantId)}/oauth2/v2.0/token"), form, ct);
+                new Uri(_login, $"{Uri.EscapeDataString(settings.TenantId)}/oauth2/v2.0/token"), form, ct);
             if (!resp.IsSuccessStatusCode)
-                throw new EmailSendException($"Graph token request returned {(int)resp.StatusCode}");
-            var body = await resp.Content.ReadFromJsonAsync<TokenResponse>(ct) ?? throw new EmailSendException("Graph token response was empty");
+                throw new EmailSendException($"Graph token request returned {(int)resp.StatusCode}: Microsoft refused the tenant ID, client ID or client secret", serverDown: true);
+            var body = await resp.Content.ReadFromJsonAsync<TokenResponse>(ct) ?? throw new EmailSendException("Graph token response was empty", serverDown: true);
             _token = body.AccessToken;
             _tokenExpires = time.GetUtcNow().AddSeconds(Math.Max(60, body.ExpiresIn - 300));
             return _token;
         }
         catch (HttpRequestException e)
         {
-            throw new EmailSendException("Graph token request: network error", e);
+            throw new EmailSendException("Graph token request: network error", e, serverDown: true);
         }
         finally
         {
             _tokenLock.Release();
         }
     }
+
+    /// <summary>What an admin should check (shown on Admin → System email and kept as the outbox error). No addresses.</summary>
+    private static string SendHint(int status) => status switch
+    {
+        401 or 403 => ": the app may not send as this mailbox. Check the Exchange scope (Mail.Send for this mailbox; a new scope can take an hour)",
+        404 => ": the sending mailbox was not found. Check the From address",
+        429 => ": Microsoft is throttling, it will retry",
+        _ => "",
+    };
 
     private sealed record TokenResponse([property: JsonPropertyName("access_token")] string AccessToken, [property: JsonPropertyName("expires_in")] int ExpiresIn);
 }

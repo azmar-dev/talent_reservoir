@@ -93,6 +93,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, Guid>
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
     public DbSet<UserInvite> UserInvites => Set<UserInvite>();
     public DbSet<SystemEmail> SystemEmails => Set<SystemEmail>();
+    public DbSet<EmailSettings> EmailSettings => Set<EmailSettings>();
 
     /// <summary>Evaluated by EF on every query that touches an org-scoped entity. Throws when no tenant is set.</summary>
     internal Guid CurrentOrgId => _tenant.OrgId;

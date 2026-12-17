@@ -6060,6 +6060,94 @@
           }
         }
       }
+    },
+    "/api/admin/email": {
+      "get": {
+        "tags": [
+          "System email"
+        ],
+        "operationId": "GetEmailSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "System email"
+        ],
+        "operationId": "UpdateEmailSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/email/test": {
+      "post": {
+        "tags": [
+          "System email"
+        ],
+        "operationId": "TestEmailSettings",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsView"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8851,6 +8939,206 @@
           }
         }
       },
+      "EmailSettingsRequest": {
+        "required": [
+          "transport",
+          "fromAddress",
+          "graphTenantId",
+          "graphClientId",
+          "smtpHost",
+          "smtpPort",
+          "smtpSecurity",
+          "smtpUsername",
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "transport": {
+            "$ref": "#/components/schemas/EmailTransport"
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphTenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "smtpSecurity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SmtpSecurity"
+              }
+            ]
+          },
+          "smtpUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "EmailSettingsView": {
+        "required": [
+          "transport",
+          "fromAddress",
+          "graphTenantId",
+          "graphClientId",
+          "smtpHost",
+          "smtpPort",
+          "smtpSecurity",
+          "smtpUsername",
+          "secretSet",
+          "secretUpdatedAt",
+          "updatedAt",
+          "testStatus",
+          "testMessage",
+          "testRequestedAt",
+          "testCompletedAt",
+          "insecureSmtpAllowed"
+        ],
+        "type": "object",
+        "properties": {
+          "transport": {
+            "$ref": "#/components/schemas/EmailTransport"
+          },
+          "fromAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphTenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "smtpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "smtpSecurity": {
+            "$ref": "#/components/schemas/SmtpSecurity"
+          },
+          "smtpUsername": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secretSet": {
+            "type": "boolean"
+          },
+          "secretUpdatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "testStatus": {
+            "$ref": "#/components/schemas/EmailTestStatus"
+          },
+          "testMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "testRequestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "testCompletedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "insecureSmtpAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EmailTestStatus": {
+        "enum": [
+          "None",
+          "Pending",
+          "Succeeded",
+          "Failed"
+        ]
+      },
+      "EmailTransport": {
+        "enum": [
+          "ServerDefault",
+          "Graph",
+          "Smtp"
+        ]
+      },
       "EmploymentType": {
         "enum": [
           "FullTime",
@@ -11434,6 +11722,44 @@
           "Failed"
         ]
       },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ProfileRequest": {
         "required": [
           "displayName",
@@ -12743,6 +13069,13 @@
           }
         }
       },
+      "SmtpSecurity": {
+        "enum": [
+          "StartTls",
+          "SslOnConnect",
+          "None"
+        ]
+      },
       "SocialAccountView": {
         "required": [
           "channel",
@@ -13657,6 +13990,9 @@
     },
     {
       "name": "Storage"
+    },
+    {
+      "name": "System email"
     }
   ]
 }

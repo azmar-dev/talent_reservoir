@@ -117,3 +117,25 @@ internal sealed class SystemEmailConfiguration : IEntityTypeConfiguration<System
         b.HasIndex(x => x.NextAttemptAt).HasFilter("status = 'Pending'");
     }
 }
+
+internal sealed class EmailSettingsConfiguration : IEntityTypeConfiguration<EmailSettings>
+{
+    public void Configure(EntityTypeBuilder<EmailSettings> b)
+    {
+        b.ToTable("email_settings");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Transport).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.FromAddress).HasMaxLength(EmailSettings.MaxAddressLength);
+        b.Property(x => x.GraphTenantId).HasMaxLength(EmailSettings.MaxIdLength);
+        b.Property(x => x.GraphClientId).HasMaxLength(EmailSettings.MaxIdLength);
+        b.Property(x => x.SmtpHost).HasMaxLength(EmailSettings.MaxHostLength);
+        b.Property(x => x.SmtpSecurity).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.SmtpUsername).HasMaxLength(EmailSettings.MaxUsernameLength);
+        b.Property(x => x.TestStatus).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.TestMessage).HasMaxLength(EmailSettings.MaxMessageLength);
+        b.HasIndex(x => x.OrgId).IsUnique(); // one row per org
+        b.HasIndex(x => x.TestRequestedAt).HasFilter("test_status = 'Pending'");
+        b.HasOne<Organization>().WithMany().HasForeignKey(x => x.OrgId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

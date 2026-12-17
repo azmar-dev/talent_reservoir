@@ -81,7 +81,8 @@
     "social": "Social",
     "storage": "Storage",
     "companies": "Companies",
-    "blocked": "Blocked senders"
+    "blocked": "Blocked senders",
+    "email": "System email"
   },
   "auth": {
     "login": {
@@ -893,6 +894,48 @@
       "never": "Not yet",
       "unblock": "Unblock",
       "confirmUnblock": "Unblock this sender"
+    },
+    "email": {
+      "title": "System email",
+      "intro": "How {{product}} sends invitations, password resets and security notices to your users. Candidates never receive these emails.",
+      "settings": "Sending",
+      "updatedAt": "Last changed {{at}}.",
+      "transport": "Send with",
+      "transports": {
+        "ServerDefault": "Server default",
+        "Graph": "Microsoft 365 (Exchange Online)",
+        "Smtp": "SMTP server"
+      },
+      "serverDefaultInfo": "The server's own setting is used, if the server owner set one. On a new installation there is none, and invitations are not sent until you choose Microsoft 365 or SMTP.",
+      "graphInfo": "Use a shared mailbox such as no-reply@ (it needs no licence), and allow the app to send as that mailbox only. The help explains each step.",
+      "graphTenantId": "Directory (tenant) ID",
+      "graphClientId": "Application (client) ID",
+      "graphSender": "Send as (mailbox)",
+      "graphSecret": "Client secret",
+      "smtpHost": "SMTP server",
+      "smtpPort": "Port",
+      "smtpSecurity": "Encryption",
+      "securities": {
+        "StartTls": "STARTTLS (usually port 587)",
+        "SslOnConnect": "TLS (usually port 465)",
+        "None": "None (development only)"
+      },
+      "smtpUsername": "User name",
+      "fromAddress": "From address",
+      "smtpPassword": "Password",
+      "secretHint": "Stored encrypted and never shown again.",
+      "secretSaved": "Saved {{at}}. Leave empty to keep it; enter it again if you change the server or the account.",
+      "saved": "Saved. Send a test email to check it.",
+      "test": "Test",
+      "testIntro": "Sends a test email to your own address, with the settings saved above.",
+      "sendTest": "Send test email",
+      "testing": "Sending…",
+      "testStatus": {
+        "None": "Not tested",
+        "Pending": "Sending…",
+        "Succeeded": "Sent",
+        "Failed": "Failed"
+      }
     }
   },
   "home": {

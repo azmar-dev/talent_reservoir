@@ -83,6 +83,9 @@ function AppLayout() {
                   <Link to="/admin/sources" className={navLink}>
                     {t("nav.sources")}
                   </Link>
+                  <Link to="/admin/email" className={navLink}>
+                    {t("nav.email")}
+                  </Link>
                   <Link to="/admin/blocked-senders" className={navLink}>
                     {t("nav.blocked")}
                   </Link>

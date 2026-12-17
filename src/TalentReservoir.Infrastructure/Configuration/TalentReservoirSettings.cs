@@ -52,8 +52,21 @@ public sealed class TalentReservoirSettings
     public Uri SourceUrl { get; init; } = new(Domain.ProductInfo.DefaultSourceUrl);
     public IReadOnlyList<System.Net.IPNetwork> AllowedNetworks { get; init; } = [];
     public IReadOnlyList<System.Net.IPAddress> KnownProxies { get; init; } = [];
+    /// <summary>
+    /// The server's default system email (an org without its own settings on Admin → System email, ADR 0029): SMTP
+    /// without credentials only (Mailpit in development, or a relay that trusts this host). Credentials are entered in
+    /// the app, never in .env.
+    /// </summary>
     public SmtpSettings? Smtp { get; init; }
-    public GraphMailSettings? GraphMail { get; init; }
+
+    /// <summary>
+    /// TALENT_RESERVOIR_EMAIL_SENDING=off: no system email leaves this server, whatever the database says (a restore
+    /// test, a staging copy). Overrides every org's Admin → System email settings (ADR 0029, review M1).
+    /// </summary>
+    public bool EmailSendingDisabled { get; init; }
+
+    /// <summary>SMTP hosts an admin may enter although private or internal (TALENT_RESERVOIR_SMTP_PRIVATE_HOSTS, ADR 0029).</summary>
+    public IReadOnlyList<Mail.ImapPrivateHost> SmtpPrivateHosts { get; init; } = [];
 
     /// <summary>Microsoft Graph API base for mail sources (sovereign clouds change it). Server config only.</summary>
     public Uri GraphApiUrl { get; init; } = new("https://graph.microsoft.com/v1.0/");
@@ -155,14 +168,11 @@ public sealed class TalentReservoirSettings
                 host,
                 int.TryParse(Get("SMTP_PORT"), out var port) ? port : 587,
                 Get("SMTP_SECURITY") ?? "StartTls",
-                Get("SMTP_USER") is { Length: > 0 } u ? u : null,
-                Secret("SMTP_PASSWORD"),
+                null,
+                null,
                 Get("SMTP_FROM") ?? throw Missing("SMTP_FROM")) : null,
-            GraphMail = Get("GRAPH_MAIL_TENANT_ID") is { Length: > 0 } tenant ? new GraphMailSettings(
-                tenant,
-                Get("GRAPH_MAIL_CLIENT_ID") ?? throw Missing("GRAPH_MAIL_CLIENT_ID"),
-                Secret("GRAPH_MAIL_CLIENT_SECRET") ?? throw Missing("GRAPH_MAIL_CLIENT_SECRET_FILE"),
-                Get("GRAPH_MAIL_SENDER") ?? throw Missing("GRAPH_MAIL_SENDER")) : null,
+            SmtpPrivateHosts = Mail.ImapSettings.Parse(Get("SMTP_PRIVATE_HOSTS")).PrivateHosts,
+            EmailSendingDisabled = string.Equals(Get("EMAIL_SENDING"), "off", StringComparison.OrdinalIgnoreCase),
         };
     }
 
@@ -195,14 +205,14 @@ public sealed class TalentReservoirSettings
     private static InvalidOperationException Missing(string key) => new($"Missing required setting {Prefix}{key}.");
 }
 
-/// <summary>SMTP fallback for system email (Worker only). Security: StartTls, SslOnConnect or None (dev only).</summary>
+/// <summary>SMTP for system email (Worker only). Security: StartTls, SslOnConnect or None (dev only). Credentials only from Admin → System email.</summary>
 public sealed record SmtpSettings(string Host, int Port, string Security, string? User,
     [property: JsonIgnore] string? Password, string From)
 {
     public override string ToString() => $"SmtpSettings {{ Host = {Host}, Port = {Port}, Security = {Security}, From = {From} }}";
 }
 
-/// <summary>Microsoft Graph sendMail from a no-reply mailbox (client credentials; Worker only).</summary>
+/// <summary>Microsoft Graph sendMail from one mailbox (client credentials; Worker only). Built from Admin → System email.</summary>
 public sealed record GraphMailSettings(string TenantId, string ClientId, [property: JsonIgnore] string ClientSecret, string Sender)
 {
     public override string ToString() => $"GraphMailSettings {{ TenantId = {TenantId}, ClientId = {ClientId}, Sender = {Sender} }}";

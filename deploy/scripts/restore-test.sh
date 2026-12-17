@@ -46,7 +46,7 @@ cp -R docker-compose.yml garage.toml postgres-init "$work/deploy/"
 [[ -f docker-compose.dev.yml ]] && cp docker-compose.dev.yml "$work/deploy/"
 [[ -d clamav ]] && cp -R clamav "$work/deploy/"
 mkdir -p "$work/deploy/scripts" && cp scripts/gen-secrets.sh "$work/deploy/scripts/"
-grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR|EMAIL_TRANSPORT|SMTP_[A-Z_]*|GRAPH_MAIL_[A-Z_]*|PUBLIC_URL)=' .env > "$work/deploy/.env"
+grep -v -E '^TALENT_RESERVOIR_(DATA_DIR|API_PORT|BIND_IP|EDGE_SUBNET|MAILPIT_PORT|BACKUP_DIR|EMAIL_TRANSPORT|EMAIL_SENDING|SMTP_[A-Z_]*|GRAPH_MAIL_[A-Z_]*|PUBLIC_URL)=' .env > "$work/deploy/.env"
 cat >> "$work/deploy/.env" <<ENV
 TALENT_RESERVOIR_DATA_DIR=$work/data
 TALENT_RESERVOIR_API_PORT=8490
@@ -54,8 +54,10 @@ TALENT_RESERVOIR_MAILPIT_PORT=8035
 TALENT_RESERVOIR_BIND_IP=127.0.0.1
 TALENT_RESERVOIR_EDGE_SUBNET=172.30.29.0/24
 TALENT_RESERVOIR_BACKUP_DIR=$backup
-# Never send the restored database's pending emails anywhere (review P11 L6).
+# Never send the restored database's pending emails anywhere (review P11 L6), whatever the restored
+# Admin → System email settings say (ADR 0029).
 TALENT_RESERVOIR_EMAIL_TRANSPORT=none
+TALENT_RESERVOIR_EMAIL_SENDING=off
 TALENT_RESERVOIR_PUBLIC_URL=http://127.0.0.1:8490
 ENV
 (cd "$work/deploy" && scripts/gen-secrets.sh >/dev/null)

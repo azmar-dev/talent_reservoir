@@ -19,7 +19,7 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
@@ -2846,6 +2846,114 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TalentReservoir.Domain.Messaging.EmailSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("FromAddress")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("from_address");
+
+                    b.Property<string>("GraphClientId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("graph_client_id");
+
+                    b.Property<string>("GraphTenantId")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("graph_tenant_id");
+
+                    b.Property<Guid>("OrgId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org_id");
+
+                    b.Property<byte[]>("SecretEncrypted")
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_encrypted");
+
+                    b.Property<DateTimeOffset?>("SecretUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("secret_updated_at");
+
+                    b.Property<string>("SmtpHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("smtp_host");
+
+                    b.Property<int?>("SmtpPort")
+                        .HasColumnType("integer")
+                        .HasColumnName("smtp_port");
+
+                    b.Property<string>("SmtpSecurity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("smtp_security");
+
+                    b.Property<string>("SmtpUsername")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("smtp_username");
+
+                    b.Property<DateTimeOffset?>("TestCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_completed_at");
+
+                    b.Property<DateTimeOffset?>("TestLeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_lease_until");
+
+                    b.Property<string>("TestMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("test_message");
+
+                    b.Property<DateTimeOffset?>("TestRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("test_requested_at");
+
+                    b.Property<Guid?>("TestRequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("test_requested_by");
+
+                    b.Property<string>("TestStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("test_status");
+
+                    b.Property<string>("Transport")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("transport");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_settings");
+
+                    b.HasIndex("OrgId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_settings_org_id");
+
+                    b.HasIndex("TestRequestedAt")
+                        .HasDatabaseName("ix_email_settings_test_requested_at")
+                        .HasFilter("test_status = 'Pending'");
+
+                    b.ToTable("email_settings", (string)null);
+                });
+
             modelBuilder.Entity("TalentReservoir.Domain.Messaging.SystemEmail", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4612,6 +4720,16 @@ namespace TalentReservoir.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("OrgId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_media_assets_companies_org_id_company_id");
+                });
+
+            modelBuilder.Entity("TalentReservoir.Domain.Messaging.EmailSettings", b =>
+                {
+                    b.HasOne("TalentReservoir.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrgId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_settings_organizations_org_id");
                 });
 
             modelBuilder.Entity("TalentReservoir.Domain.Organizations.Company", b =>

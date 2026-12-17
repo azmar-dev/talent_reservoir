@@ -311,6 +311,12 @@ media_assets                            -- branding images (ADR 0007): uploaded 
 system_emails                           -- outbox for invites/resets/notifications, sent by the Worker (doc 06 §1)
   id, org_id, kind, to_address citext, payload jsonb, status: Pending|Sent|Failed,
   attempts, last_error, created_at, sent_at
+email_settings                          -- how an org's system email is sent (Admin → System email, ADR 0029); one row per org
+  id, org_id unique, transport: ServerDefault|Graph|Smtp, from_address, graph_tenant_id, graph_client_id,
+  smtp_host, smtp_port, smtp_security: StartTls|SslOnConnect|None, smtp_username,
+  secret_encrypted bytea (Data Protection; Graph client secret or SMTP password; never returned), secret_updated_at,
+  updated_at, updated_by, test_status: None|Pending|Succeeded|Failed, test_requested_at, test_requested_by,
+  test_completed_at, test_message, test_lease_until
 ```
 
 Recovery codes and authenticator keys use the ASP.NET Identity tables. Step-up state is `user_sessions.step_up_at` (ADR 0006). The Identity tables are named `users`, `roles`, `user_roles`, `user_claims`, `user_logins`, `user_tokens`, `role_claims`, and `user_passkeys` (credential id key, user id, JSON data: public key, sign count, name, flags; ADR 0021); they are filtered by org in `UserDirectory`, not by the global query filter (ADR 0006).

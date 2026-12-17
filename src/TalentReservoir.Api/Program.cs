@@ -4,6 +4,7 @@ using TalentReservoir.Infrastructure.Candidates;
 using TalentReservoir.Infrastructure.Mail;
 using TalentReservoir.Infrastructure.Jobs;
 using TalentReservoir.Infrastructure.Media;
+using TalentReservoir.Infrastructure.Messaging;
 using System.Security.Claims;
 using FluentValidation;
 using Microsoft.Extensions.Caching.Memory;
@@ -41,6 +42,7 @@ builder.Services.AddBrandingImages();
 builder.Services.AddJobs();
 builder.Services.AddMailSourceAdmin();
 builder.Services.AddSocialSettings();
+builder.Services.AddSystemEmailAdmin();
 builder.Services.AddCandidates();
 builder.Services.AddBacklog();
 builder.Services.AddMemoryCache();
@@ -130,6 +132,7 @@ app.MapBacklogEndpoints();
 app.MapSocialEndpoints();
 app.MapJobPostEndpoints();
 app.MapStorageEndpoints();
+app.MapEmailSettingsEndpoints();
 
 // Unknown /api routes are 404s, never the SPA.
 app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

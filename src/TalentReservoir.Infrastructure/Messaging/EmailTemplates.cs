@@ -17,6 +17,22 @@ public static class EmailTemplates
         "Set your password and set up two-factor sign-in with this single-use link:",
         link, $"The link expires on {expiresAt:yyyy-MM-dd HH:mm} UTC. If you did not expect this, ignore this email.");
 
+    /// <summary>Admin → System email → Send test email (ADR 0029). No link: it only proves that mail arrives.</summary>
+    public static RenderedEmail Test(string orgName)
+    {
+        var e = (string v) => WebUtility.HtmlEncode(v);
+        var intro = $"This is a test email from {ProductInfo.Name} for {orgName}.";
+        var body = "System email works: invitations, password resets and security notices will be sent this way.";
+        var footer = "You receive this because you clicked \"Send test email\" on Admin → System email.";
+        var html = $"""
+            <!doctype html><html><body style="font-family:system-ui,sans-serif;line-height:1.5">
+            <p>{e(intro)}</p><p>{e(body)}</p>
+            <p style="color:#666">{e(footer)}</p>
+            </body></html>
+            """;
+        return new RenderedEmail("test", $"{ProductInfo.Name} test email", $"{intro}\n\n{body}\n\n{footer}\n", html);
+    }
+
     public static RenderedEmail PasswordReset(string orgName, string link) => Build(
         "password_reset",
         $"Reset your {ProductInfo.Name} password",
