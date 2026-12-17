@@ -37,8 +37,8 @@ public static partial class EmailSettingsEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetAsync(AppDbContext db, IHostEnvironment env, CancellationToken ct) =>
-        TypedResults.Ok(View(await db.EmailSettings.AsNoTracking().SingleOrDefaultAsync(ct), env));
+    private static async Task<IResult> GetAsync(AppDbContext db, IClock clock, IHostEnvironment env, CancellationToken ct) =>
+        TypedResults.Ok(View(await db.EmailSettings.AsNoTracking().SingleOrDefaultAsync(ct), env, clock.UtcNow));
 
     private static async Task<IResult> UpdateAsync(EmailSettingsRequest req, AppDbContext db, ITenantContext tenant, IIdGenerator ids,
         IClock clock, ICurrentRequest current, AuditLog audit, EmailSettingsSecrets secrets, TalentReservoirSettings settings,
@@ -110,7 +110,7 @@ public static partial class EmailSettingsEndpoints
         }
 
         var after = Summary(row);
-        if (!isNew && before == after && !secretChanged) return TypedResults.Ok(View(row, env));
+        if (!isNew && before == after && !secretChanged) return TypedResults.Ok(View(row, env, clock.UtcNow));
 
         row.UpdatedAt = now;
         row.UpdatedBy = current.UserId;
@@ -118,7 +118,7 @@ public static partial class EmailSettingsEndpoints
         if (isNew) db.EmailSettings.Add(row);
         audit.Record(AuditActions.EmailSettingsChanged, "email_settings", row.Id.ToString(), new { before, after, secretChanged });
         if (!await SavedAsync(db, ct)) return ConcurrentFirstSave();
-        return TypedResults.Ok(View(row, env));
+        return TypedResults.Ok(View(row, env, clock.UtcNow));
     }
 
     private static async Task<IResult> RequestTestAsync(AppDbContext db, ITenantContext tenant, IIdGenerator ids, IClock clock,
@@ -133,7 +133,7 @@ public static partial class EmailSettingsEndpoints
         }
         else if (row.TestStatus == EmailTestStatus.Pending && row.TestRequestedAt > now - TestDebounce)
         {
-            return TypedResults.Accepted((string?)null, View(row, env)); // one is already on its way
+            return TypedResults.Accepted((string?)null, View(row, env, clock.UtcNow)); // one is already on its way
         }
         else if (row.TestRequestedAt > now - TestMinGap)
         {
@@ -147,7 +147,7 @@ public static partial class EmailSettingsEndpoints
         row.TestLeaseUntil = null;
         audit.Record(AuditActions.EmailTestRequested, "email_settings", row.Id.ToString());
         if (!await SavedAsync(db, ct)) return ConcurrentFirstSave();
-        return TypedResults.Accepted((string?)null, View(row, env));
+        return TypedResults.Accepted((string?)null, View(row, env, clock.UtcNow));
     }
 
     /// <summary>False when another request created this org's row at the same moment (unique org_id).</summary>
@@ -181,12 +181,13 @@ public static partial class EmailSettingsEndpoints
     private static SettingsSummary Summary(EmailSettings r) =>
         new(r.Transport, r.FromAddress, r.GraphTenantId, r.GraphClientId, r.SmtpHost, r.SmtpPort, r.SmtpSecurity, r.SmtpUsername);
 
-    private static EmailSettingsView View(EmailSettings? r, IHostEnvironment env) => r is null
+    private static EmailSettingsView View(EmailSettings? r, IHostEnvironment env, DateTimeOffset now) => r is null
         ? new(EmailTransport.ServerDefault, null, null, null, null, null, SmtpSecurity.StartTls, null, false, null, null,
-            EmailTestStatus.None, null, null, null, env.IsDevelopment())
+            EmailTestStatus.None, null, null, null, false, env.IsDevelopment())
         : new(r.Transport, r.FromAddress, r.GraphTenantId, r.GraphClientId, r.SmtpHost, r.SmtpPort, r.SmtpSecurity, r.SmtpUsername,
             r.SecretEncrypted is { Length: > 0 }, r.SecretUpdatedAt, r.Transport == EmailTransport.ServerDefault && r.UpdatedBy is null ? null : r.UpdatedAt,
-            r.TestStatus, r.TestMessage, r.TestRequestedAt, r.TestCompletedAt, env.IsDevelopment());
+            r.TestStatus, r.TestMessage, r.TestRequestedAt, r.TestCompletedAt,
+            r.TestStatus == EmailTestStatus.Pending && r.TestRequestedAt <= now - TestDebounce, env.IsDevelopment());
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -196,11 +197,13 @@ public static partial class EmailSettingsEndpoints
         string? SmtpHost, int? SmtpPort, SmtpSecurity SmtpSecurity, string? SmtpUsername);
 
     /// <param name="SecretSet">Whether a secret is saved. The secret itself is never returned.</param>
+    /// <param name="TestStalled">The test has waited longer than any send takes: no Worker has picked it up. Asking again is allowed.</param>
     /// <param name="InsecureSmtpAllowed">SMTP without TLS may be chosen (Development only).</param>
     public sealed record EmailSettingsView(
         EmailTransport Transport, string? FromAddress, string? GraphTenantId, string? GraphClientId, string? SmtpHost, int? SmtpPort,
         SmtpSecurity SmtpSecurity, string? SmtpUsername, bool SecretSet, DateTimeOffset? SecretUpdatedAt, DateTimeOffset? UpdatedAt,
-        EmailTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt, bool InsecureSmtpAllowed);
+        EmailTestStatus TestStatus, string? TestMessage, DateTimeOffset? TestRequestedAt, DateTimeOffset? TestCompletedAt, bool TestStalled,
+        bool InsecureSmtpAllowed);
 
     /// <param name="Secret">The Graph client secret or the SMTP password. Empty keeps the saved one (while the account is unchanged).</param>
     public sealed record EmailSettingsRequest(

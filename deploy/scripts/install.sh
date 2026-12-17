@@ -40,7 +40,9 @@ problems=()
   || problems+=("TALENT_RESERVOIR_ALLOWED_NETWORKS: your office LAN and VPN ranges (not the examples)")
 if [[ "${TALENT_RESERVOIR_EMAIL_TRANSPORT:-}" == "smtp" ]]; then
   [[ -n "${TALENT_RESERVOIR_SMTP_HOST:-}" && "${TALENT_RESERVOIR_SMTP_FROM:-}" != *example.invalid ]] \
-    || problems+=("System email: set TALENT_RESERVOIR_SMTP_HOST and _SMTP_FROM (or EMAIL_TRANSPORT=graph)")
+    || problems+=("System email: set TALENT_RESERVOIR_SMTP_HOST and _SMTP_FROM (or EMAIL_TRANSPORT=none and set it up on Admin → System email)")
+elif [[ "${TALENT_RESERVOIR_EMAIL_TRANSPORT:-}" == "graph" ]]; then
+  echo "Note: TALENT_RESERVOIR_EMAIL_TRANSPORT=graph is ignored; set Microsoft 365 on Admin → System email and change it to none." >&2
 fi
 if ((${#problems[@]})); then
   echo "deploy/.env needs these values first:" >&2

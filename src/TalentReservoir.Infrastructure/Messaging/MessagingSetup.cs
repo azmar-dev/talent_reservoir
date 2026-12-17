@@ -34,8 +34,11 @@ public static class MessagingSetup
                 services.AddSingleton<IEmailSender, DisabledEmailSender>();
                 break;
             case "graph":
-                throw new InvalidOperationException(
-                    "TALENT_RESERVOIR_EMAIL_TRANSPORT=graph is no longer read from .env: set Microsoft 365 on Admin → System email (ADR 0029), and set the transport to none.");
+                // Left over from before ADR 0029: Microsoft 365 is set on Admin → System email now. Not a reason to stop
+                // the Worker (that would stop all email over one stale line); warn and use no server default.
+                services.AddSingleton<IEmailSender, DisabledEmailSender>();
+                services.AddHostedService<LegacyGraphTransportWarning>();
+                break;
             default:
                 throw new InvalidOperationException("TALENT_RESERVOIR_EMAIL_TRANSPORT must be smtp or none (credentials go on Admin → System email).");
         }
@@ -48,4 +51,20 @@ public static class MessagingSetup
         services.AddScoped<EmailSettingsTester>();
         return services;
     }
+}
+
+/// <summary>Logs once at start that TALENT_RESERVOIR_EMAIL_TRANSPORT=graph in .env is ignored (ADR 0029).</summary>
+internal sealed partial class LegacyGraphTransportWarning(Microsoft.Extensions.Logging.ILogger<LegacyGraphTransportWarning> logger) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        Warn(logger);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning,
+        Message = "TALENT_RESERVOIR_EMAIL_TRANSPORT=graph is ignored: set Microsoft 365 on Admin → System email, and set the transport to none in .env.")]
+    private static partial void Warn(Microsoft.Extensions.Logging.ILogger logger);
 }

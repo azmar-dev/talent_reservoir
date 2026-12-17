@@ -201,6 +201,33 @@ public sealed class EmailSettingsTests : IDisposable
         Assert.Equal(_senders.FailWith, view.GetProperty("testMessage").GetString());
     }
 
+    [Fact]
+    public async Task A_test_no_worker_picks_up_is_shown_as_stalled_and_can_be_sent_again()
+    {
+        var org = await _api.CreateOrgAsync();
+        var admin = await _api.CreateUserAsync(org, Roles.Admin);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync("/api/admin/email/test"), HttpStatusCode.Accepted);
+        Assert.False((await admin.Client.GetJsonAsync("/api/admin/email")).GetProperty("testStalled").GetBoolean());
+
+        // No Worker ran (e.g. it fails to start): after the wait the page says so.
+        await _api.InScopeAsync(sp =>
+        {
+            sp.GetRequiredService<ITenantContext>().SetTenant(org);
+            return sp.GetRequiredService<AppDbContext>().EmailSettings
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.TestRequestedAt, DateTimeOffset.UtcNow.AddMinutes(-3)));
+        });
+        var view = await admin.Client.GetJsonAsync("/api/admin/email");
+        Assert.Equal("Pending", view.GetProperty("testStatus").GetString());
+        Assert.True(view.GetProperty("testStalled").GetBoolean());
+
+        // Asking again queues a fresh test.
+        var again = await admin.Client.PostAsync("/api/admin/email/test");
+        await TestClient.EnsureAsync(again, HttpStatusCode.Accepted);
+        Assert.False((await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("testStalled").GetBoolean());
+        await RunWorkerTestsAsync();
+        Assert.Equal("Succeeded", (await admin.Client.GetJsonAsync("/api/admin/email")).GetProperty("testStatus").GetString());
+    }
+
     private async Task RunWorkerTestsAsync()
     {
         var orgs = await _api.InScopeAsync(sp => sp.GetRequiredService<EmailTestDue>().OrgsAsync(default));

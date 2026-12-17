@@ -9030,6 +9030,7 @@
           "testMessage",
           "testRequestedAt",
           "testCompletedAt",
+          "testStalled",
           "insecureSmtpAllowed"
         ],
         "type": "object",
@@ -9118,6 +9119,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "testStalled": {
+            "type": "boolean"
           },
           "insecureSmtpAllowed": {
             "type": "boolean"

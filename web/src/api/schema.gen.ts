@@ -3198,6 +3198,7 @@ export interface components {
             testRequestedAt: null | string;
             /** Format: date-time */
             testCompletedAt: null | string;
+            testStalled: boolean;
             insecureSmtpAllowed: boolean;
         };
         /** @enum {unknown} */

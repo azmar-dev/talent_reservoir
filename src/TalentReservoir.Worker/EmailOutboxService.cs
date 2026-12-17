@@ -24,31 +24,48 @@ public sealed partial class EmailOutboxService(IServiceScopeFactory scopes, ILog
                     await using var scope = scopes.CreateAsyncScope();
                     sent = await scope.ServiceProvider.GetRequiredService<OutboxEmailDispatcher>().DispatchDueAsync(stoppingToken);
                 } while (sent == OutboxEmailDispatcher.BatchSize && !stoppingToken.IsCancellationRequested);
-                await RunTestsAsync(stoppingToken); // after the outbox, so a slow test never delays a password reset
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
-                Log.Failed(logger, e.GetType().Name);
+                Log.Failed(logger, "outbox", e.GetType().Name);
             }
+            // After the outbox, so a slow test never delays a password reset; on its own, so a failing outbox pass
+            // never leaves a test waiting.
+            await RunTestsAsync(stoppingToken);
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     private async Task RunTestsAsync(CancellationToken ct)
     {
         List<Guid> orgs;
-        await using (var scope = scopes.CreateAsyncScope())
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
             orgs = await scope.ServiceProvider.GetRequiredService<EmailTestDue>().OrgsAsync(ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            Log.Failed(logger, "test", e.GetType().Name);
+            return;
+        }
         foreach (var org in orgs)
         {
-            await using var work = scopes.CreateAsyncScope();
-            work.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org);
-            await work.ServiceProvider.GetRequiredService<EmailSettingsTester>().TestAsync(ct);
+            try
+            {
+                await using var work = scopes.CreateAsyncScope();
+                work.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(org);
+                await work.ServiceProvider.GetRequiredService<EmailSettingsTester>().TestAsync(ct);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                Log.Failed(logger, "test", e.GetType().Name); // one org's failure never holds up another's test
+            }
         }
     }
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Error, Message = "Email outbox pass failed ({Error}).")]
-        public static partial void Failed(ILogger logger, string error);
+        [LoggerMessage(Level = LogLevel.Error, Message = "Email {Step} pass failed ({Error}).")]
+        public static partial void Failed(ILogger logger, string step, string error);
     }
 }

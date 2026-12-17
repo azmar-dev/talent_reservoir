@@ -206,7 +206,8 @@ function TestCard({ view: v }: { view: View }) {
     mutationFn: () => call(() => api.POST("/api/admin/email/test")),
     onSuccess: (next) => queryClient.setQueryData(["admin", "email"], next),
   });
-  const pending = v.testStatus === "Pending";
+  // A stalled test (no Worker picked it up) can be asked for again; the API allows it once the wait is over.
+  const pending = v.testStatus === "Pending" && !v.testStalled;
   return (
     <Card>
       <CardHeader>
@@ -221,6 +222,7 @@ function TestCard({ view: v }: { view: View }) {
           {v.testCompletedAt && <span className="text-sm text-muted-foreground">{formatDateTime(v.testCompletedAt)}</span>}
         </div>
         {v.testMessage && <p className={v.testStatus === "Failed" ? "text-sm text-danger" : "text-sm text-muted-foreground"}>{v.testMessage}</p>}
+        {v.testStalled && <Alert data-testid="email-test-stalled">{t("admin.email.testStalled")}</Alert>}
         {test.isError && <Alert>{test.error.message}</Alert>}
         <div>
           <Button variant="outline" disabled={test.isPending || pending} onClick={() => test.mutate()} data-testid="email-test">

@@ -930,6 +930,7 @@
       "testIntro": "Sends a test email to your own address, with the settings saved above.",
       "sendTest": "Send test email",
       "testing": "Sending…",
+      "testStalled": "No Worker has picked up this test. The worker service is probably stopped or failing to start: the server owner can check it with docker compose ps worker and docker compose logs worker (run in the deploy folder). You can send the test again once it runs.",
       "testStatus": {
         "None": "Not tested",
         "Pending": "Sending…",
