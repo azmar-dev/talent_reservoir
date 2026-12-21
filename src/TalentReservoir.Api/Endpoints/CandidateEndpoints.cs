@@ -207,14 +207,16 @@ public static class CandidateEndpoints
 
     /// <param name="filter">All (default), Backlog, Live or Suggested.</param>
     private static async Task<IResult> InboxAsync(CandidateWorkspace w, CancellationToken ct, string? filter = null, int offset = 0,
-        InboxSort? sort = null, SortDirection? dir = null, string? q = null, Guid? source = null, DateOnly? from = null, DateOnly? to = null)
+        InboxSort? sort = null, SortDirection? dir = null, string? q = null, Guid? source = null, DateOnly? from = null, DateOnly? to = null,
+        string? city = null)
     {
         if (sort is { } s && !Enum.IsDefined(s) || dir is { } d && !Enum.IsDefined(d))
             return Problem(StatusCodes.Status400BadRequest, "invalid_sort", "Unknown sort.");
         if (q is { Length: > InboxQuery.MaxText }) return Problem(StatusCodes.Status400BadRequest, "invalid_query", $"Search for at most {InboxQuery.MaxText} characters.");
+        if (city is { Length: > InboxQuery.MaxCity }) return Problem(StatusCodes.Status400BadRequest, "invalid_city", $"A city has at most {InboxQuery.MaxCity} characters.");
         if (from is { } a && to is { } b && a > b) return Problem(StatusCodes.Status400BadRequest, "invalid_dates", "The start date is after the end date.");
         return Enum.TryParse<InboxFilter>(filter ?? nameof(InboxFilter.All), ignoreCase: false, out var f) && Enum.IsDefined(f) && offset is >= 0 and <= 1_000_000
-            ? TypedResults.Ok(await w.InboxAsync(f, offset, ct, sort, dir ?? SortDirection.Desc, new InboxQuery(q, source, from, to)))
+            ? TypedResults.Ok(await w.InboxAsync(f, offset, ct, sort, dir ?? SortDirection.Desc, new InboxQuery(q, source, from, to, city)))
             : Problem(StatusCodes.Status400BadRequest, "invalid_filter", "Unknown filter.");
     }
 

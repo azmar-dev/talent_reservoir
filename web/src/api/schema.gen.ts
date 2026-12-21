@@ -3361,11 +3361,17 @@ export interface components {
             certificatePin: null | string;
             seenCertificate: null | string;
         };
+        InboxCity: {
+            name: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         InboxPage: {
             rows: components["schemas"]["InboxRow"][];
             /** Format: int32 */
             total: number | string;
             sources: components["schemas"]["InboxSource"][];
+            cities: components["schemas"]["InboxCity"][];
         };
         InboxRow: {
             /** Format: uuid */
@@ -3375,6 +3381,7 @@ export interface components {
             candidateCode: string;
             candidateName: null | string;
             headline: null | string;
+            city: null | string;
             /** Format: date-time */
             receivedAt: string;
             sourceName: string;
@@ -3390,7 +3397,7 @@ export interface components {
             reason: null | string;
         };
         /** @enum {unknown} */
-        InboxSort: "Received" | "Candidate" | "Subject" | "Confidence" | null;
+        InboxSort: "Received" | "Candidate" | "Subject" | "Confidence" | "City" | null;
         InboxSource: {
             /** Format: uuid */
             id: string;
@@ -7665,6 +7672,7 @@ export interface operations {
                 source?: string;
                 from?: string;
                 to?: string;
+                city?: string;
             };
             header?: never;
             path?: never;

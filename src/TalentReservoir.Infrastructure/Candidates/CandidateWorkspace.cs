@@ -41,7 +41,8 @@ public sealed record NoteRow(Guid Id, Guid AuthorId, string AuthorName, string B
 public sealed record ActivityRow(DateTimeOffset At, string Action, string? UserName, string? EntityType, string? Details);
 
 /// <summary>A row of the unassigned inbox (doc 08 /inbox/unassigned): an application with no job yet.</summary>
-public sealed record InboxRow(Guid ApplicationId, Guid CandidateId, string CandidateCode, string? CandidateName, string? Headline,
+/// <param name="City">The candidate's city of residence, when the CV gives one (or a person entered it).</param>
+public sealed record InboxRow(Guid ApplicationId, Guid CandidateId, string CandidateCode, string? CandidateName, string? Headline, string? City,
     DateTimeOffset ReceivedAt, string SourceName, string? Subject, int Messages, bool Backlog,
     Guid? SuggestedJobId, string? SuggestedJobTitle, float? Confidence, string? Reason);
 
@@ -49,17 +50,22 @@ public sealed record InboxRow(Guid ApplicationId, Guid CandidateId, string Candi
 public enum InboxFilter { All, Backlog, Live, Suggested }
 
 /// <summary>What the unassigned inbox can be sorted by. Default: Received, or Confidence on the Suggested tab.</summary>
-public enum InboxSort { Received, Candidate, Subject, Confidence }
+public enum InboxSort { Received, Candidate, Subject, Confidence, City }
 
-/// <summary>Sources: the mailboxes (id and name only), for the mailbox filter.</summary>
-public sealed record InboxPage(List<InboxRow> Rows, int Total, List<InboxSource> Sources);
+/// <summary>Sources: the mailboxes (id and name only), for the mailbox filter. Cities: the cities of residence among
+/// unassigned candidates (most common first), for the city filter.</summary>
+public sealed record InboxPage(List<InboxRow> Rows, int Total, List<InboxSource> Sources, List<InboxCity> Cities);
+
+public sealed record InboxCity(string Name, int Count);
 
 public sealed record InboxSource(Guid Id, string Name);
 
-/// <summary>Narrows the unassigned inbox: text in the name, code, headline, email, sender or subject; one mailbox; a received-date range.</summary>
-public sealed record InboxQuery(string? Text = null, Guid? SourceId = null, DateOnly? From = null, DateOnly? To = null)
+/// <summary>Narrows the unassigned inbox: text in the name, code, headline, city, email, sender or subject; one mailbox;
+/// a received-date range; one city of residence (case-insensitive).</summary>
+public sealed record InboxQuery(string? Text = null, Guid? SourceId = null, DateOnly? From = null, DateOnly? To = null, string? City = null)
 {
     public const int MaxText = 200;
+    public const int MaxCity = 120;
 }
 
 public sealed record BulkResult(int Assigned, int Skipped);
@@ -503,9 +509,17 @@ public sealed class CandidateWorkspace(
         var query = db.Applications.AsNoTracking().Where(a => a.JobId == null)
             .Join(db.Candidates.Where(c => c.MergedIntoId == null), a => a.CandidateId, c => c.Id, (a, c) => new { a, c })
             .Join(db.MailMessages, x => x.a.MessageId, m => m.Id, (x, m) => new { x.a, x.c, m.Subject, m.IsBacklog, m.FromAddress, m.FromName });
+        var all = query;
+        // ToLower() becomes SQL lower(): the database compares, so the client's culture plays no part (CA1304/CA1311).
+#pragma warning disable CA1304, CA1311
         if (narrow is not null)
         {
             if (narrow.SourceId is { } source) query = query.Where(x => x.a.SourceId == source);
+            if (!string.IsNullOrWhiteSpace(narrow.City))
+            {
+                var city = Search.TextSearch.Like(narrow.City.Trim()); // escaped: a whole-value, case-insensitive match
+                query = query.Where(x => x.c.LocationCity != null && EF.Functions.ILike(x.c.LocationCity.Trim(), city, "\\"));
+            }
             var tz = TimeSpan.Zero; // dates are UTC days, as the list shows received times
             if (narrow.From is { } from) { var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), tz); query = query.Where(x => x.a.ReceivedAt >= start); }
             if (narrow.To is { } to) { var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), tz); query = query.Where(x => x.a.ReceivedAt < end); }
@@ -513,7 +527,8 @@ public sealed class CandidateWorkspace(
             {
                 var pattern = "%" + Search.TextSearch.Like(narrow.Text.Trim()) + "%";
                 query = query.Where(x => EF.Functions.ILike(x.c.FullName ?? "", pattern, "\\") || EF.Functions.ILike(x.c.Code, pattern, "\\")
-                    || EF.Functions.ILike(x.c.Headline ?? "", pattern, "\\") || EF.Functions.ILike(x.c.PrimaryEmail ?? "", pattern, "\\")
+                    || EF.Functions.ILike(x.c.Headline ?? "", pattern, "\\") || EF.Functions.ILike(x.c.LocationCity ?? "", pattern, "\\")
+                    || EF.Functions.ILike(x.c.PrimaryEmail ?? "", pattern, "\\")
                     || EF.Functions.ILike(x.Subject ?? "", pattern, "\\") || EF.Functions.ILike(x.FromAddress ?? "", pattern, "\\")
                     || EF.Functions.ILike(x.FromName ?? "", pattern, "\\"));
             }
@@ -526,29 +541,34 @@ public sealed class CandidateWorkspace(
             _ => query,
         };
         var total = await query.CountAsync(ct);
-        // ToLower() becomes SQL lower(): the database compares, so the client's culture plays no part (CA1304/CA1311).
-#pragma warning disable CA1304, CA1311
         var ordered = (sort ?? (filter == InboxFilter.Suggested ? InboxSort.Confidence : InboxSort.Received)) switch
         {
             InboxSort.Candidate => query.ByPresent(x => x.c.FullName == null, x => x.c.FullName!.ToLower(), direction),
             InboxSort.Subject => query.ByPresent(x => x.Subject == null, x => x.Subject!.ToLower(), direction),
             InboxSort.Confidence => query.ByPresent(x => x.a.SuggestedJobId == null, x => x.a.AttributionConfidence, direction),
+            InboxSort.City => query.ByPresent(x => x.c.LocationCity == null, x => x.c.LocationCity!.ToLower(), direction),
             _ => query.By(x => x.a.ReceivedAt, direction),
         };
+        // The city filter's choices: every unassigned candidate's city, whatever else is filtered, so the list stays put.
+        var cities = await all.Where(x => x.c.LocationCity != null && x.c.LocationCity.Trim() != "")
+            .GroupBy(x => x.c.LocationCity!.Trim().ToLower())
+            .Select(g => new { Name = g.Min(x => x.c.LocationCity!.Trim())!, Count = g.Count() })
+            .OrderByDescending(g => g.Count).ThenBy(g => g.Name).Take(MaxInboxCities).ToListAsync(ct);
 #pragma warning restore CA1304, CA1311
         ordered = ordered.ThenByDescending(x => x.a.ReceivedAt).ThenBy(x => x.a.Id);
         var rows = await ordered.Skip(Math.Max(0, offset)).Take(MaxInbox)
             .Join(db.MailSources, x => x.a.SourceId, s => s.Id, (x, s) => new { x.a, x.c, x.Subject, x.IsBacklog, Source = s.Name })
             .GroupJoin(db.Jobs, x => x.a.SuggestedJobId, j => j.Id, (x, j) => new { x, j })
-            .SelectMany(y => y.j.DefaultIfEmpty(), (y, j) => new InboxRow(y.x.a.Id, y.x.c.Id, y.x.c.Code, y.x.c.FullName, y.x.c.Headline, y.x.a.ReceivedAt,
+            .SelectMany(y => y.j.DefaultIfEmpty(), (y, j) => new InboxRow(y.x.a.Id, y.x.c.Id, y.x.c.Code, y.x.c.FullName, y.x.c.Headline, y.x.c.LocationCity, y.x.a.ReceivedAt,
                 y.x.Source, y.x.Subject, db.ApplicationMessages.Count(m => m.ApplicationId == y.x.a.Id), y.x.IsBacklog,
                 y.x.a.SuggestedJobId, j == null ? null : j.Title, y.x.a.SuggestedJobId == null ? null : y.x.a.AttributionConfidence, y.x.a.AttributionReason))
             .ToListAsync(ct);
         var sources = await db.MailSources.AsNoTracking().OrderBy(s => s.Name).Select(s => new InboxSource(s.Id, s.Name)).ToListAsync(ct);
-        return new InboxPage(rows, total, sources);
+        return new InboxPage(rows, total, sources, cities.Select(c => new InboxCity(c.Name, c.Count)).ToList());
     }
 
     public const int MaxBulk = 500;
+    public const int MaxInboxCities = 200;
 
     /// <summary>Assigns many unassigned applications to one job (doc 03 §7 bulk actions); each as a person's decision.</summary>
     public async Task<BulkResult> AssignManyAsync(IReadOnlyCollection<Guid> applicationIds, Guid jobId, CancellationToken ct)

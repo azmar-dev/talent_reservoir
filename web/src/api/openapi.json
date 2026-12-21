@@ -4474,6 +4474,13 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9844,11 +9851,32 @@
           }
         }
       },
+      "InboxCity": {
+        "required": [
+          "name",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "InboxPage": {
         "required": [
           "rows",
           "total",
-          "sources"
+          "sources",
+          "cities"
         ],
         "type": "object",
         "properties": {
@@ -9871,6 +9899,12 @@
             "items": {
               "$ref": "#/components/schemas/InboxSource"
             }
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxCity"
+            }
           }
         }
       },
@@ -9881,6 +9915,7 @@
           "candidateCode",
           "candidateName",
           "headline",
+          "city",
           "receivedAt",
           "sourceName",
           "subject",
@@ -9911,6 +9946,12 @@
             ]
           },
           "headline": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
             "type": [
               "null",
               "string"
@@ -9976,6 +10017,7 @@
           "Candidate",
           "Subject",
           "Confidence",
+          "City",
           null
         ]
       },

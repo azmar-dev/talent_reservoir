@@ -61,20 +61,20 @@ export type InboxFilter = (typeof INBOX_FILTERS)[number];
 export const INBOX_PAGE = 200;
 
 export type InboxSort = Exclude<Schemas["InboxSort"], null>;
-export const INBOX_SORTS: InboxSort[] = ["Received", "Candidate", "Subject", "Confidence"];
+export const INBOX_SORTS: InboxSort[] = ["Received", "Candidate", "City", "Subject", "Confidence"];
 /** Each tab's own order when none is chosen: newest first, or the most confident suggestion first on Suggested. */
 export const inboxDefaultSort = (filter: InboxFilter): SortState<InboxSort> => ({ by: filter === "Suggested" ? "Confidence" : "Received", dir: "desc" });
 
-/** Narrowing of the unassigned list: text, one mailbox, a received-date range (yyyy-mm-dd, UTC days). */
-export type InboxNarrow = { q?: string; source?: string; from?: string; to?: string };
+/** Narrowing of the unassigned list: text, one mailbox, a received-date range (yyyy-mm-dd, UTC days), one city of residence. */
+export type InboxNarrow = { q?: string; source?: string; from?: string; to?: string; city?: string };
 
 export const inboxQuery = (filter: InboxFilter = "All", offset = 0, sort: SortState<InboxSort> = inboxDefaultSort(filter), narrow: InboxNarrow = {}) =>
   queryOptions({
-    queryKey: ["inbox", "unassigned", filter, offset, sort.by, sort.dir, narrow.q ?? "", narrow.source ?? "", narrow.from ?? "", narrow.to ?? ""],
+    queryKey: ["inbox", "unassigned", filter, offset, sort.by, sort.dir, narrow.q ?? "", narrow.source ?? "", narrow.from ?? "", narrow.to ?? "", narrow.city ?? ""],
     queryFn: () =>
       call(() =>
         api.GET("/api/applications/unassigned", {
-          params: { query: { filter, offset, sort: sort.by, dir: sort.dir === "asc" ? "Asc" : "Desc", q: narrow.q || undefined, source: narrow.source || undefined, from: narrow.from || undefined, to: narrow.to || undefined } },
+          params: { query: { filter, offset, sort: sort.by, dir: sort.dir === "asc" ? "Asc" : "Desc", q: narrow.q || undefined, source: narrow.source || undefined, from: narrow.from || undefined, to: narrow.to || undefined, city: narrow.city || undefined } },
         }),
       ),
     placeholderData: keepPreviousData,

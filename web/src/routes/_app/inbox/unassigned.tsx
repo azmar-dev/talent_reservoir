@@ -40,7 +40,7 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const Route = createFileRoute("/_app/inbox/unassigned")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { filter?: InboxFilter; page?: number; sort?: InboxSort; dir?: SortDir; q?: string; source?: string; from?: string; to?: string } => ({
+  ): { filter?: InboxFilter; page?: number; sort?: InboxSort; dir?: SortDir; q?: string; source?: string; from?: string; to?: string; city?: string } => ({
     filter: INBOX_FILTERS.includes(s.filter as InboxFilter) && s.filter !== "All" ? (s.filter as InboxFilter) : undefined,
     page: typeof s.page === "number" && Number.isInteger(s.page) && s.page > 1 && s.page < 10_000 ? s.page : undefined,
     sort: INBOX_SORTS.includes(s.sort as InboxSort) ? (s.sort as InboxSort) : undefined,
@@ -49,6 +49,7 @@ export const Route = createFileRoute("/_app/inbox/unassigned")({
     source: typeof s.source === "string" && /^[0-9a-f-]{36}$/i.test(s.source) ? s.source : undefined,
     from: typeof s.from === "string" && ISO_DAY.test(s.from) ? s.from : undefined,
     to: typeof s.to === "string" && ISO_DAY.test(s.to) ? s.to : undefined,
+    city: typeof s.city === "string" && s.city.trim() && s.city.length <= 120 ? s.city : undefined,
   }),
   beforeLoad: ({ context }) => {
     if (context.me.role !== "Admin" && context.me.role !== "Recruiter") throw redirect({ to: "/" });
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/_app/inbox/unassigned")({
 
 function InboxPage() {
   const { t } = useTranslation();
-  const { filter = "All", page = 1, sort: sortBy, dir, q, source, from, to } = Route.useSearch();
+  const { filter = "All", page = 1, sort: sortBy, dir, q, source, from, to, city } = Route.useSearch();
   const [text, setText] = useState(q ?? "");
   // Typing narrows the list after a short pause; the address keeps it, so paging and reloading keep it too.
   useEffect(() => {
@@ -67,19 +68,19 @@ function InboxPage() {
     }, 350);
     return () => window.clearTimeout(id);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const narrowed = Boolean(q || source || from || to);
-  const setNarrow = (patch: { source?: string; from?: string; to?: string }) =>
+  const narrowed = Boolean(q || source || from || to || city);
+  const setNarrow = (patch: { source?: string; from?: string; to?: string; city?: string }) =>
     void navigate({ search: (s) => ({ ...s, ...patch, page: undefined }), replace: true });
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
   // In the address, so paging and reloading keep it; a new tab starts from that tab's own order.
   const sort = sortBy ? { by: sortBy, dir: dir ?? "desc" } : inboxDefaultSort(filter);
   const onSort = (column: InboxSort) => {
-    const next = nextSort(sort, column, (c) => (c === "Candidate" || c === "Subject" ? "asc" : "desc"));
+    const next = nextSort(sort, column, (c) => (c === "Candidate" || c === "City" || c === "Subject" ? "asc" : "desc"));
     void navigate({ search: (s) => ({ ...s, sort: next.by, dir: next.dir, page: undefined }) });
   };
   const header = (column: InboxSort, label: string, hint?: string) => <SortableTh column={column} label={label} hint={hint} sort={sort} onSort={onSort} />;
-  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE, sort, { q, source, from, to }));
+  const inbox = useQuery(inboxQuery(filter, (page - 1) * INBOX_PAGE, sort, { q, source, from, to, city }));
   const jobsList = useQuery(jobsQuery(undefined, ""));
   // Open, closed and legacy jobs can take a CV; drafts and archived jobs cannot.
   const jobs = useMemo<JobOption[]>(() => (jobsList.data ?? []).filter((j) => j.status !== "Archived" && j.status !== "Draft"), [jobsList.data]);
@@ -161,6 +162,19 @@ function InboxPage() {
           </Select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          {t("inbox.city")}
+          <Select className="h-8 w-44" value={city ?? ""} onChange={(e) => setNarrow({ city: e.target.value || undefined })} data-testid="inbox-city">
+            <option value="">{t("inbox.allCities")}</option>
+            {/* The chosen city stays selectable even when no unassigned candidate lives there any more. */}
+            {city && !(inbox.data?.cities ?? []).some((c) => c.name.toLowerCase() === city.toLowerCase()) && <option value={city}>{city}</option>}
+            {(inbox.data?.cities ?? []).map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} ({c.count})
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t("inbox.from")}
           <Input type="date" className="h-8 w-40" value={from ?? ""} max={to} onChange={(e) => setNarrow({ from: e.target.value || undefined })} data-testid="inbox-from" />
         </label>
@@ -174,7 +188,7 @@ function InboxPage() {
             variant="ghost"
             onClick={() => {
               setText("");
-              void navigate({ search: (s) => ({ ...s, q: undefined, source: undefined, from: undefined, to: undefined, page: undefined }), replace: true });
+              void navigate({ search: (s) => ({ ...s, q: undefined, source: undefined, from: undefined, to: undefined, city: undefined, page: undefined }), replace: true });
             }}
           >
             {t("inbox.clearNarrow")}
@@ -246,6 +260,7 @@ function InboxPage() {
                   />
                 </Th>
                 {header("Candidate", t("inbox.candidate"))}
+                {header("City", t("inbox.city"))}
                 {header("Subject", t("inbox.subject"))}
                 {header("Received", t("inbox.received"))}
                 {header("Confidence", t("inbox.assign"), t("inbox.suggestionConfidence"))}
@@ -303,6 +318,9 @@ function Row({ row, jobs, checked, onToggle, onDone }: { row: InboxRow; jobs: Jo
         </Link>{" "}
         <span className="font-mono text-xs text-muted-foreground">{row.candidateCode}</span>
         {row.headline && <div className="text-xs text-muted-foreground">{row.headline}</div>}
+      </Td>
+      <Td className="whitespace-nowrap" data-testid="inbox-city-cell">
+        {row.city ?? <span className="text-muted-foreground">—</span>}
       </Td>
       <Td className="max-w-72" title={row.subject ?? ""}>
         <div className="truncate">{row.subject ?? "—"}</div>

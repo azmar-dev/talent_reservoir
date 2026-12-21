@@ -1286,7 +1286,7 @@
       "titles": "Job title",
       "fields": "Degree field",
       "languages": "Languages",
-      "cities": "Location",
+      "cities": "City of residence",
       "certifications": "Certifications",
       "status": "Status",
       "tags": "Tags"
@@ -1359,7 +1359,7 @@
       "education": "Highest education",
       "status": "Status",
       "quality": "Profile quality",
-      "city": "City",
+      "city": "City of residence",
       "country": "Country",
       "tags": "Tags"
     },
@@ -1572,9 +1572,11 @@
     "assignHelp": "Assigning a CV and AI suggestions",
     "suggestionConfidence": "how sure the AI suggestion is",
     "search": "Search",
-    "searchPlaceholder": "Name, code, email, sender or subject",
+    "searchPlaceholder": "Name, code, city, email, sender or subject",
     "mailbox": "Mailbox",
     "allMailboxes": "All mailboxes",
+    "city": "City of residence",
+    "allCities": "All cities",
     "from": "Received from",
     "to": "Received to",
     "clearNarrow": "Clear"

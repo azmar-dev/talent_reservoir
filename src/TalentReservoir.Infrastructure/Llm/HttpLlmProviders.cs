@@ -412,7 +412,9 @@ public sealed partial class GeminiProvider(HttpClient http, LlmEndpoint endpoint
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
         var usage = root.TryGetProperty("usageMetadata", out var u) ? u : default;
-        var (inTokens, outTokens) = (Tokens(usage, "promptTokenCount"), Tokens(usage, "candidatesTokenCount"));
+        // Thinking tokens are billed as output (at the output price) but are not in candidatesTokenCount: add them, so
+        // Admin -> AI shows what Google charges.
+        var (inTokens, outTokens) = (Tokens(usage, "promptTokenCount"), Tokens(usage, "candidatesTokenCount") + Tokens(usage, "thoughtsTokenCount"));
         var model = root.TryGetProperty("modelVersion", out var mv) ? mv.GetString() : null;
         if (!root.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
             throw new LlmInvalidOutputException("The provider blocked or did not return an answer.", null, inTokens, outTokens, model);

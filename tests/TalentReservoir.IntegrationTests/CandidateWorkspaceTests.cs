@@ -338,6 +338,44 @@ public sealed class CandidateWorkspaceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_unassigned_inbox_shows_filters_and_sorts_by_city_of_residence()
+    {
+        var w = await WorldAsync();
+        // Two unassigned candidates get the same city (one in other casing), one a city with LIKE characters, one none.
+        var ids = await InOrgAsync(w.Org, async (db, _) =>
+        {
+            var candidates = await db.Applications.Where(a => a.JobId == null).Select(a => a.CandidateId).Distinct().OrderBy(c => c).Take(4).ToListAsync();
+            var rows = await db.Candidates.Where(c => candidates.Contains(c.Id)).ToListAsync();
+            foreach (var c in rows) c.LocationCity = null;
+            rows.Single(c => c.Id == candidates[0]).LocationCity = "Erbil";
+            rows.Single(c => c.Id == candidates[1]).LocationCity = " erbil ";
+            rows.Single(c => c.Id == candidates[2]).LocationCity = "50%_city";
+            await db.SaveChangesAsync();
+            return candidates;
+        });
+
+        var page = await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned");
+        var erbil = page.GetProperty("cities").EnumerateArray().Single(c => c.GetProperty("name").GetString()!.Trim().Equals("erbil", StringComparison.OrdinalIgnoreCase));
+        Assert.True(erbil.GetProperty("count").GetInt32() >= 2);
+        Assert.Contains(page.GetProperty("rows").EnumerateArray(), r => r.GetProperty("city").GetString() == "Erbil");
+
+        // Whole value, any casing; LIKE characters in a city are matched literally.
+        var filtered = (await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned?city=ERBIL")).GetProperty("rows").EnumerateArray().ToList();
+        Assert.NotEmpty(filtered);
+        Assert.All(filtered, r => Assert.Contains(r.GetProperty("candidateId").GetGuid(), ids[..2]));
+        Assert.Empty((await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned?city=Erb")).GetProperty("rows").EnumerateArray());
+        Assert.Empty((await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned?city=50%25%25city")).GetProperty("rows").EnumerateArray());
+        Assert.NotEmpty((await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned?city=50%25_city")).GetProperty("rows").EnumerateArray());
+        Assert.Equal(HttpStatusCode.BadRequest, (await w.Recruiter.Client.GetAsync("/api/applications/unassigned?city=" + new string('x', 121))).StatusCode);
+
+        // Sorted by city: cities A to Z, candidates without one last.
+        var sorted = (await w.Recruiter.Client.GetJsonAsync("/api/applications/unassigned?sort=City&dir=Asc")).GetProperty("rows").EnumerateArray()
+            .Select(r => r.GetProperty("city").GetString()).ToList();
+        Assert.NotNull(sorted[0]);
+        Assert.Null(sorted[^1]);
+    }
+
+    [Fact]
     public async Task The_same_cv_assigned_to_a_job_it_already_applied_to_becomes_one_application_with_both_emails()
     {
         var w = await WorldAsync(8);

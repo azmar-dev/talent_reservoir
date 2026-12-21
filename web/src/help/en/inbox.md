@@ -21,8 +21,9 @@ Narrow the list with any of these; they combine with the tabs above, and the pag
 
 | Filter | Finds |
 |---|---|
-| **Search** | Text in the candidate's name or code (C-000123), headline, email, the sender's name or address, or the email subject. Typing filters as you go. |
+| **Search** | Text in the candidate's name or code (C-000123), headline, city, email, the sender's name or address, or the email subject. Typing filters as you go. |
 | **Mailbox** | CVs received through one mailbox. |
+| **City of residence** | Candidates who live in one city, as read from the CV (or entered on the candidate's page). The list offers the cities of the CVs waiting here, most common first; candidates whose CV names no city are not shown while it is set. The **City of residence** column can also be sorted. |
 | **Received from / to** | CVs received on or between these days (UTC). |
 
 **Clear** removes all of them.

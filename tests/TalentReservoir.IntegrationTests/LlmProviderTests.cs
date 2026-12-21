@@ -113,6 +113,23 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
+    public async Task Gemini_thinking_tokens_are_counted_and_priced_as_output()
+    {
+        // Google bills thoughtsTokenCount at the output price; it is not part of candidatesTokenCount.
+        _server.Given(Request.Create().WithPath("/v1beta/models/model-x:generateContent").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                candidates = new[] { new { content = new { parts = new[] { new { text = Extraction } } }, finishReason = "STOP" } },
+                usageMetadata = new { promptTokenCount = 1200, candidatesTokenCount = 300, thoughtsTokenCount = 200 },
+                modelVersion = "gemini-test-001",
+            }));
+        using var http = new HttpClient();
+        var result = await new GeminiProvider(http, Endpoint(), new LlmRateLimiter()).CompleteJsonAsync<JsonElement>(LlmRequest(), default);
+        Assert.Equal((1200, 500), (result.InputTokens, result.OutputTokens));
+        Assert.Equal(0.00032m, result.CostUsd); // 1200 x 0.10 + 500 x 0.40, per million
+    }
+
+    [Fact]
     public async Task Gemini_gets_the_translated_schema_and_the_key_in_a_header()
     {
         _server.Given(Request.Create().WithPath("/v1beta/models/model-x:generateContent").UsingPost().WithHeader("x-goog-api-key", ApiKey))
