@@ -82,6 +82,66 @@ public sealed class CandidateUnitTests
         Assert.DoesNotContain(secret, LlmInputBuilder.Redact(text, null), StringComparison.Ordinal);
 
     [Theory]
+    // Only the city (and a country or region after it) of an address line reaches the LLM, so the city of residence
+    // can be extracted.
+    [InlineData("Address: 100m Street, Erbil, Iraq", "Address: [ADDRESS], Erbil, Iraq")]
+    [InlineData("Address: 1 Sample Street, Testtown", "Address: [ADDRESS], Testtown")]
+    [InlineData("Home address: Flat 3, 45b Green Road, Ankawa, Erbil, Kurdistan Region", "Home address: [ADDRESS], Erbil, Kurdistan Region")]
+    [InlineData("Address: Erbil - Iraq.", "Address: Erbil - Iraq.")]
+    [InlineData("Address: Erbil,", "Address: Erbil,")]
+    [InlineData("Place of residence: Sulaymaniyah", "Place of residence: Sulaymaniyah")]
+    [InlineData("Address: Building 12, Floor 3, Duhok", "Address: [ADDRESS], Duhok")]
+    [InlineData("Address: Ankawa district, Erbil", "Address: [ADDRESS], Erbil")]
+    [InlineData("Address: Erbil, Iraq | Phone: +964 750 123 4567", "Address: Erbil, Iraq | Phone: [PHONE]")]
+    [InlineData("العنوان: شارع 60، أربيل", "العنوان: [ADDRESS]، أربيل")]
+    [InlineData("ناونیشان: هەولێر، کوردستان", "ناونیشان: هەولێر، کوردستان")]
+    // Only the last part, unless it is a country or region: a neighbourhood, a name or a landmark before it goes.
+    [InlineData("Address: Ankawa, Erbil", "Address: [ADDRESS], Erbil")]
+    [InlineData("Address: Jane Doe, Erbil", "Address: [ADDRESS], Erbil")]
+    [InlineData("Address: Sami Abdulrahman Park, Erbil", "Address: [ADDRESS], Erbil")]
+    [InlineData("Residence: Duhok / Zakho", "Residence: [REDACTED]")]
+    // No recognisable city: the whole value goes, and the city of residence stays empty.
+    [InlineData("Address: 12 Main Street", "Address: [REDACTED]")]
+    [InlineData("Address: near the big mosque", "Address: [REDACTED]")]
+    [InlineData("Address: House 45", "Address: [REDACTED]")]
+    [InlineData("Address: casey@example.test", "Address: [EMAIL]")]
+    [InlineData("Address: Zone 4, Block 7", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Gulan Mall", "Address: [REDACTED]")]
+    // Review H1: a contact, birth or street label later on the line never survives; the whole value goes instead.
+    [InlineData("Address: Erbil, Iraq, Skype - johnsmith", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Iraq, Whatsapp - jdoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil - Telegram - janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil / Facebook - Jane Doe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Iraq, Skype- johnsmith", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Street - Gulan Mall", "Address: [REDACTED]")]
+    [InlineData("Residence: Erbil, Place of birth - Mosul", "Residence: [REDACTED]")]
+    [InlineData("Address: Erbil, Iraq - Born - Mosul", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil\u2028Telegram - janedoe", "Address: Erbil\u2028Telegram - [REDACTED]")]
+    [InlineData("Email address - jdoe", "Email address - [REDACTED]")]
+    // Second review: text after a spaced dash or slash is kept only when it is a country; unknown labels never pass.
+    [InlineData("Address: Erbil, Snapchat - janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Discord - janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil / janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil / Snapchat janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, \u0405kype - janedoe", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil, Iraq, telephone - five", "Address: [REDACTED]")]
+    [InlineData("Address: Erbil - Jane Doe", "Address: [REDACTED]")]
+    [InlineData("Address: Snapchat - janedoe, Iraq", "Address: [REDACTED]")]
+    [InlineData("Email-address: janedoe", "Email-address: [REDACTED]")]
+    [InlineData("Contact address: janedoe", "Contact address: [REDACTED]")]
+    [InlineData("Snapchat - janedoe", "Snapchat - [REDACTED]")]
+    // Arabic and Kurdish street and district words with a prefix or suffix: removed, only the country stays.
+    [InlineData("العنوان: الحي العسكري، العراق", "العنوان: [ADDRESS]، العراق")]
+    [InlineData("العنوان: وشارع الجمهورية، العراق", "العنوان: [ADDRESS]، العراق")]
+    [InlineData("ناونیشان: گەڕەکی ئازادی، کوردستان", "ناونیشان: [ADDRESS]، کوردستان")]
+    [InlineData("العنوان: شارع الجمهورية، البصرة، العراق", "العنوان: [ADDRESS]، البصرة، العراق")]
+    // A region word counts only as the last word of a short part.
+    [InlineData("Address: Mr Jane, Doe State", "Address: [ADDRESS], Doe State")]
+    [InlineData("Address: Ankawa, Erbil Governorate", "Address: Ankawa, Erbil Governorate")]
+    public void Address_lines_keep_only_the_city_and_country(string text, string expected) =>
+        Assert.Equal(expected, LlmInputBuilder.Redact(text, "IQ"));
+
+    [Theory]
     [InlineData("Skills: Node.js, Vue.js, ASP.NET, B.Sc in Accounting")]
     [InlineData("Accountant, 2015 - 2019; 01.2020 – 03.2023")]
     public void Redaction_leaves_skills_degrees_and_dates_alone(string text) => Assert.Equal(text, LlmInputBuilder.Redact(text, null));
