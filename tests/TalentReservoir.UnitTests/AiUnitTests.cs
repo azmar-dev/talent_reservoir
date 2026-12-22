@@ -388,4 +388,52 @@ public class AiReviewFixTests
     [InlineData("https://user:pw@api.openai.com/v1", false)]
     public void Base_urls_must_be_public_https_names(string url, bool ok) =>
         Assert.Equal(ok, TalentReservoir.Api.Endpoints.AiAdminEndpoints.ProviderRequestValidator.ValidBaseUrl(url));
+
+    [Theory]
+    // ADR 0030: the server owner's list allows a model server on the LAN, plain http included; nothing else changes.
+    [InlineData("http://192.168.1.185:8000/v1", true)]
+    [InlineData("https://192.168.1.185:8000/v1", true)]
+    [InlineData("http://192.168.1.185:9000/v1", false)]   // another port
+    [InlineData("http://192.168.1.186:8000/v1", false)]   // another host
+    [InlineData("http://llm-box/v1", true)]               // listed without a port: the default port
+    [InlineData("http://llm-box:8080/v1", false)]
+    [InlineData("http://[fd00::5]:8000/v1", true)]
+    [InlineData("http://10.0.0.5:8000/v1", false)]
+    [InlineData("http://api.openai.com/v1", false)]       // public names still need https
+    [InlineData("https://api.openai.com/v1", true)]
+    [InlineData("http://user:pw@192.168.1.185:8000/v1", false)]
+    [InlineData("ftp://192.168.1.185:8000/v1", false)]
+    [InlineData("https://postgres./v1", false)]          // trailing dot: still an internal name (review L1)
+    [InlineData("https://localhost./v1", false)]
+    [InlineData("https://garage.internal./v1", false)]
+    [InlineData("https://192.168.1.185.:8000/v1", false)]
+    public void Listed_private_hosts_may_be_used_even_over_http(string url, bool ok)
+    {
+        var listed = TalentReservoir.Infrastructure.Mail.ImapSettings.Parse("192.168.1.185:8000, llm-box, [fd00::5]:8000").PrivateHosts;
+        Assert.Equal(ok, TalentReservoir.Infrastructure.Llm.LlmEndpointGuard.Problem(listed, url) is null);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("169.254.169.254")]
+    [InlineData("10.1.2.3")]
+    [InlineData("[::1]")]
+    [InlineData("[::ffff:127.0.0.1]")]
+    [InlineData("localhost.")]
+    [InlineData("100.64.0.1")]
+    public async Task The_worker_never_connects_to_an_unlisted_private_address(string host)
+    {
+        // Whatever the saved URL says (a name that resolves to a private address included), the connect step checks the address.
+        var e = await Assert.ThrowsAsync<TalentReservoir.Infrastructure.Llm.LlmEndpointRefusedException>(() =>
+            TalentReservoir.Infrastructure.Llm.LlmEndpointGuard.ConnectAsync([], new System.Net.DnsEndPoint(host, 8000), default).AsTask());
+        Assert.Contains("TALENT_RESERVOIR_LLM_PRIVATE_HOSTS", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_listed_host_on_another_port_is_refused_at_connect()
+    {
+        var listed = TalentReservoir.Infrastructure.Mail.ImapSettings.Parse("127.0.0.1:8000").PrivateHosts;
+        await Assert.ThrowsAsync<TalentReservoir.Infrastructure.Llm.LlmEndpointRefusedException>(() =>
+            TalentReservoir.Infrastructure.Llm.LlmEndpointGuard.ConnectAsync(listed, new System.Net.DnsEndPoint("127.0.0.1", 9000), default).AsTask());
+    }
 }

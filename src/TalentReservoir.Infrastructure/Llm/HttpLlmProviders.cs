@@ -40,6 +40,10 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         {
             response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
         }
+        catch (HttpRequestException e) when (Refused(e) is { } refused)
+        {
+            throw new LlmProviderConfigException($"{Endpoint.Key}: {refused.Message}", refused); // a setting to fix, not an outage
+        }
         catch (HttpRequestException e)
         {
             throw new LlmUnavailableException($"{Endpoint.Key} could not be reached.", inner: e);
@@ -103,6 +107,14 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         return sb.ToString();
     }
 
+    /// <summary>The endpoint guard's refusal, however deep the handler wrapped it.</summary>
+    private static LlmEndpointRefusedException? Refused(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException)
+            if (e is LlmEndpointRefusedException r) return r;
+        return null;
+    }
+
     /// <summary>Sends a request that is not a completion (batch submit and poll), with the same error mapping.</summary>
     protected async Task<string> SendAsync(HttpRequestMessage message, int maxChars, CancellationToken ct)
     {
@@ -110,6 +122,10 @@ public abstract class HttpLlmProvider(HttpClient http, LlmEndpoint endpoint, Llm
         try
         {
             response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        catch (HttpRequestException e) when (Refused(e) is { } refused)
+        {
+            throw new LlmProviderConfigException($"{Endpoint.Key}: {refused.Message}", refused); // a setting to fix, not an outage
         }
         catch (HttpRequestException e)
         {

@@ -602,7 +602,7 @@
         "OpenAiCompatible": "OpenAI-compatible"
       },
       "baseUrl": "Base URL",
-      "urlInvalid": "Use an https:// URL without user name, query or fragment.",
+      "urlInvalid": "Use an https:// (or, for a server listed by the server owner, http://) URL without user name, query or fragment.",
       "model": "Model",
       "apiKey": "API key",
       "apiKeyKeep": "Leave empty to keep the stored key. Required when the base URL changes.",

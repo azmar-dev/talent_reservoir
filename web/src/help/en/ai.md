@@ -34,6 +34,8 @@ Changing the type fills in that type's usual base URL.
 
 The address of the provider's API. It must start with `https://`.
 
+**A model server on your own network** (for example Ollama or vLLM on another office machine, `http://192.168.1.50:8000/v1`) is refused until the server administrator lists it in the server's `.env` as `TALENT_RESERVOIR_LLM_PRIVATE_HOSTS=192.168.1.50:8000` and reruns the install script. A listed server may use plain `http://`, but then a device on that network could read the API key or alter answers; put TLS in front (for example Caddy) when you can. Choose type **OpenAI-compatible** and data policy **No training**, and set the costs to 0. The model must support JSON-schema output; small models (around 3–4B parameters) often extract CVs poorly, so run the provider test and check a few results first.
+
 | Provider | Base URL |
 |---|---|
 | Google Gemini | `https://generativelanguage.googleapis.com` |

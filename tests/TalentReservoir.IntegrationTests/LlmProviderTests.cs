@@ -21,11 +21,20 @@ namespace TalentReservoir.IntegrationTests;
 
 /// <summary>Phase 6: the two provider clients against a fake HTTP server, the router with fallback, the gateway, Admin → AI.</summary>
 [Collection(PostgresGroup.Name)]
-public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
+public sealed class LlmProviderTests : IDisposable
 {
     private const string ApiKey = "test-key-123";
-    private readonly WireMockServer _server = WireMockServer.Start();
-    private readonly TestApi _api = new(pg, services: s => s.AddLlm());
+    private readonly WireMockServer _server;
+    private readonly TestApi _api;
+
+    public LlmProviderTests(PostgresFixture pg) : this(pg, WireMockServer.Start()) { }
+
+    // The fake provider runs on this machine: the server owner's list allows it (ADR 0030), as an office model server would be.
+    private LlmProviderTests(PostgresFixture pg, WireMockServer server)
+    {
+        _server = server;
+        _api = new(pg, services: s => s.AddLlm(), llmPrivateHosts: $"localhost:{server.Port},127.0.0.1:{server.Port},192.0.2.10:8000");
+    }
 
     public void Dispose()
     {
@@ -363,6 +372,18 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
             rpm = 1, tpm = 1000, costInPer1M = 0, costOutPer1M = 0, enabled = true, supportsPattern = false, supportsLengthLimits = true,
         })).StatusCode);
 
+        // A model server on the LAN: refused unless the server owner lists it; then plain http is allowed for it only.
+        object Local(string key, string url) => new
+        {
+            key, kind = "OpenAiCompatible", baseUrl = url, model = "llama3.2:latest", apiKey = "k", dataPolicy = "NoTraining",
+            rpm = 60, tpm = 100_000, costInPer1M = 0, costOutPer1M = 0, enabled = true, supportsPattern = false, supportsLengthLimits = true,
+        };
+        var refused = await admin.Client.PostAsync("/api/admin/ai/providers", Local("lan-other", "http://10.0.0.5:8000/v1"));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("TALENT_RESERVOIR_LLM_PRIVATE_HOSTS", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.Client.PostAsync("/api/admin/ai/providers", Local("lan-port", "http://192.0.2.10:9000/v1"))).StatusCode);
+        await TestClient.EnsureAsync(await admin.Client.PostAsync("/api/admin/ai/providers", Local("lan", "http://192.0.2.10:8000/v1")), HttpStatusCode.Created);
+
         await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/routes", new { routes = new[] { new { purpose = "extraction", providerId = id } } }), HttpStatusCode.OK);
         await TestClient.EnsureAsync(await admin.Client.PutAsync("/api/admin/ai/settings", new { monthlyBudgetUsd = 25, strictRedaction = true }), HttpStatusCode.OK);
         var test = await admin.Client.PostAsync($"/api/admin/ai/providers/{id}/test");
@@ -371,7 +392,7 @@ public sealed class LlmProviderTests(PostgresFixture pg) : IDisposable
 
         var overview = await admin.Client.GetJsonAsync("/api/admin/ai");
         Assert.Equal(25, overview.GetProperty("settings").GetProperty("monthlyBudgetUsd").GetDecimal());
-        Assert.True(overview.GetProperty("providers")[0].GetProperty("hasApiKey").GetBoolean());
+        Assert.True(overview.GetProperty("providers").EnumerateArray().Single(p => p.GetProperty("key").GetString() == "gemini-main").GetProperty("hasApiKey").GetBoolean());
         Assert.Equal("extraction", overview.GetProperty("routes")[0].GetProperty("purpose").GetString());
         Assert.DoesNotContain("AIza", overview.GetRawText(), StringComparison.Ordinal);
         var actions = await InOrgAsync(org, (db, _) => db.AuditLog.Select(a => a.Action).ToListAsync());

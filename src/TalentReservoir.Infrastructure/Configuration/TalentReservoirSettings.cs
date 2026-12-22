@@ -68,6 +68,12 @@ public sealed class TalentReservoirSettings
     /// <summary>SMTP hosts an admin may enter although private or internal (TALENT_RESERVOIR_SMTP_PRIVATE_HOSTS, ADR 0029).</summary>
     public IReadOnlyList<Mail.ImapPrivateHost> SmtpPrivateHosts { get; init; } = [];
 
+    /// <summary>
+    /// AI provider hosts an admin may enter although private or internal, e.g. a model server on the office LAN
+    /// (TALENT_RESERVOIR_LLM_PRIVATE_HOSTS, ADR 0030). A listed host may also use plain http.
+    /// </summary>
+    public IReadOnlyList<Mail.ImapPrivateHost> LlmPrivateHosts { get; init; } = [];
+
     /// <summary>Microsoft Graph API base for mail sources (sovereign clouds change it). Server config only.</summary>
     public Uri GraphApiUrl { get; init; } = new("https://graph.microsoft.com/v1.0/");
     public Uri GraphLoginUrl { get; init; } = new("https://login.microsoftonline.com/");
@@ -172,6 +178,7 @@ public sealed class TalentReservoirSettings
                 null,
                 Get("SMTP_FROM") ?? throw Missing("SMTP_FROM")) : null,
             SmtpPrivateHosts = Mail.ImapSettings.Parse(Get("SMTP_PRIVATE_HOSTS")).PrivateHosts,
+            LlmPrivateHosts = Mail.ImapSettings.Parse(Get("LLM_PRIVATE_HOSTS")).PrivateHosts,
             EmailSendingDisabled = string.Equals(Get("EMAIL_SENDING"), "off", StringComparison.OrdinalIgnoreCase),
         };
     }

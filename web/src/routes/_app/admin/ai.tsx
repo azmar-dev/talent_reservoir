@@ -155,7 +155,8 @@ function ProviderForm({ provider, onDone }: { provider?: AiProvider; onDone: () 
   const schema = z.object({
     key: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/, t("admin.ai.keyInvalid")),
     kind: z.enum(["Gemini", "OpenAiCompatible"]),
-    baseUrl: z.string().trim().regex(/^https:\/\/[^\s?#@]+$/, t("admin.ai.urlInvalid")),
+    // http:// is allowed for a server the server owner lists (ADR 0030); the API decides and explains.
+    baseUrl: z.string().trim().regex(/^https?:\/\/[^\s?#@]+$/, t("admin.ai.urlInvalid")),
     model: z.string().trim().min(1, t("validation.required")).max(100),
     apiKey: z.string().max(512),
     dataPolicy: z.enum(["TrainingAllowed", "NoTraining"]),

@@ -7,6 +7,7 @@ using TalentReservoir.Domain.Organizations;
 using TalentReservoir.Domain.Pipeline;
 using TalentReservoir.Domain.Security;
 using TalentReservoir.Infrastructure.Candidates;
+using TalentReservoir.Infrastructure.Configuration;
 using TalentReservoir.Infrastructure.Llm;
 using TalentReservoir.Infrastructure.Persistence;
 using TalentReservoir.Infrastructure.Pipeline;
@@ -290,14 +291,17 @@ public static class AiAdminEndpoints
 
     public sealed class ProviderRequestValidator : AbstractValidator<ProviderRequest>
     {
-        public ProviderRequestValidator()
+        public ProviderRequestValidator(TalentReservoirSettings settings)
         {
             RuleFor(x => x.Key).NotEmpty().MaximumLength(LlmProviderConfig.MaxKeyLength).Matches("^[A-Za-z0-9][A-Za-z0-9_-]*$")
                 .WithMessage("Use letters, digits, '-' or '_'.");
             RuleFor(x => x.Kind).IsInEnum();
             RuleFor(x => x.DataPolicy).IsInEnum();
-            RuleFor(x => x.BaseUrl).NotEmpty().MaximumLength(LlmProviderConfig.MaxUrlLength).Must(ValidBaseUrl)
-                .WithMessage("Use an https:// URL without user name, query or fragment.");
+            RuleFor(x => x.BaseUrl).NotEmpty().MaximumLength(LlmProviderConfig.MaxUrlLength)
+                .Custom((url, context) =>
+                {
+                    if (url is not null && LlmEndpointGuard.Problem(settings.LlmPrivateHosts, url) is { } problem) context.AddFailure(problem);
+                });
             RuleFor(x => x.Model).NotEmpty().MaximumLength(LlmProviderConfig.MaxModelLength).Matches(@"^[A-Za-z0-9][A-Za-z0-9._:/@-]*$")
                 .WithMessage("Use the model name as the provider writes it (letters, digits, . _ - : / @).");
             RuleFor(x => x.ApiKey).MaximumLength(512).Must(k => k is null || k.All(c => c > ' ' && c < 127))
@@ -312,15 +316,8 @@ public static class AiAdminEndpoints
             });
         }
 
-        /// <summary>
-        /// https, no user info, query or fragment; a public DNS name, never an IP literal, localhost or a single-label
-        /// (internal) host, so the setting cannot be used to probe services the Worker can reach (review L7).
-        /// </summary>
-        public static bool ValidBaseUrl(string url) =>
-            Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(u.UserInfo)
-            && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.Fragment) && u.HostNameType == UriHostNameType.Dns
-            && u.Host.Contains('.', StringComparison.Ordinal) && !u.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
-            && !u.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) && !u.Host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Whether an admin may save this base URL with nobody listed (the public-https rule).</summary>
+        public static bool ValidBaseUrl(string url) => LlmEndpointGuard.Problem([], url) is null;
     }
 
     public sealed class RoutesRequestValidator : AbstractValidator<RoutesRequest>

@@ -34,7 +34,8 @@ public sealed class LlmSecrets(IDataProtectionProvider provider)
 /// The provider for a purpose from Admin → AI routing (doc 04 §1), with its fallback. Worker only: it decrypts keys.
 /// Before Phase 6 an org has no routes, and the work waits.
 /// </summary>
-public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttpClientFactory http, LlmRateLimiter limiter) : ILlmProviderRouter, ILlmProviderFactory
+public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttpClientFactory http, LlmRateLimiter limiter,
+    Configuration.TalentReservoirSettings settings) : ILlmProviderRouter, ILlmProviderFactory
 {
     public const string HttpClientName = "llm";
 
@@ -72,6 +73,9 @@ public sealed class LlmProviderRouter(AppDbContext db, LlmSecrets secrets, IHttp
     public ILlmProvider Create(LlmProviderConfig config)
     {
         if (config.ApiKeyEncrypted is null) throw new LlmProviderConfigException($"{config.Key} has no API key.");
+        // Checked again here: the list may have changed since the admin saved the URL (ADR 0030).
+        if (LlmEndpointGuard.Problem(settings.LlmPrivateHosts, config.BaseUrl) is { } problem)
+            throw new LlmProviderConfigException($"{config.Key}: {problem}");
         var endpoint = new LlmEndpoint(config.Id, config.Key, new Uri(config.BaseUrl.TrimEnd('/') + "/"), config.Model,
             secrets.Unprotect(config.OrgId, config.Id, config.ApiKeyEncrypted),
             config.DataPolicy == LlmProviderDataPolicy.NoTraining ? LlmDataPolicy.NoTraining : LlmDataPolicy.TrainingAllowed,
