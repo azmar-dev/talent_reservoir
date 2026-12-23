@@ -44,6 +44,7 @@ Open points were:
    - Focus behaviour:
      - opening moves focus to the target section, which is highlighted;
      - Esc or Close returns focus to the "?" that opened it.
+     - **Amended 2026-12-23 (user request):** the "?" buttons are out of the Tab order (`tabIndex=-1`), so tabbing goes from field to field; they open by click or tap. Keyboard users open help with the page's Help button in the header, which stays tabbable.
    - The header's **Help** button opens the whole page for the current route (`pages.ts`). The sign-in pages have one too.
 4. **Coverage is enforced by the compiler and by tests.**
    - `Field` has a **required** `help: string | null` prop.
