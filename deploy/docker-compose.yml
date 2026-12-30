@@ -141,7 +141,7 @@ services:
 
   clamd:
     <<: *hardening
-    image: clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     # Bypass the image's /init: it chowns the (read-only) signature volume and would try to download
     # signatures itself. clamd has no egress; the freshclam service provides the signatures.
     entrypoint: ["/sbin/tini", "--", "clamd", "--foreground"]
@@ -166,7 +166,7 @@ services:
 
   freshclam:
     <<: *hardening
-    image: clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     environment:
       CLAMAV_NO_CLAMD: "true"
       CLAMAV_NO_MILTERD: "true"
@@ -184,7 +184,7 @@ services:
 
   postgres:
     <<: *hardening
-    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
     environment:                      # no env_file: postgres must not receive the app's other secrets
       POSTGRES_DB: talent_reservoir
       POSTGRES_USER: talent_reservoir_bootstrap   # superuser, used only by the first-init scripts; the schema owner is NOSUPERUSER
